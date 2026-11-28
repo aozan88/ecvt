@@ -1,6 +1,6 @@
 # ADR 0023 — The judge keeps checking invariants a rule pass cannot see
 
-**Status:** Proposed (2026-11-28)
+**Status:** Accepted (Ozan, 2026-11-28)
 **Date:** 2026-11-28
 **Context:** ADR 0022 found the judge running on every scenario and costing about
 half of a chain run: `needs_judge` also fires on a rule PASS when the scenario states
