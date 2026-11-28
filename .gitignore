@@ -46,3 +46,6 @@ Claude outputs/
 # ECVT run artifacts
 artifacts/
 runs/
+
+# Schemathesis example database (M4-T6 baseline runs)
+.schemathesis/

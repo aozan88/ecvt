@@ -6,6 +6,27 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- `scripts/baseline.py` (M4-T6): runs ECVT, Schemathesis and a headless Claude Code +
+  Opus session against a freshly started wallet-api, reduces each run to findings and
+  grades every arm with one judge; `--regrade` judge-grades earlier ECVT runs. The
+  Claude Code session runs in its own mount and PID namespace with the repository and
+  transcripts hidden.
+
+### Measured
+- **M4-T6 baseline** (wallet-api, 5 runs an arm, judge-graded;
+  `docs/09-evaluation/baseline.md`): ECVT 4 / 7 / 7 defects at $0.0075 a run; Claude
+  Code + Opus 4 / 6 / 6 at $0.196; Schemathesis 1 / 2 / 2 at $0. ECVT alone catches
+  ownership, idempotency and the race (5/5 each; Claude Code 0/5); Claude Code alone
+  catches float money and the missing upper bound.
+
+### Fixed
+- **M4-T5's per-defect reading was an attribution artefact.** `report.md` attributes
+  by endpoint and scenario category; every model wrote and failed a self-transfer
+  scenario in 5 of 5 runs. Judge re-grade: Haiku 5 / 6 / 7, Sonnet 6 / 7 / 8, Opus
+  6 / 8 / 8, the difference being float precision (GT-01). `model-matrix.md` carries the
+  correction; the default (Haiku) is unchanged.
+
+### Added
 - `ecvt run --scenario-model` and `n_run.py --scenario-model`: a03's model alone; the
   judge keeps `--model`. run.json records `scenario_model`, the generator's model and
   attempts, and a total cost summed per stage at each stage's own model price.
