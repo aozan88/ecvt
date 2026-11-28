@@ -1,6 +1,6 @@
 # ADR 0021 — DomainModel holds its cross-field rules by structure, not strict sampling
 
-**Status:** Proposed (M4-T2, 2026-11-27)
+**Status:** Accepted (Ozan, 2026-11-28)
 **Date:** 2026-11-27
 **Context:** a02 validated on wallet-api in 8 of 8 generations but on the first
 attempt in 1 of 8, at ~2.5 attempts and $0.0085 a generation. The corrections were
