@@ -1,6 +1,6 @@
 # ADR 0022 — ADR 0009 revisited with measured cost
 
-**Status:** Proposed (M4-T4, 2026-11-28)
+**Status:** Accepted (Ozan, 2026-11-28)
 **Date:** 2026-11-28
 **Context:** ADR 0009 chose the Messages API for subagents and the Agent SDK for the
 Manager, and expected the judge to run "only where rules are inconclusive". M4-T4
