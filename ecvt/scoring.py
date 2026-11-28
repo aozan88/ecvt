@@ -22,6 +22,7 @@ Nothing here reads `ground_truth.yaml` (ADR 0007).
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import Enum
@@ -300,17 +301,36 @@ def run_rules(
     return DimensionScore(dimension=Dimension.RULE, verdict=verdict, score=score, checks=checks)
 
 
+JUDGE_ON_ENV = "ECVT_JUDGE_ON"
+JUDGE_POLICIES = ("default", "fail_or_inconclusive")
+"""When the judge runs. `default`: on a rule FAIL or INCONCLUSIVE, and on a rule
+PASS when the scenario states invariants. `fail_or_inconclusive`: never on a rule
+PASS. a03 writes invariants on every scenario, so under `default` the judge runs on
+all of them — half of a chain run's cost (M4-T4, ADR 0022). The narrow policy is
+opt-in until measured."""
+
+
+def judge_policy() -> str:
+    policy = os.environ.get(JUDGE_ON_ENV, "default")
+    if policy not in JUDGE_POLICIES:
+        raise ValueError(f"{JUDGE_ON_ENV}={policy!r}; expected one of {', '.join(JUDGE_POLICIES)}")
+    return policy
+
+
 def needs_judge(scenario: Scenario, rule_score: DimensionScore) -> bool:
     """Whether a model call is worth its cost for this scenario.
 
     The judge is skipped when rules already settled it and there is no
     natural-language claim left to weigh — that is the cost lever at scale
     (ADR 0009). It still runs on a rule FAIL, to say what the deviation means.
+    Under `ECVT_JUDGE_ON=fail_or_inconclusive` a rule PASS is final.
     """
     if rule_score.verdict is Verdict.NOT_RUN:
         return False
     if rule_score.verdict in (Verdict.FAIL, Verdict.INCONCLUSIVE):
         return True
+    if judge_policy() == "fail_or_inconclusive":
+        return False
     return bool(scenario.expectation.invariants)
 
 
