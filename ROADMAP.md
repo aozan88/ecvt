@@ -38,7 +38,7 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 - [x] M4-T2 DomainModel'e operation parametreleri alanı (di-010). ADR 0012 = B gereği DomainModel a03'e verilmez · v2 ile birlikte (ADR 0021): a02 ilk deneme 1/8 → 6/8 (yapı), 4/8 (+parametreler); eval %86,1 · #59
 - [x] M4-T3 Manager: LLM pipeline'ı seçer, deterministik kod yürütür; sabit zincirle catch rate + maliyet kıyası (n ≥ 10); ardından Haiku eval, ≥ %80 ise Haiku · planner 10/10, catch 6/7/9 (zincir 7/7/8), $0.021/koşu (eski döngü $0.077); a01 Haiku %100 → varsayılan Haiku · ADR 0020 · #56
 - [x] M4-T4 Maliyet: yetim thread iptali, judge payı, `model_usage` ile ADR 0009'u yeniden değerlendir · STOP ile işbirlikçi iptal; judge zincir maliyetinin %54'ü ve 14/14 senaryoda çalışıyor; agent döngüsü Manager'ı koşunun %87'si ($0.087), planner $0.0002 · ADR 0022
-- [ ] M4-T5 Model matrisi: a03 için Haiku / Sonnet / Opus, konfigürasyon başına 5 koşu
+- [x] M4-T5 Model matrisi: a03 için Haiku / Sonnet / Opus, konfigürasyon başına 5 koşu · Haiku 6/7/8 $0.008 · Sonnet 7/7/8 $0.095 · Opus 7/8/9 $0.183; Opus farkı çoğunlukla GT-08; Haiku varsayılan kalıyor · `docs/09-evaluation/model-matrix.md`
 - [ ] M4-T6 Baseline: Claude Code + Opus tek oturum, Schemathesis (AI'sız) ve ECVT; 5'er koşu; hangi bug'ı kim yakaladı, varyans, maliyet
 - [ ] M4-T7 Koşu bazlı izleme (OpenTelemetry veya self-host Langfuse)
 
