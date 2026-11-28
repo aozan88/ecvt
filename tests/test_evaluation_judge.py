@@ -121,8 +121,10 @@ def test_system_prompt_within_page_limit():
 # --- judging ---------------------------------------------------------------
 
 
-async def test_judge_fail_overrides_rule_pass(client, config):
-    """Status was as expected, but the judge reads the balances and objects."""
+async def test_judge_fail_overrides_rule_pass(client, config, monkeypatch):
+    """Status was as expected, but the judge reads the balances and objects.
+    Needs the default policy, `invariants` (ADR 0023)."""
+    monkeypatch.setenv("ECVT_JUDGE_ON", "invariants")
     scenario = build(
         "sc-sneaky", "happy", transfer(10.0), [200], invariants=["total is unchanged"]
     )
@@ -201,8 +203,9 @@ async def test_invariants_become_checks(client, config):
     assert judge.checks[0].observed == "read_src reports -450.0"
 
 
-async def test_judge_failure_degrades_to_inconclusive(client, config):
+async def test_judge_failure_degrades_to_inconclusive(client, config, monkeypatch):
     """A judge that never answers must not sink the whole run (ADR 0006)."""
+    monkeypatch.setenv("ECVT_JUDGE_ON", "invariants")  # so a rule PASS reaches the judge
     scenario = build(
         "sc-inv", "happy", transfer(10.0), [200], invariants=["total is unchanged"]
     )

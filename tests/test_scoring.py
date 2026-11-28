@@ -249,7 +249,8 @@ async def test_judge_skipped_when_rules_pass_and_no_invariants(client, config):
     assert needs_judge(scenario, rule) is False
 
 
-async def test_judge_needed_for_invariants_even_when_rules_pass(client, config):
+async def test_judge_needed_for_invariants_even_when_rules_pass(client, config, monkeypatch):
+    monkeypatch.delenv("ECVT_JUDGE_ON", raising=False)  # the default policy (ADR 0023)
     scenario = build(
         "sc-invariant", "happy", transfer(10.0), [200], invariants=["total is unchanged"]
     )
@@ -259,8 +260,8 @@ async def test_judge_needed_for_invariants_even_when_rules_pass(client, config):
 
 
 async def test_narrow_policy_lets_a_rule_pass_stand(client, config, monkeypatch):
-    """ECVT_JUDGE_ON=fail_or_inconclusive: a rule PASS is final even with invariants;
-    a rule FAIL is still judged."""
+    """fail_or_inconclusive (ADR 0023, opt-in): a rule PASS is final even with
+    invariants; a rule FAIL is still judged."""
     monkeypatch.setenv("ECVT_JUDGE_ON", "fail_or_inconclusive")
     passing = build("sc-inv", "happy", transfer(10.0), [200], invariants=["total is unchanged"])
     rule = run_rules(passing, await run_scenario(passing, client, config))

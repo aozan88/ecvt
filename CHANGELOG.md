@@ -5,6 +5,18 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+- **`ECVT_JUDGE_ON`** (ADR 0023): `invariants` (default, unchanged) or
+  `fail_or_inconclusive`, which skips the judge on a rule PASS. `run.json` records
+  `judge_policy`.
+
+### Measured
+- **Judge trigger** (wallet-api, wallet plugin, 10 runs a side, 2026-11-28):
+  `invariants` — catch rate 6 / 7 / 9, $0.0075 a run, 14 of 14 judged;
+  `fail_or_inconclusive` — 6 / 8 / 9, $0.0063 (−16%), 9.5 of 14 judged. a06's eval
+  under the narrow policy: 87% (39/45) against 100%, ev-j02 and ev-j04 reporting an
+  unread invariant as a pass. The default stays.
+
 ### Fixed
 - **`manager_model_usage` was empty in every run.json.** The SDK passes the CLI's
   `modelUsage` rows through in camelCase (`inputTokens`, `costUSD`); the reader
