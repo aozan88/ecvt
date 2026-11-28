@@ -41,7 +41,7 @@ from ecvt.reporting import (
 )
 from ecvt.results import write_executions_jsonl
 from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
-from ecvt.scoring import summarize, write_scores_jsonl
+from ecvt.scoring import judge_policy, summarize, write_scores_jsonl
 from plugins._base.plugin import PluginContext
 from plugins._base.plugin import load as load_plugin
 
@@ -203,6 +203,7 @@ def run_chain(args: argparse.Namespace) -> int:
         "elapsed_s": round(elapsed, 3),
         "model": args.model,
         "judge_enabled": not args.no_judge,
+        "judge_policy": judge_policy(),
         "scenarios": len(scenarios),
         **stats,
         "usage": {**usage.as_dict(), "by_stage": by_stage},

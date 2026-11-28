@@ -22,6 +22,7 @@ Nothing here reads `ground_truth.yaml` (ADR 0007).
 
 from __future__ import annotations
 
+import os
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from enum import Enum
@@ -300,18 +301,39 @@ def run_rules(
     return DimensionScore(dimension=Dimension.RULE, verdict=verdict, score=score, checks=checks)
 
 
+JUDGE_ON_ENV = "ECVT_JUDGE_ON"
+JUDGE_POLICIES = ("invariants", "fail_or_inconclusive")
+DEFAULT_JUDGE_POLICY = "invariants"
+"""When the judge runs (ADR 0023). `invariants` (default): on a rule FAIL or
+INCONCLUSIVE, and on a rule PASS whose scenario states invariants — no rule checks a
+natural-language invariant, so without the judge a PASS would claim one nobody read.
+`fail_or_inconclusive` (opt-in): a rule PASS is final. Measured, 10 runs a side on
+wallet-api: catch rate 6 / 8 / 9 against 6 / 7 / 9 and −16% a run, but a06's eval
+falls from 100% to 87% — two cases where an unread invariant is reported as a pass."""
+
+
+def judge_policy() -> str:
+    policy = os.environ.get(JUDGE_ON_ENV, DEFAULT_JUDGE_POLICY)
+    if policy not in JUDGE_POLICIES:
+        raise ValueError(f"{JUDGE_ON_ENV}={policy!r}; expected one of {', '.join(JUDGE_POLICIES)}")
+    return policy
+
+
 def needs_judge(scenario: Scenario, rule_score: DimensionScore) -> bool:
     """Whether a model call is worth its cost for this scenario.
 
     The judge is skipped when rules already settled it and there is no
     natural-language claim left to weigh — that is the cost lever at scale
     (ADR 0009). It still runs on a rule FAIL, to say what the deviation means.
+    `ECVT_JUDGE_ON=fail_or_inconclusive` makes a rule PASS final (ADR 0023).
     """
     if rule_score.verdict is Verdict.NOT_RUN:
         return False
     if rule_score.verdict in (Verdict.FAIL, Verdict.INCONCLUSIVE):
         return True
-    return bool(scenario.expectation.invariants)
+    if judge_policy() == "invariants":
+        return bool(scenario.expectation.invariants)
+    return False
 
 
 def _latency(record: ExecutionRecord) -> tuple[float | None, float | None]:

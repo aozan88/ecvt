@@ -249,13 +249,34 @@ async def test_judge_skipped_when_rules_pass_and_no_invariants(client, config):
     assert needs_judge(scenario, rule) is False
 
 
-async def test_judge_needed_for_invariants_even_when_rules_pass(client, config):
+async def test_judge_needed_for_invariants_even_when_rules_pass(client, config, monkeypatch):
+    monkeypatch.delenv("ECVT_JUDGE_ON", raising=False)  # the default policy (ADR 0023)
     scenario = build(
         "sc-invariant", "happy", transfer(10.0), [200], invariants=["total is unchanged"]
     )
     rule = run_rules(scenario, await run_scenario(scenario, client, config))
     assert rule.verdict is Verdict.PASS
     assert needs_judge(scenario, rule) is True
+
+
+async def test_narrow_policy_lets_a_rule_pass_stand(client, config, monkeypatch):
+    """fail_or_inconclusive (ADR 0023, opt-in): a rule PASS is final even with
+    invariants; a rule FAIL is still judged."""
+    monkeypatch.setenv("ECVT_JUDGE_ON", "fail_or_inconclusive")
+    passing = build("sc-inv", "happy", transfer(10.0), [200], invariants=["total is unchanged"])
+    rule = run_rules(passing, await run_scenario(passing, client, config))
+    assert rule.verdict is Verdict.PASS and needs_judge(passing, rule) is False
+    failing = build("sc-f", "edge", transfer(500.0), [422], invariants=["balance unchanged"])
+    rule = run_rules(failing, await run_scenario(failing, client, config))
+    assert rule.verdict is Verdict.FAIL and needs_judge(failing, rule) is True
+
+
+def test_an_unknown_judge_policy_is_refused(monkeypatch):
+    from ecvt.scoring import judge_policy
+
+    monkeypatch.setenv("ECVT_JUDGE_ON", "sometimes")
+    with pytest.raises(ValueError, match="ECVT_JUDGE_ON='sometimes'"):
+        judge_policy()
 
 
 async def test_judge_needed_on_rule_failure(client, config):

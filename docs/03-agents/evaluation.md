@@ -61,7 +61,10 @@ without moving money twice.
 Any `fail` → `fail`; else any `not_run` → `not_run`; else any `inconclusive`
 → `inconclusive`. The judge (Haiku, forced tool use, one verdict per
 invariant) runs on `fail`, `inconclusive`, or `pass` with natural-language
-invariants; at most 6 in parallel. The same folding applies across
+invariants — no rule can check those, so a pass without the judge would claim an
+invariant nobody read; at most 6 in parallel. `ECVT_JUDGE_ON=fail_or_inconclusive`
+skips the pass case: 16% cheaper a run, same catch rate, but a06's eval falls to
+87% (ADR 0023). The same folding applies across
 dimensions: a judge `fail` makes the scenario `fail`; a judge `inconclusive`
 over a rule `pass` makes it `inconclusive`, never `fail`.
 
