@@ -114,6 +114,9 @@ def run_chain(args: argparse.Namespace) -> int:
     total = 3
     started = time.perf_counter()
     usage = Usage(model=args.model)
+    # Per stage as well as in total, so a run says what generation and judging
+    # each cost (M4-T4: the judge's share was a guess). Execution calls no model.
+    by_stage: dict[str, dict[str, Any]] = {}
     steps = ["generate", "execute", "evaluate"] + (["report"] if args.report or args.record else [])
     progress = Progress(args.status_file, steps)
 
@@ -143,6 +146,7 @@ def run_chain(args: argparse.Namespace) -> int:
         except StructuredCallError as exc:
             raise StageError(exc.explain("scenario generation failed")) from exc
         _merge(usage, result.usage)
+        by_stage["generate"] = _stage_cost(result.usage)
         write_scenarios_jsonl(scenarios_path, scenario_set)
         scenarios = scenario_set.scenarios
         spec_title = scenario_set.spec_title
@@ -182,6 +186,7 @@ def run_chain(args: argparse.Namespace) -> int:
     if not scores:
         raise StageError("no scenario had a matching execution record")
     _merge(usage, judge_usage)
+    by_stage["evaluate"] = _stage_cost(judge_usage)
     write_scores_jsonl(scores_path, scores)
 
     stats = summarize(scores)
@@ -200,7 +205,7 @@ def run_chain(args: argparse.Namespace) -> int:
         "judge_enabled": not args.no_judge,
         "scenarios": len(scenarios),
         **stats,
-        "usage": usage.as_dict(),
+        "usage": {**usage.as_dict(), "by_stage": by_stage},
     }
     (out_dir / "run.json").write_text(
         json.dumps(run_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -296,6 +301,12 @@ def export_run_files(state: dict[str, Any], runs_dir: Path, elapsed_s: float = 0
             # Haiku row here is what relaying stage results cost, not the work
             # itself — the stage runners' own spend is subagent_cost_usd.
             "manager_model_usage": session.get("model_usage") or {},
+            # Each stage runner's own spend; with the Manager's row above, the
+            # whole run's cost by where it went (M4-T4).
+            "by_stage": {
+                s: {k: u.get(k) for k in ("calls", "total_tokens", "cost_usd") if k in u}
+                for s, u in zip(state["plan"], stage_usage, strict=True)
+            },
         },
     }
     (run_dir / "run.json").write_text(
@@ -443,6 +454,10 @@ def _display(path: Path) -> str:
         return str(path.relative_to(REPO_ROOT))
     except ValueError:
         return str(path)
+
+
+def _stage_cost(part: Usage) -> dict[str, Any]:
+    return {"calls": part.calls, "total_tokens": part.total_tokens, "cost_usd": part.cost_usd()}
 
 
 def _merge(total: Usage, part: Usage) -> None:

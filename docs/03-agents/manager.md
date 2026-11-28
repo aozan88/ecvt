@@ -122,7 +122,9 @@ and on Sonnet. Live: 10 of 10 `ecvt run --manager` runs completed, catch rate 6 
 - Execution and evaluation load the `plugin` slot (M3-T1, M3-T2): execution runs through
   `plugin.execute`, evaluation adds the plugin's domain rules. An unusable plugin is a
   non-retryable stage failure.
-- Agent loop only: the adapter layer adds ~4 Haiku calls per run.
+- Agent loop only: one run costs ~$0.10, of which the Manager is ~$0.087 (Sonnet
+  $0.085, mostly its harness context re-read each turn; Haiku adapters $0.0016) —
+  not a production path (ADR 0022).
 - Planner summaries are templates in English and Turkish; other languages get English
   (the clarifying question and redirect are the model's, in the request's language).
 - No resume: a failed run is re-run from the start, not continued.

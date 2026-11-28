@@ -114,6 +114,9 @@ def test_run_writes_three_files_and_run_json(live_target, scenarios_file, tmp_pa
     assert meta["verdicts"]["fail"] >= 1
     assert meta["elapsed_s"] > 0
     assert meta["usage"]["calls"] == 0  # rules only
+    # Reused scenarios cost nothing to generate; judging is off (M4-T4 breakdown).
+    assert set(meta["usage"]["by_stage"]) == {"evaluate"}
+    assert meta["usage"]["by_stage"]["evaluate"]["calls"] == 0
 
     printed = capsys.readouterr().out
     assert "[1/3]" in printed and "[2/3]" in printed and "[3/3]" in printed

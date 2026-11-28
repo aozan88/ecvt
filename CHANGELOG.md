@@ -5,6 +5,27 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+- **`manager_model_usage` was empty in every run.json.** The SDK passes the CLI's
+  `modelUsage` rows through in camelCase (`inputTokens`, `costUSD`); the reader
+  looked for snake_case only. Both are read now, tested on the SDK's own parser.
+- **An abandoned stage kept spending.** A tool-call timeout cancelled the agent
+  loop's wait on a stage, but the stage's thread went on generating beside the
+  retry. `ecvt.llm.STOP` is now checked before every model call and set on
+  cancellation; a06's judge pool carries it and cancels queued judgements once
+  one fails.
+
+### Added
+- `run.json` breaks cost down by stage: `usage.by_stage` (chain: generate,
+  evaluate; Manager runs: each stage runner).
+
+### Measured
+- **M4-T4, where the money goes** (wallet-api, wallet plugin, 2026-11-28): chain
+  runs, 5 — median $0.0077, of which the judge is **54%** (52–56%), judging 14 of
+  14 scenarios; agent-loop Manager run, 1 — $0.0995, of which the Manager is
+  $0.0866 (Sonnet $0.0851, Haiku adapters $0.0016); planner on Haiku — Manager
+  $0.0002. ADR 0022 re-reads ADR 0009 on these numbers.
+
 ### Changed
 - **DomainModel v2: a02's cross-field rules are held by structure** (ADR 0021).
   `EntityField.is_identifier` replaces `Entity.identifier`, so an identifier can no
