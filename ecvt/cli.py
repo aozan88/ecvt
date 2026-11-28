@@ -140,13 +140,14 @@ def run_chain(args: argparse.Namespace) -> int:
             scenario_set, result = generate_scenario_set(
                 spec_path=_spec_path(args.target),
                 target=args.target,
-                model=args.model,
+                model=args.scenario_model or args.model,
                 per_category=args.per_category,
             )
         except StructuredCallError as exc:
             raise StageError(exc.explain("scenario generation failed")) from exc
         _merge(usage, result.usage)
-        by_stage["generate"] = _stage_cost(result.usage)
+        by_stage["generate"] = {**_stage_cost(result.usage), "model": result.usage.model,
+                                "attempts": result.attempts}
         write_scenarios_jsonl(scenarios_path, scenario_set)
         scenarios = scenario_set.scenarios
         spec_title = scenario_set.spec_title
@@ -202,11 +203,15 @@ def run_chain(args: argparse.Namespace) -> int:
         # The printed line below rounds for humans instead.
         "elapsed_s": round(elapsed, 3),
         "model": args.model,
+        "scenario_model": args.scenario_model or args.model,
         "judge_enabled": not args.no_judge,
         "judge_policy": judge_policy(),
         "scenarios": len(scenarios),
         **stats,
-        "usage": {**usage.as_dict(), "by_stage": by_stage},
+        # The total is the sum of the stages, each priced at its own model:
+        # `usage` merges tokens under one model, which misprices a run whose
+        # generator differs from its judge (M4-T5).
+        "usage": {**usage.as_dict(), "cost_usd": _total_cost(by_stage), "by_stage": by_stage},
     }
     (out_dir / "run.json").write_text(
         json.dumps(run_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -215,7 +220,7 @@ def run_chain(args: argparse.Namespace) -> int:
     print()
     print("      " + ", ".join(f"{k}={v}" for k, v in sorted(stats["verdicts"].items())))
     print(f"      defects suspected: {stats['defects_suspected']} · judged: {stats['judged']}")
-    print(f"      tokens: {usage.total_tokens} · cost: {usage.cost_usd()}")
+    print(f"      tokens: {usage.total_tokens} · cost: {_total_cost(by_stage)}")
     print(f"      {elapsed:.1f}s → {out_dir}/")
 
     if args.report or args.record:
@@ -322,7 +327,9 @@ def export_run_files(state: dict[str, Any], runs_dir: Path, elapsed_s: float = 0
 # silently turned a measurement into a wrong measurement: `n_run.py --manager
 # --scenarios <set>` reported the scenario set as frozen while the Manager
 # generated a fresh one every run. They are refused instead.
-MANAGER_UNSUPPORTED = ("scenarios", "no_judge", "per_category", "timeout", "max_parallel")
+MANAGER_UNSUPPORTED = (
+    "scenarios", "no_judge", "per_category", "timeout", "max_parallel", "scenario_model",
+)  # fmt: skip
 
 
 def unsupported_with_manager(
@@ -457,6 +464,13 @@ def _display(path: Path) -> str:
         return str(path)
 
 
+def _total_cost(by_stage: dict[str, dict[str, Any]]) -> float | None:
+    costs = [s.get("cost_usd") for s in by_stage.values()]
+    if any(c is None for c in costs):
+        return None  # a model with no price: say so rather than under-count
+    return round(sum(costs), 6)
+
+
 def _stage_cost(part: Usage) -> dict[str, Any]:
     return {"calls": part.calls, "total_tokens": part.total_tokens, "cost_usd": part.cost_usd()}
 
@@ -501,6 +515,10 @@ def build_parser() -> argparse.ArgumentParser:
         help="Write to <out-dir>/runs/<UTC timestamp>/ instead of <out-dir>/.",
     )
     run.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
+    run.add_argument(
+        "--scenario-model",
+        help="Model for scenario generation (a03) only; the judge keeps --model (M4-T5).",
+    )
     run.add_argument("--per-category", type=int, default=2)
     run.add_argument("--timeout", type=float, default=10.0)
     run.add_argument("--scenarios", help="Reuse an existing scenarios.jsonl instead of generating.")
