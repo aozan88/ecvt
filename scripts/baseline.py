@@ -323,8 +323,8 @@ def grade_run(findings: list[dict[str, Any]], bugs: list[dict[str, Any]]) -> dic
 # --- driver ---------------------------------------------------------------------------
 
 
-def run_arm(arm: str, runs: int) -> None:
-    for i in range(1, runs + 1):
+def run_arm(arm: str, runs: int, start: int = 1) -> None:
+    for i in range(start, runs + 1):
         run_dir = OUT / arm / f"run{i}"
         if run_dir.exists():
             shutil.rmtree(run_dir)
@@ -366,10 +366,11 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--arm", choices=sorted(ARMS))
     p.add_argument("--runs", type=int, default=5)
+    p.add_argument("--start", type=int, default=1, help="First run number (resume an arm).")
     p.add_argument("--grade", action="store_true", help="Grade every arm's saved runs.")
     args = p.parse_args(argv)
     if args.arm:
-        run_arm(args.arm, args.runs)
+        run_arm(args.arm, args.runs, args.start)
     if args.grade:
         grade_all()
     if not args.arm and not args.grade:
