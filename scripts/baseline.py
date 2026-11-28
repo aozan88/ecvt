@@ -109,6 +109,15 @@ def run_ecvt(run_dir: Path) -> dict[str, Any]:
     out = run_dir / "ecvt"
     if proc.returncode != 0 or not (out / "scores.jsonl").exists():
         return {"ok": False, "error": (proc.stdout + proc.stderr)[-800:], "elapsed_s": elapsed}
+    findings = ecvt_findings(out)
+    _, stats = build_report(out, TARGET / "ground_truth.yaml")
+    meta = json.loads((out / "run.json").read_text())
+    return {"ok": True, "findings": findings, "cost_usd": meta["usage"]["cost_usd"],
+            "elapsed_s": elapsed, "own_catch": stats["caught"]}  # fmt: skip
+
+
+def ecvt_findings(out: Path) -> list[dict[str, Any]]:
+    """A finished ECVT run directory's failing scenarios, as findings."""
     scenarios = {json.loads(x)["id"]: json.loads(x) for x in (out / "scenarios.jsonl").open()}
     findings = []
     for line in (out / "scores.jsonl").open():
@@ -123,10 +132,7 @@ def run_ecvt(run_dir: Path) -> dict[str, Any]:
             "expected": sc["expectation"]["expected_behavior"],
             "observed": s.get("summary", ""),
         })  # fmt: skip
-    _, stats = build_report(out, TARGET / "ground_truth.yaml")
-    meta = json.loads((out / "run.json").read_text())
-    return {"ok": True, "findings": findings, "cost_usd": meta["usage"]["cost_usd"],
-            "elapsed_s": elapsed, "own_catch": stats["caught"]}  # fmt: skip
+    return findings
 
 
 def run_schemathesis(run_dir: Path) -> dict[str, Any]:
@@ -363,6 +369,22 @@ def grade_all() -> None:
     (OUT / "summary.json").write_text(json.dumps(summary, indent=1, ensure_ascii=False))
 
 
+def grade_ecvt_dirs(label: str, dirs: list[Path]) -> None:
+    """Judge-grade finished ECVT runs from elsewhere (e.g. the M4-T5 matrix), so
+    their per-defect counts rest on the same judge as the baseline."""
+    from ecvt.reporting import build_report
+
+    bugs = yaml.safe_load((TARGET / "ground_truth.yaml").read_text())["bugs"]
+    rows = []
+    for d in dirs:
+        grade = grade_run(ecvt_findings(d), bugs)
+        _, stats = build_report(d, TARGET / "ground_truth.yaml")
+        rows.append({"run": str(d.relative_to(REPO_ROOT)), "grade": grade, "own_catch": stats["caught"]})
+        print(label, d.name, grade["caught"], "own", stats["caught"], flush=True)
+    (OUT / f"regrade-{label}.json").parent.mkdir(parents=True, exist_ok=True)
+    (OUT / f"regrade-{label}.json").write_text(json.dumps(rows, indent=1, ensure_ascii=False))
+
+
 def main(argv: list[str] | None = None) -> int:
     from ecvt.llm import load_env
 
@@ -372,7 +394,13 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--runs", type=int, default=5)
     p.add_argument("--start", type=int, default=1, help="First run number (resume an arm).")
     p.add_argument("--grade", action="store_true", help="Grade every arm's saved runs.")
+    p.add_argument("--regrade", nargs="+", metavar="RUN_DIR",
+                   help="Judge-grade finished ECVT run directories (with --label).")
+    p.add_argument("--label", default="ecvt")
     args = p.parse_args(argv)
+    if args.regrade:
+        grade_ecvt_dirs(args.label, [Path(d).resolve() for d in args.regrade])
+        return 0
     if args.arm:
         run_arm(args.arm, args.runs, args.start)
     if args.grade:

@@ -39,7 +39,7 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 - [x] M4-T3 Manager: LLM pipeline'ı seçer, deterministik kod yürütür; sabit zincirle catch rate + maliyet kıyası (n ≥ 10); ardından Haiku eval, ≥ %80 ise Haiku · planner 10/10, catch 6/7/9 (zincir 7/7/8), $0.021/koşu (eski döngü $0.077); a01 Haiku %100 → varsayılan Haiku · ADR 0020 · #56
 - [x] M4-T4 Maliyet: yetim thread iptali, judge payı, `model_usage` ile ADR 0009'u yeniden değerlendir · STOP ile işbirlikçi iptal; judge zincir maliyetinin %54'ü ve 14/14 senaryoda çalışıyor; agent döngüsü Manager'ı koşunun %87'si ($0.087), planner $0.0002 · ADR 0022
 - [x] M4-T5 Model matrisi: a03 için Haiku / Sonnet / Opus, konfigürasyon başına 5 koşu · Haiku 6/7/8 $0.008 · Sonnet 7/7/8 $0.095 · Opus 7/8/9 $0.183; Opus farkı çoğunlukla GT-08; Haiku varsayılan kalıyor · `docs/09-evaluation/model-matrix.md`
-- [ ] M4-T6 Baseline: Claude Code + Opus tek oturum, Schemathesis (AI'sız) ve ECVT; 5'er koşu; hangi bug'ı kim yakaladı, varyans, maliyet
+- [x] M4-T6 Baseline: Claude Code + Opus tek oturum, Schemathesis (AI'sız) ve ECVT; 5'er koşu; hangi bug'ı kim yakaladı, varyans, maliyet · judge: ECVT 4/7/7 $0.0075 · Claude Code+Opus 4/6/6 $0.196 · Schemathesis 1/2/2 $0; ECVT ve Claude Code farklı hataları buluyor · `docs/09-evaluation/baseline.md`
 - [ ] M4-T7 Koşu bazlı izleme (OpenTelemetry veya self-host Langfuse)
 
 Kapı G4

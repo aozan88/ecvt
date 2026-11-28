@@ -44,3 +44,23 @@ the system prompt names "self-reference" among edge cases, and Haiku does not ac
   the generator never sees the defect list (ADR 0007).
 - `--scenario-model claude-opus-5-5` is available for runs where depth matters more than
   cost (a release gate, a new target).
+
+## Correction (2026-11-28, M4-T6)
+
+The per-defect table above came from `report.md`'s attribution, which matches by
+endpoint and scenario category, not by what a scenario tested (see `baseline.md`). A
+direct check of these runs shows every model wrote a self-transfer scenario in 5 of 5
+runs and ECVT flagged it every time: **the GT-08 difference is an attribution artefact**,
+and so is most of Opus's extra median. Re-graded with the baseline's judge
+(`claude-sonnet-5-5`, same rubric):
+
+| a03 model | Defects caught (min / median / max) | GT-01 float money | GT-08 self-transfer |
+|---|---|---|---|
+| `claude-haiku-5-5` | 5 / 6 / 7 | 0 | 5 |
+| `claude-sonnet-5-5` | 6 / 7 / 8 | 4 | 5 |
+| `claude-opus-5-5` | 6 / 8 / 8 | 4 | 5 |
+
+The real difference is float precision (GT-01): Haiku never tests it, Sonnet and Opus
+do in 4 runs of 5. The decision stands — Haiku remains the default at 12–23× less — but
+the lever is a generic money-precision idea (amounts with many decimals, sums that must
+balance exactly), not self-reference.
