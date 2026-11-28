@@ -10,9 +10,13 @@
     "",
     "Checked 2026-11-02 against two public price listings; Sonnet 5.5 showed no",
     "length tier. Verify against the official pricing page before quoting these",
-    "numbers anywhere that matters, and update `checked` when you do."
+    "numbers anywhere that matters, and update `checked` when you do.",
+    "",
+    "2026-11-28: all three re-checked against the Claude API reference; Opus 5.5",
+    "added ($4 / $20, cache reads $0.20, writes 1.25x input for the 5-minute",
+    "cache), no length tier."
   ],
-  "checked": "2026-11-02",
+  "checked": "2026-11-28",
   "models": {
     "claude-haiku-5-5": {
       "input": 0.10,
@@ -32,6 +36,12 @@
       "output": 10.00,
       "cache_read": 0.10,
       "cache_write": 2.50
+    },
+    "claude-opus-5-5": {
+      "input": 4.00,
+      "output": 20.00,
+      "cache_read": 0.20,
+      "cache_write": 5.00
     }
   }
 }

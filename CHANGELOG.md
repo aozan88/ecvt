@@ -6,6 +6,19 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- `ecvt run --scenario-model` and `n_run.py --scenario-model`: a03's model alone; the
+  judge keeps `--model`. run.json records `scenario_model`, the generator's model and
+  attempts, and a total cost summed per stage at each stage's own model price.
+  `config/pricing.json` adds `claude-opus-5-5`.
+
+### Measured
+- **M4-T5, a03 model matrix** (wallet-api, wallet plugin, 5 runs each, 2026-11-28;
+  `docs/09-evaluation/model-matrix.md`): Haiku 6 / 7 / 8 at $0.0079 a run; Sonnet
+  7 / 7 / 8 at $0.095; Opus 7 / 8 / 9 at $0.183. First attempt 5/5 on all three.
+  Opus's extra median is mostly GT-08 (self-transfer: 3 of 5 runs against Haiku's 0).
+  Haiku stays the default.
+
+### Added
 - **`ECVT_JUDGE_ON`** (ADR 0023): `invariants` (default, unchanged) or
   `fail_or_inconclusive`, which skips the judge on a rule PASS. `run.json` records
   `judge_policy`.

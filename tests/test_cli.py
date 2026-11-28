@@ -236,6 +236,7 @@ def test_parser_defaults():
         ["--per-category", "5"],
         ["--timeout", "30"],
         ["--max-parallel", "2"],
+        ["--scenario-model", "claude-opus-5-5"],
     ],
 )
 def test_manager_refuses_flags_it_cannot_honour(flag, capsys):
@@ -517,3 +518,35 @@ def test_no_gate_check_pipes_into_an_early_exit_reader():
         for check in yaml.safe_load(gate.read_text(encoding="utf-8"))["checks"]:
             for line in _logical_lines(check["cmd"]):
                 assert not early.search(line), f"{gate.name} {check['id']}: {line[:70]}"
+
+
+def test_scenario_model_reaches_a03_and_each_stage_is_priced_at_its_own_model(
+    live_target, scenarios_file, tmp_path, monkeypatch
+):
+    """M4-T5: a03 on one model, the judge on another. The run's cost is the sum of
+    the stages, each at its own model's price — not every token at the judge's."""
+    from ecvt.llm import StructuredResult, Usage
+    from ecvt.schema import ScenarioSet, read_scenarios_jsonl
+
+    seen = {}
+
+    def generate(**kwargs):
+        seen["model"] = kwargs["model"]
+        usage = Usage(model=kwargs["model"])
+        usage.standard.input_tokens, usage.standard.output_tokens = 1000, 1000
+        usage.standard.calls = 1
+        sset = ScenarioSet(target="examples/wallet-api", spec_title="Wallet API",
+                           scenarios=read_scenarios_jsonl(scenarios_file))  # fmt: skip
+        return sset, StructuredResult(data={}, usage=usage, attempts=2, corrections=["x"])
+
+    monkeypatch.setattr("agents.a03_scenario_generator.agent.generate_scenario_set", generate)
+    out = tmp_path / "o"
+    code = main(["run", "--base-url", live_target, "--out-dir", str(out), "--no-judge",
+                 "--scenario-model", "claude-opus-5-5"])  # fmt: skip
+    assert code == 0 and seen["model"] == "claude-opus-5-5"
+    meta = json.loads((out / "run.json").read_text())
+    gen = meta["usage"]["by_stage"]["generate"]
+    assert meta["scenario_model"] == "claude-opus-5-5" and meta["model"] != "claude-opus-5-5"
+    assert gen["model"] == "claude-opus-5-5" and gen["attempts"] == 2
+    assert gen["cost_usd"] == 0.024  # 1000 in at $4/M + 1000 out at $20/M
+    assert meta["usage"]["cost_usd"] == 0.024  # judging was off: the total is generation

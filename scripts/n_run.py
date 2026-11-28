@@ -47,6 +47,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--manager", action="store_true", help="Route each run through the Manager.")
     p.add_argument("--plugin", default="rest_api", help="Plugin for every run (M3).")
     p.add_argument("--scenarios", help="Replay this frozen scenarios.jsonl every run (M1 chain).")
+    p.add_argument("--scenario-model", help="a03's model for every run; the judge is unchanged.")
     args = p.parse_args(argv)
 
     baseline = Path(args.target) / "ground_truth.yaml"
@@ -60,6 +61,8 @@ def main(argv: list[str] | None = None) -> int:
             cli_args.append("--manager")
         if args.scenarios:
             cli_args += ["--scenarios", args.scenarios]
+        if args.scenario_model:
+            cli_args += ["--scenario-model", args.scenario_model]
         print(f"=== {args.label} {i}/{args.runs}", flush=True)
         code = cli.main(cli_args)
         run_dir = _run_dir(out_dir, args.manager)
