@@ -218,6 +218,7 @@ def run_claude_code(run_dir: Path) -> dict[str, Any]:
         ["unshare", "--mount", "--pid", "--fork", "--mount-proc", "--propagation", "private",
          "sh", "-c", inner],
         capture_output=True, text=True, env=env, check=False, timeout=3600,
+        stdin=subprocess.DEVNULL,
     )  # fmt: skip
     elapsed = time.perf_counter() - started
     (run_dir / "cc.stdout.json").write_text(proc.stdout)
