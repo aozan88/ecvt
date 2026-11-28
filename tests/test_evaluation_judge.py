@@ -358,3 +358,26 @@ async def test_scores_keep_scenario_order_regardless_of_completion(client, confi
 
     scores, _ = ev.score_scenarios(scenarios, records, client=fake, max_parallel=5)
     assert [s.scenario_id for s in scores] == [f"sc-{i}" for i in range(5)]
+
+
+
+def test_a_failed_judgement_cancels_the_queued_ones(monkeypatch):
+    """M4-T4: when one judgement fails the stage fails with it; judgements still
+    queued would only spend on results that are thrown away."""
+    calls = []
+
+    def judge(scenario, record, **kwargs):
+        calls.append(scenario.id)
+        raise RuntimeError("judge down")
+
+    monkeypatch.setattr(ev, "judge_scenario", judge)
+    monkeypatch.setattr(ev, "needs_judge", lambda scenario, rule: True)
+    monkeypatch.setattr(ev, "rule_scores", lambda pairs, plugin, server: [None] * len(pairs))
+    from ecvt.schema import Scenario
+    from tests.test_schema import make_scenario
+
+    scenarios = [Scenario.model_validate(make_scenario(f"sc-{i}")) for i in range(6)]
+    records = [type("R", (), {"scenario_id": s.id})() for s in scenarios]
+    with pytest.raises(RuntimeError, match="judge down"):
+        ev.score_scenarios(scenarios, records, max_parallel=1)
+    assert len(calls) < len(scenarios)

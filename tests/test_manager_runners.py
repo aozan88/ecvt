@@ -231,6 +231,62 @@ async def test_cancelled_stage_is_closed_as_retryable(tmp_path):
     assert mgr.precondition(store.load("run_c"), "domain_intel") is None
 
 
+@pytest.mark.asyncio
+async def test_a_cancelled_stage_tells_its_thread_to_stop(tmp_path):
+    """M4-T4: a thread cannot be killed, so a stage abandoned by a tool-call timeout
+    kept generating while the Manager's retry started another. The stage's thread
+    now sees ecvt.llm.STOP set the moment its caller gives up."""
+    import threading
+
+    from ecvt.llm import STOP
+
+    started, seen = threading.Event(), {}
+
+    def slow(_stage_input):
+        started.set()
+        stop = STOP.get()
+        seen["stopped"] = stop is not None and stop.wait(5)
+        return {"artifact": {}, "summary": "", "metrics": {}, "usage": {}}
+
+    store = mgr.StateStore(tmp_path)
+    state = store.create("run_s", "x", "cli")
+    state["intent"] = {"name": "full_validation", "slots": {"target_system": WALLET}}
+    state["plan"] = list(mgr.STAGES)
+    store.save(state)
+
+    tools = mgr.build_tools(store, dict.fromkeys(mgr.STAGES, slow), ["rest_api"])
+    task = asyncio.create_task(_stage_handler(tools, "domain_intel")({"run_id": "run_s"}))
+    await asyncio.to_thread(started.wait, 5)
+    task.cancel()  # what the MCP tool-call timeout does
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    for _ in range(100):
+        if "stopped" in seen:
+            break
+        await asyncio.sleep(0.02)
+    assert seen["stopped"] is True
+    assert STOP.get() is None  # the flag does not leak into the next stage
+
+
+def test_structured_call_spends_nothing_once_stopped():
+    import threading
+
+    from ecvt.llm import STOP, CallCancelled, structured_call
+    from tests.test_scenario_generator import FakeClient
+
+    client = FakeClient([])
+    stop = threading.Event()
+    stop.set()
+    token = STOP.set(stop)
+    try:
+        with pytest.raises(CallCancelled, match="abandoned by the caller before attempt 1"):
+            structured_call(system="s", user="u", tool={"name": "t", "input_schema": {}},
+                            validate=lambda d: d, client=client)  # fmt: skip
+    finally:
+        STOP.reset(token)
+    assert client.messages.calls == []
+
+
 def test_stage_tool_timeout_is_raised_above_the_cli_default():
     """The CLI default is 60s; a stage is a whole subagent run."""
     options = mgr.build_options(mgr.build_server(mgr.StateStore(Path("/tmp")), {}, []))
@@ -269,6 +325,35 @@ def test_model_usage_is_reduced_to_reportable_rows():
     assert set(rows) == {"claude-sonnet-5-5", "claude-haiku-5-5"}  # "noise" dropped
     assert rows["claude-sonnet-5-5"]["cost_usd"] == 0.5
     assert rows["claude-haiku-5-5"]["input_tokens"] == 9
+
+
+def test_model_usage_reads_the_sdks_own_camelcase_rows():
+    """The shape the SDK really returns: the CLI's `modelUsage`, camelCase, passed
+    through by the SDK's own parser. Reading only snake_case left `manager_model_usage`
+    empty in every run.json until M4-T4; the test above never saw this shape."""
+    from claude_agent_sdk._internal.message_parser import parse_message
+
+    message = parse_message({
+        "type": "result", "subtype": "success", "duration_ms": 1, "duration_api_ms": 1,
+        "is_error": False, "num_turns": 9, "session_id": "s", "total_cost_usd": 0.0867,
+        "modelUsage": {
+            "claude-sonnet-5-5": {"inputTokens": 41000, "outputTokens": 2100,
+                                  "cacheReadInputTokens": 90000, "cacheCreationInputTokens": 0,
+                                  "webSearchRequests": 0, "costUSD": 0.081,
+                                  "contextWindow": 1000000, "maxOutputTokens": 64000},
+            "claude-haiku-5-5": {"inputTokens": 3000, "outputTokens": 400,
+                                 "cacheReadInputTokens": 0, "cacheCreationInputTokens": 0,
+                                 "webSearchRequests": 0, "costUSD": 0.0057,
+                                 "contextWindow": 1000000, "maxOutputTokens": 64000},
+        },
+    })  # fmt: skip
+    rows = mgr._model_usage(message)
+    assert rows["claude-sonnet-5-5"]["cost_usd"] == 0.081
+    assert rows["claude-sonnet-5-5"]["cache_read_input_tokens"] == 90000
+    assert rows["claude-haiku-5-5"] == {
+        "input_tokens": 3000, "output_tokens": 400, "cache_read_input_tokens": 0,
+        "cache_creation_input_tokens": 0, "cost_usd": 0.0057, "web_search_requests": 0,
+    }  # fmt: skip
 
 
 def test_model_usage_survives_a_message_without_it():

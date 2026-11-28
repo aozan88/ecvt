@@ -19,6 +19,7 @@ import asyncio
 import json
 import os
 import secrets
+import threading
 from collections.abc import AsyncIterator, Callable
 from datetime import UTC, datetime
 from pathlib import Path
@@ -33,6 +34,8 @@ from claude_agent_sdk import (
     query,
     tool,
 )
+
+from ecvt.llm import STOP
 
 AGENT_DIR = Path(__file__).parent
 REPO_ROOT = AGENT_DIR.parents[1]
@@ -389,9 +392,14 @@ def build_tools(
                 return _reply({"stage": stage, "status": "blocked", "reason": reason})
             stage_input = begin_stage(store, state, stage)
             rec = state["stages"][stage]
+            # to_thread copies this context into the stage's thread, so the stage
+            # sees `stop` and quits before its next model call once it is set.
+            stop = threading.Event()
+            token = STOP.set(stop)
             try:
                 out = await asyncio.to_thread(runners[stage], stage_input)
             except asyncio.CancelledError:
+                stop.set()  # the thread cannot be killed; make it stop spending
                 # The caller gave up on this tool call before the stage returned
                 # — in practice the MCP tool-call timeout (see
                 # STAGE_TOOL_TIMEOUT_MS). CancelledError is a BaseException, so
@@ -406,7 +414,7 @@ def build_tools(
                     error={
                         "message": (
                             f"{stage} was cancelled before it returned "
-                            "(tool-call timeout); its thread may still be running"
+                            "(tool-call timeout); its thread stops before its next model call"
                         ),
                         "retryable": rec["attempts"] < MAX_ATTEMPTS,
                     },
@@ -416,6 +424,8 @@ def build_tools(
                 raise
             except Exception as exc:  # noqa: BLE001 — recorded by finish_stage
                 return _reply(finish_stage(store, state, stage, error=exc))
+            finally:
+                STOP.reset(token)
             return _reply(finish_stage(store, state, stage, out=out))
 
         return run_stage
@@ -611,27 +621,32 @@ async def run_manager(
         finalize_guard(store, run_id)
 
 
+MODEL_USAGE_FIELDS = {
+    "input_tokens": "inputTokens",
+    "output_tokens": "outputTokens",
+    "cache_read_input_tokens": "cacheReadInputTokens",
+    "cache_creation_input_tokens": "cacheCreationInputTokens",
+    "cost_usd": "costUSD",
+    "web_search_requests": "webSearchRequests",
+}
+
+
 def _model_usage(message: Any) -> dict[str, Any]:
     """`model_usage` from a ResultMessage as plain JSON, one row per model.
 
-    The SDK reports it as objects or as dicts depending on version, so each row
-    is reduced to the fields a run report needs rather than dumped whole.
+    The SDK passes the CLI's `modelUsage` through verbatim, so its keys are
+    camelCase (`inputTokens`, `costUSD`); reading only snake_case left every
+    row empty — `manager_model_usage` was `{}` in every run.json (M4-T4). Both
+    spellings are read, and each row is reduced to the fields a report needs.
     """
     raw = getattr(message, "model_usage", None) or {}
     rows: dict[str, Any] = {}
     for model, usage in raw.items():
         fields = usage if isinstance(usage, dict) else vars(usage)
         row = {
-            k: fields.get(k)
-            for k in (
-                "input_tokens",
-                "output_tokens",
-                "cache_read_input_tokens",
-                "cache_creation_input_tokens",
-                "cost_usd",
-                "web_search_requests",
-            )
-            if fields.get(k) is not None
+            snake: fields.get(snake, fields.get(camel))
+            for snake, camel in MODEL_USAGE_FIELDS.items()
+            if fields.get(snake, fields.get(camel)) is not None
         }
         if row:
             rows[str(model)] = row

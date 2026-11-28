@@ -12,8 +12,10 @@ in spirit: failures are data).
 
 from __future__ import annotations
 
+import contextvars
 import json
 import os
+import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
@@ -193,6 +195,19 @@ def _load_pricing() -> dict[str, dict[str, float]]:
     return {k: v for k, v in models.items() if isinstance(v, dict) and v}
 
 
+STOP: contextvars.ContextVar[threading.Event | None] = contextvars.ContextVar(
+    "ecvt_stop", default=None
+)
+"""Set by whoever may abandon a call while it is still in flight (M4-T4).
+
+A thread cannot be killed, so an abandoned stage used to keep spending: the agent
+loop's tool-call timeout cancelled the coroutine waiting on a stage, the stage's
+thread went on generating, and the Manager's retry started a second one beside it.
+`structured_call` reads this before every request and stops once it is set.
+`asyncio.to_thread` copies the context into its thread, so setting it around the
+`to_thread` call reaches the stage; a thread pool must copy it explicitly."""
+
+
 class StructuredCallError(RuntimeError):
     """The model never produced output that satisfied the validator."""
 
@@ -224,6 +239,10 @@ class StructuredResult:
     tool_name: str | None = None
     """Which tool the model called — matters when it may choose between several."""
 
+
+
+class CallCancelled(StructuredCallError):
+    """The caller set `STOP` before this request: nothing more is spent on it."""
 
 STRICT_UNSUPPORTED = (
     "minimum", "maximum", "exclusiveMinimum", "exclusiveMaximum", "multipleOf",
@@ -520,7 +539,14 @@ def structured_call(
     usage = Usage(model=model)
     failures: list[str] = []
 
+    stop = STOP.get()
     for attempt in range(1, max_attempts + 1):
+        if stop is not None and stop.is_set():
+            raise CallCancelled(
+                f"{label}: abandoned by the caller before attempt {attempt}",
+                attempts=failures,
+                usage=usage,
+            )
         response = client.messages.create(
             model=model,
             max_tokens=max_tokens,

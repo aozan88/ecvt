@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import contextvars
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -342,8 +343,11 @@ def score_scenarios(
     if to_judge:
         workers = max(1, min(max_parallel, len(to_judge)))
         with ThreadPoolExecutor(max_workers=workers) as pool:
+            # Each judgement runs in a copy of the caller's context, so a stop the
+            # caller sets (ecvt.llm.STOP, M4-T4) reaches the pool's threads too.
             futures = {
                 pool.submit(
+                    contextvars.copy_context().run,
                     judge_scenario,
                     pairs[index][0],
                     pairs[index][1],
@@ -352,8 +356,15 @@ def score_scenarios(
                 ): index
                 for index in to_judge
             }
-            for future in as_completed(futures):
-                judged[futures[future]] = future.result()
+            try:
+                for future in as_completed(futures):
+                    judged[futures[future]] = future.result()
+            except BaseException:
+                # One judgement failed and the stage fails with it: the queued ones
+                # would only spend on results that are thrown away (M4-T4).
+                for future in futures:
+                    future.cancel()
+                raise
 
     # Merge in scenario order, not completion order, so the usage log and the
     # scores file read the same whichever call finished first.
