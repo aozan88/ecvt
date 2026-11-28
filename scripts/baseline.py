@@ -132,10 +132,13 @@ def run_ecvt(run_dir: Path) -> dict[str, Any]:
 def run_schemathesis(run_dir: Path) -> dict[str, Any]:
     report = run_dir / "st"
     started = time.perf_counter()
+    # Its own empty directory and no example database: Schemathesis replays what an
+    # earlier run found from `.schemathesis/` in the working directory, which would
+    # make five runs one run plus four replays.
     proc = subprocess.run(
         ["st", "run", f"http://127.0.0.1:{PORT}/openapi.json", "--checks", "all",
-         "--report", "junit", "--report-dir", str(report)],
-        capture_output=True, text=True, check=False,
+         "--generation-database", "none", "--report", "junit", "--report-dir", str(report)],
+        capture_output=True, text=True, check=False, cwd=run_dir,
     )  # fmt: skip
     elapsed = time.perf_counter() - started
     (run_dir / "st.log").write_text(proc.stdout + proc.stderr)
