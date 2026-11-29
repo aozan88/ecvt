@@ -46,8 +46,9 @@ Runs (of 5) in which each defect was caught:
   idempotency and the race every run — defects that need a second party, a replay or
   parallel requests, which its scenario categories ask for. The Opus session never
   tried them; it probed values: float precision and absurd amounts, which ECVT misses.
-- **ECVT is 26× cheaper and twice as fast** for a higher median. Claude Code is
-  the stronger tool for value-level edge cases and needs no harness.
+- **ECVT is 26× cheaper and twice as fast** for the same median — not a higher
+  one: at n = 20 ECVT's median is 6 (follow-up below). Claude Code is the stronger
+  tool for value-level edge cases and needs no harness.
 - **Schemathesis finds what the spec makes checkable**: the 500 on a missing account
   and on overflowing numbers. With no `minimum`, `maximum` or `security` declared, the
   money rules are invisible to it. Its pre-registered rule table credited GT-02 in every
@@ -66,3 +67,20 @@ the endpoint, and misses GT-08 when the self-transfer scenario is filed as
 raises.
 
 Spend: ECVT $0.04, Claude Code $0.95, Schemathesis $0, judge $0.15.
+
+## Follow-up: ECVT at n = 20 (2026-11-29, gate G4)
+
+The ECVT arm's five runs were a lucky draw. Pooling every Haiku chain run graded by
+this judge — the five above, the M4-T5 Haiku arm (5) and G4's chain runs (10):
+
+| ECVT, n = 20 | min / quartile / median / quartile / max | mean |
+|---|---|---|
+| defects caught | 4 / 4.25 / **6** / 7 / 7 | 5.7 |
+
+So ECVT and Claude Code + Opus (6 / 6 over 5 runs) **tie on the median**. The split
+holds: ownership 20/20, idempotency 19/20, race 17/20 for ECVT against 0/5; float
+money 2/20 and the upper bound 0/20 against 3/5 and 4/5. GT-08 is the unstable one
+(12/20): a03 usually writes a self-transfer, but in most G4 runs expects it to be
+accepted — the spec does not forbid it — so the run passes. A comparison that
+claims more than "same median, different defects" needs n ≥ 10 on every arm.
+

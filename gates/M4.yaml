@@ -1,0 +1,101 @@
+# Gate G4 — M4 reliability and measurement → v1.1.0 (ROADMAP.md)
+# Run: python scripts/gate_check.py M4 --format plain -v      (one check: --only G4-1)
+#
+# G4-1 and G4-2 are the measurement itself: 10 live runs each, into artifacts/nrun/
+# (gitignored); G4-3 judge-grades both sets. About $0.45 and 20 minutes in all.
+# Catch rate here is the judge's (docs/09-evaluation/baseline.md): report.md's own
+# figure attributes by endpoint and category and was shown unreliable in M4-T6.
+gate: G4
+milestone: M4
+checks:
+  # --- G4 item 1: 10 consecutive `ecvt run --manager` complete
+  - id: G4-1
+    desc: 10 consecutive `ecvt run --manager` runs complete (10/10)
+    requires_env: [ANTHROPIC_API_KEY]
+    timeout: 1800
+    cmd: |
+      rm -rf artifacts/nrun/gate-m4-manager
+      uvicorn app:app --app-dir examples/wallet-api --port 8771 >/dev/null 2>&1 &
+      PID=$!; trap 'kill $PID 2>/dev/null' EXIT
+      for i in $(seq 1 40); do curl -sf localhost:8771/openapi.json -o /dev/null && break; sleep 0.3; done
+      python scripts/n_run.py --runs 10 --manager \
+        --label gate-m4-manager --base-url http://localhost:8771 >/dev/null
+      python -c "
+      import json
+      s = json.load(open('artifacts/nrun/gate-m4-manager/summary.json'))
+      ok = sum(r['ok'] for r in s['per_run'])
+      assert ok == 10, f'{ok}/10 manager runs completed'
+      print(f'MANAGER 10/10 completed')
+      "
+    expect_stdout: MANAGER 10/10
+
+  # --- G4 item 2a: a03 valid on the first attempt >= 7/8
+  - id: G4-2
+    desc: 10 chain runs; a03's scenario set validates on the first attempt in >= 7/8 of them
+    requires_env: [ANTHROPIC_API_KEY]
+    timeout: 1200
+    cmd: |
+      rm -rf artifacts/nrun/gate-m4-chain
+      uvicorn app:app --app-dir examples/wallet-api --port 8772 >/dev/null 2>&1 &
+      PID=$!; trap 'kill $PID 2>/dev/null' EXIT
+      for i in $(seq 1 40); do curl -sf localhost:8772/openapi.json -o /dev/null && break; sleep 0.3; done
+      python scripts/n_run.py --runs 10 --label gate-m4-chain --base-url http://localhost:8772 >/dev/null
+      python -c "
+      import json, pathlib
+      runs = sorted(pathlib.Path('artifacts/nrun/gate-m4-chain').glob('run*/run.json'))
+      first = [json.loads(p.read_text())['usage']['by_stage']['generate']['attempts'] == 1 for p in runs]
+      assert len(runs) == 10, f'{len(runs)}/10 chain runs finished'
+      assert sum(first) / len(first) >= 7 / 8, f'first attempt {sum(first)}/{len(first)}'
+      print(f'A03 FIRST ATTEMPT {sum(first)}/{len(first)}')
+      "
+    expect_stdout: A03 FIRST ATTEMPT
+
+  # --- G4 item 2b: the Manager path catches no less than the fixed chain (n >= 10)
+  - id: G4-3
+    desc: judge-graded catch rate, Manager median >= chain median (10 runs each)
+    requires_env: [ANTHROPIC_API_KEY]
+    timeout: 1200
+    cmd: |
+      python scripts/baseline.py --label gate-m4-manager \
+        --regrade artifacts/nrun/gate-m4-manager/run*/runs/run_* >/dev/null
+      python scripts/baseline.py --label gate-m4-chain \
+        --regrade artifacts/nrun/gate-m4-chain/run* >/dev/null
+      python -c "
+      import json, statistics
+      def caught(label):
+          rows = json.load(open(f'artifacts/baseline/regrade-{label}.json'))
+          return [len(r['grade']['caught']) for r in rows]
+      m, c = caught('gate-m4-manager'), caught('gate-m4-chain')
+      assert len(m) >= 10 and len(c) >= 10, (len(m), len(c))
+      fmt = lambda xs: f'{min(xs)}/{statistics.median(xs):g}/{max(xs)}'
+      print(f'manager {fmt(m)} · chain {fmt(c)} (judge, min/median/max of 10)')
+      assert statistics.median(m) >= statistics.median(c), 'Manager median below chain'
+      print('MANAGER NOT BELOW CHAIN')
+      "
+    expect_stdout: MANAGER NOT BELOW CHAIN
+
+  # --- G4 item 3: model matrix + baseline report
+  - id: G4-4
+    desc: model matrix and baseline reports are in docs/09-evaluation/
+    cmd: |
+      grep -q "Correction" docs/09-evaluation/model-matrix.md &&
+      grep -q "Claude Code + Opus" docs/09-evaluation/baseline.md &&
+      grep -q "Schemathesis" docs/09-evaluation/baseline.md && echo "REPORTS PRESENT"
+    expect_stdout: REPORTS PRESENT
+
+  - id: G4-5
+    desc: pytest green
+    timeout: 600
+    cmd: python -m pytest -q 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- G4 item 4: release
+  - id: G4-6
+    desc: CHANGELOG has a 1.1.0 section
+    cmd: grep -E "^## \[1\.1\.0\]" CHANGELOG.md
+    expect_stdout: "[1.1.0]"
+
+  - id: G4-7
+    desc: tag v1.1.0 exists on the remote
+    cmd: git ls-remote --tags origin "refs/tags/v1.1.0"
+    expect_stdout: refs/tags/v1.1.0
