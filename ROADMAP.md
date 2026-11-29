@@ -47,11 +47,11 @@ Kapı G4
 - [x] 10 ardışık `ecvt run --manager` %100 tamamlanır · G4-1: 10/10 · #68
 - [x] a03 ilk denemede geçerlilik ≥ 7/8; Manager yolu catch rate'i sabit zincirin altında değil (n ≥ 10) · G4-2: ilk deneme 9/10 · G4-3 (judge): Manager 4/5/7 = zincir 4/5/7 · #68
 - [x] Model matrisi + baseline raporu `docs/09-evaluation/` altında
-- [ ] `gate_check.py M4` PASS + tag `v1.1.0`
+- [ ] `gate_check.py M4` PASS + tag `v1.1.0` · G4-1…6 PASS (#68, #69); tag bekleniyor (oturumdan tag push edilemiyor)
 
 ## M5 · Regression + Acceptance · `v1.2.0` · 7–13 Ara
 
-- [ ] ADR 0017: rol biçimleri (yukarıdaki tablo)
+- [ ] ADR 0017: rol biçimleri (yukarıdaki tablo) · Proposed: a07 donmuş senaryo setini iki sürümde yeniden koşar, karar başına fark; catch rate tek koşuda regresyon göstermez (4–7 aralığı)
 - [ ] M5-T1 a07 Regression: koşu geçmişi deposu, sürümler arası fark, eşik alarmı
 - [ ] M5-T2 `eval-on-pr.yml`: PR'da otomatik koşu + regresyon yorumu
 - [ ] M5-T3 Acceptance modu: a03'e kabul kriteri girdisi, kriter id'li senaryolar, kapsam tablosu kodla
