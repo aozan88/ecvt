@@ -5,6 +5,20 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-29
+M4 closes: reliability and measurement. a03 validates on the first attempt with
+strict tool use (#54), the Manager plans with one model call and code runs the
+stages (#56), a02's DomainModel holds its rules by structure (#59), every run says
+what each stage cost (#61, #62), a03's model is measured (#64), ECVT is compared
+with Schemathesis and Claude Code + Opus (#66), and runs can be traced (#67).
+
+Gate G4 (#68), 10 runs each, judge-graded: Manager 10/10 completed; a03 valid on
+the first attempt 9/10; Manager 4 / 5 / 7 defects, the chain 4 / 5 / 7. Over 20
+judge-graded chain runs ECVT catches a median of 6 of 10 known defects (range 4–7),
+the same median as Claude Code + Opus at 1/26 of the cost, and different defects.
+The catch rate in `report.md` is a heuristic and reads higher than the judge;
+earlier figures quoted from it (7 / 10) are superseded.
+
 ### Added
 - `gates/M4.yaml` (G4): 10 Manager runs must all complete, a03 must validate on the
   first attempt in ≥ 7/8 of 10 chain runs, and the Manager's judge-graded median must

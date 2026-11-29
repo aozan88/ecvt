@@ -73,7 +73,7 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
   </header>
 
   <div class="hero">
-    <span class="pill">v1.0 · built on the Claude Agent SDK</span>
+    <span class="pill">v1.1 · built on the Claude Agent SDK</span>
     <h1>Find what breaks before your users do.</h1>
     <p class="lead">ECVT reads an API's OpenAPI spec, writes the edge cases a tester would think of —
       races, replays, bad input, access control — runs them against the live system, and tells you
@@ -88,13 +88,18 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
   <section id="results">
     <h2>Measured, not claimed</h2>
     <p class="sub">The demo target is a small wallet API with ten deliberate defects. ECVT never sees
-      the defect list; it is only used afterwards to count what a run caught.</p>
+      the defect list; afterwards an independent judge model maps each finding to a known defect,
+      a plausible issue outside the list, or a false positive.</p>
     <div class="stats">
-      <div class="stat"><b>7 / 10</b><span>known defects caught — median of five runs, range 6–8</span></div>
+      <div class="stat"><b>6 / 10</b><span>known defects caught — median of 20 runs, range 4–7</span></div>
+      <div class="stat"><b>2 of 237</b><span>findings were false positives, over 30 runs and 420 scenarios</span></div>
       <div class="stat"><b>20–40 s</b><span>per run: 14 scenarios generated, executed and scored</span></div>
       <div class="stat"><b>~$0.01</b><span>model cost per run on the fixed chain</span></div>
-      <div class="stat"><b>0</b><span>defects reported when the target is down — every scenario scores "not run"</span></div>
     </div>
+    <p class="sub" style="margin-top: 22px">Against a Claude Code session on Opus with only <code>curl</code> (five runs, same
+      judge): the same median, at 1/26 of the cost, and different defects. ECVT finds the
+      ownership, replay and race bugs in nearly every run; the Opus session finds the float
+      and overflow ones. <a href="https://github.com/aozan88/ecvt/blob/main/docs/09-evaluation/baseline.md">Method and numbers →</a></p>
     <div class="verdict"><strong>Not ready to release</strong> — from the sample run: ten parallel transfers
       overdrew an account to −500, and one transfer sent three times was applied three times.
       <a href="sample/report-business.html">Read the full report →</a></div>
@@ -123,6 +128,7 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
     <div class="grid">
       <div class="card"><h3>Plugins</h3><p><code>rest_api</code> for any HTTP API; <code>wallet</code> adds seven money rules — no negative balance, a replayed transfer moves money once, balances reconcile.</p></div>
       <div class="card"><h3>MCP scoring server</h3><p><code>ecvt-eval</code> exposes the rule engine as an MCP tool. Evaluation scores through it, and so can Claude Code or any MCP client.</p></div>
+      <div class="card"><h3>Run traces</h3><p>Each run can be one OpenTelemetry trace — stage, scenario and model call, with latency, tokens and cost — for Langfuse or any OTLP backend.</p></div>
       <div class="card"><h3>Two reports</h3><p>Business: a release recommendation and findings in plain words. Developer: failing checks, the judge's reasoning and a request-by-request repro.</p></div>
       <div class="card"><h3>n8n trigger</h3><p>A webhook starts a run and answers with the result — from CI, a chat command or a schedule.</p></div>
       <div class="card"><h3>Gates and evals</h3><p>Every agent has an eval set judged over repeated runs; a milestone closes only when its gate passes.</p></div>
