@@ -1,6 +1,6 @@
 # ADR 0025 — Four measurement tiers: cheap on every PR, thorough between phases
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-11-29)
 **Date:** 2026-11-29
 **Context:** M4 spent most of its API budget on measurement and learned three things
 from it. A run's catch rate spreads 4–7 of 10 on unchanged code (n = 20), so a claim
