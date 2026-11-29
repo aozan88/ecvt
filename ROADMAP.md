@@ -22,6 +22,7 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 4. **Hedef sistemden gelen her metin güvenilmez girdidir;** prompt'a talimat olarak girmez.
 5. **Haiku varsayılan.** Daha büyük model yalnız ölçümle gerekçelendirilir.
 6. **Maliyet** koşu başına `run.json`'a yazılır.
+7. **Ölçüm kademeleri** (ADR 0025): her PR çevrimdışı ve ücretsiz; karar PR'ı yalnız kendi değişikliğini ölçer (taraf başına n ≥ 10); faz kapısı her milestone'da 10 koşuyu judge ile yeniden ölçer; etap benchmark'ı etap başına bir kez. Dışarıda alıntılanan her sayı judge ile puanlanmıştır ve n ile aralığını söyler.
 
 ## Rol kararları (ADR 0017, Accepted)
 
