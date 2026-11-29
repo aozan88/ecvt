@@ -64,11 +64,14 @@ Domain-agnostic, plugin-based. See [docs/02-architecture](docs/02-architecture/a
 
 ## Status
 
-**v1.0.x — M0–M3 closed.** 5 of 9 agents run (01, 02, 03, 05, 06) behind a plugin
+**v1.1.0 — M0–M4 closed.** 5 of 9 agents run (01, 02, 03, 05, 06) behind a plugin
 layer (`rest_api`, `wallet`), the `ecvt-eval` MCP server scores rules, every run
-writes Dev + Business reports, and `ecvt serve` gives a browser UI and the n8n
-trigger. On the demo target the chain with the wallet plugin catches a median of
-7 of 10 known defects over five runs (range 6–8). Details: [CHANGELOG](CHANGELOG.md).
+writes Dev + Business reports and can be traced to any OpenTelemetry backend, and
+`ecvt serve` gives a browser UI and the n8n trigger. On the demo target ECVT catches
+a median of 6 of 10 known defects over 20 runs (range 4–7, graded by an independent
+judge): the same median as a Claude Code + Opus session, at 1/26 of the cost, with
+different defects found ([baseline](docs/09-evaluation/baseline.md)).
+Details: [CHANGELOG](CHANGELOG.md).
 
 What comes next, milestone by milestone: [ROADMAP.md](ROADMAP.md). Decisions are
 ADRs under [docs/11-decisions](docs/11-decisions/); the plan is not revised.
