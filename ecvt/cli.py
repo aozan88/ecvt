@@ -29,6 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from agents.a06_evaluation.agent import DEFAULT_JUDGE_PARALLEL
+from ecvt import tracing
 from ecvt.execution import DEFAULT_BASE_URL
 from ecvt.llm import DEFAULT_MANAGER_MODEL, DEFAULT_SUBAGENT_MODEL, Usage, load_env
 from ecvt.reporting import (
@@ -100,6 +101,12 @@ class Progress:
 
 
 def run_chain(args: argparse.Namespace) -> int:
+    with tracing.span("ecvt run", {"ecvt.via": "chain", "ecvt.target": args.target,
+                                   "ecvt.plugin": args.plugin}) as root:  # fmt: skip
+        return _run_chain(args, root)
+
+
+def _run_chain(args: argparse.Namespace, root: Any) -> int:
     # Resolved before anything is spent: an unknown or unimplemented plugin
     # must fail here, not after a paid scenario-generation call.
     plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout))
@@ -107,6 +114,7 @@ def run_chain(args: argparse.Namespace) -> int:
     if args.timestamped:
         out_dir = out_dir / "runs" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     out_dir.mkdir(parents=True, exist_ok=True)
+    root.set_attrs({"ecvt.run_dir": str(out_dir)})
 
     scenarios_path = out_dir / "scenarios.jsonl"
     executions_path = out_dir / "executions.jsonl"
@@ -121,74 +129,77 @@ def run_chain(args: argparse.Namespace) -> int:
     progress = Progress(args.status_file, steps)
 
     # --- 1. generate (or reuse)
-    if args.scenarios:
-        _stage(f"reusing scenarios from {args.scenarios}", 1, total)
-        progress.at("generate", "reusing scenarios")
-        scenarios = read_scenarios_jsonl(args.scenarios)
-        # A run directory stands on its own: the reports read the scenarios from
-        # it, so a reused set is copied in rather than referenced.
-        if Path(args.scenarios).resolve() != scenarios_path.resolve():
-            shutil.copyfile(args.scenarios, scenarios_path)
-        spec_title = None
-    else:
-        from agents.a03_scenario_generator.agent import generate_scenario_set
-        from ecvt.llm import StructuredCallError
+    with tracing.span("generate"):
+        if args.scenarios:
+            _stage(f"reusing scenarios from {args.scenarios}", 1, total)
+            progress.at("generate", "reusing scenarios")
+            scenarios = read_scenarios_jsonl(args.scenarios)
+            # A run directory stands on its own: the reports read the scenarios from
+            # it, so a reused set is copied in rather than referenced.
+            if Path(args.scenarios).resolve() != scenarios_path.resolve():
+                shutil.copyfile(args.scenarios, scenarios_path)
+            spec_title = None
+        else:
+            from agents.a03_scenario_generator.agent import generate_scenario_set
+            from ecvt.llm import StructuredCallError
 
-        _stage("generating scenarios", 1, total)
-        progress.at("generate", "generating scenarios")
-        try:
-            scenario_set, result = generate_scenario_set(
-                spec_path=_spec_path(args.target),
-                target=args.target,
-                model=args.scenario_model or args.model,
-                per_category=args.per_category,
-            )
-        except StructuredCallError as exc:
-            raise StageError(exc.explain("scenario generation failed")) from exc
-        _merge(usage, result.usage)
-        by_stage["generate"] = {**_stage_cost(result.usage), "model": result.usage.model,
-                                "attempts": result.attempts}
-        write_scenarios_jsonl(scenarios_path, scenario_set)
-        scenarios = scenario_set.scenarios
-        spec_title = scenario_set.spec_title
-        counts = ", ".join(f"{k}={v}" for k, v in scenario_set.category_counts().items())
-        print(f"      {len(scenarios)} scenarios · {counts}")
+            _stage("generating scenarios", 1, total)
+            progress.at("generate", "generating scenarios")
+            try:
+                scenario_set, result = generate_scenario_set(
+                    spec_path=_spec_path(args.target),
+                    target=args.target,
+                    model=args.scenario_model or args.model,
+                    per_category=args.per_category,
+                )
+            except StructuredCallError as exc:
+                raise StageError(exc.explain("scenario generation failed")) from exc
+            _merge(usage, result.usage)
+            by_stage["generate"] = {**_stage_cost(result.usage), "model": result.usage.model,
+                                    "attempts": result.attempts}
+            write_scenarios_jsonl(scenarios_path, scenario_set)
+            scenarios = scenario_set.scenarios
+            spec_title = scenario_set.spec_title
+            counts = ", ".join(f"{k}={v}" for k, v in scenario_set.category_counts().items())
+            print(f"      {len(scenarios)} scenarios · {counts}")
 
     if not scenarios:
         raise StageError("no scenarios to run")
 
     # --- 2. execute
-    _stage(f"running against {args.base_url} via {plugin.name}", 2, total)
-    progress.at("execute", f"{len(scenarios)} scenarios via {plugin.name}")
-    records = asyncio.run(plugin.execute(scenarios))
-    write_executions_jsonl(executions_path, records)
-    outcomes: dict[str, int] = {}
-    for record in records:
-        outcomes[record.outcome.value] = outcomes.get(record.outcome.value, 0) + 1
-    print("      " + ", ".join(f"{k}={v}" for k, v in sorted(outcomes.items())))
+    with tracing.span("execute"):
+        _stage(f"running against {args.base_url} via {plugin.name}", 2, total)
+        progress.at("execute", f"{len(scenarios)} scenarios via {plugin.name}")
+        records = asyncio.run(plugin.execute(scenarios))
+        write_executions_jsonl(executions_path, records)
+        outcomes: dict[str, int] = {}
+        for record in records:
+            outcomes[record.outcome.value] = outcomes.get(record.outcome.value, 0) + 1
+        print("      " + ", ".join(f"{k}={v}" for k, v in sorted(outcomes.items())))
 
     # --- 3. evaluate
-    from agents.a06_evaluation.agent import EvalServerError, score_scenarios
+    with tracing.span("evaluate"):
+        from agents.a06_evaluation.agent import EvalServerError, score_scenarios
 
-    scoring = "rules only" if args.no_judge else "rules + judge"
-    _stage(f"scoring ({scoring})", 3, total)
-    progress.at("evaluate", scoring)
-    try:
-        scores, judge_usage = score_scenarios(
-            scenarios,
-            records,
-            model=args.model,
-            use_judge=not args.no_judge,
-            max_parallel=args.max_parallel,
-            plugin=plugin.name,
-        )
-    except EvalServerError as exc:
-        raise StageError(str(exc)) from exc
-    if not scores:
-        raise StageError("no scenario had a matching execution record")
-    _merge(usage, judge_usage)
-    by_stage["evaluate"] = _stage_cost(judge_usage)
-    write_scores_jsonl(scores_path, scores)
+        scoring = "rules only" if args.no_judge else "rules + judge"
+        _stage(f"scoring ({scoring})", 3, total)
+        progress.at("evaluate", scoring)
+        try:
+            scores, judge_usage = score_scenarios(
+                scenarios,
+                records,
+                model=args.model,
+                use_judge=not args.no_judge,
+                max_parallel=args.max_parallel,
+                plugin=plugin.name,
+            )
+        except EvalServerError as exc:
+            raise StageError(str(exc)) from exc
+        if not scores:
+            raise StageError("no scenario had a matching execution record")
+        _merge(usage, judge_usage)
+        by_stage["evaluate"] = _stage_cost(judge_usage)
+        write_scores_jsonl(scores_path, scores)
 
     stats = summarize(scores)
     elapsed = time.perf_counter() - started
@@ -216,6 +227,7 @@ def run_chain(args: argparse.Namespace) -> int:
     (out_dir / "run.json").write_text(
         json.dumps(run_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
     )
+    root.set_attrs(_trace_summary(run_meta))
 
     print()
     print("      " + ", ".join(f"{k}={v}" for k, v in sorted(stats["verdicts"].items())))
@@ -351,6 +363,13 @@ def unsupported_with_manager(
 
 def run_via_manager(args: argparse.Namespace) -> int:
     """M2-T4: the same run, routed through the Manager (intent -> plan -> 4 stages)."""
+    attrs = {"ecvt.via": "manager", "ecvt.manager_mode": args.manager_mode,
+             "ecvt.target": args.target, "ecvt.plugin": args.plugin}  # fmt: skip
+    with tracing.span("ecvt run --manager", attrs) as root:
+        return _run_via_manager(args, root)
+
+
+def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
     from agents.a01_manager.agent import STAGES as MANAGER_STAGES
     from agents.a01_manager.agent import new_run_id, run_manager
     from agents.a01_manager.planner import run_planned
@@ -407,6 +426,10 @@ def run_via_manager(args: argparse.Namespace) -> int:
         rec = state["stages"][s]
         print(f"      {s}: {rec['status']} (attempts {rec['attempts']}) {rec['summary'] or ''}")
     out_dir = export_run_files(state, runs_dir, time.perf_counter() - started)
+    if tracing.enabled():
+        meta = json.loads((out_dir / "run.json").read_text(encoding="utf-8"))
+        root.set_attrs({"ecvt.run_dir": str(out_dir), "ecvt.run_id": run_id,
+                        **_trace_summary(meta)})  # fmt: skip
     print(f"      {state['status']} in {time.perf_counter() - started:.1f}s → {out_dir}/")
     if (state["result"] or {}).get("summary"):
         print(f"      {state['result']['summary']}")
@@ -462,6 +485,21 @@ def _display(path: Path) -> str:
         return str(path.relative_to(REPO_ROOT))
     except ValueError:
         return str(path)
+
+
+def _trace_summary(meta: dict[str, Any]) -> dict[str, Any]:
+    """The run's headline figures on its root span, so a trace list sorts by them."""
+    usage = meta.get("usage") or {}
+    out: dict[str, Any] = {
+        "ecvt.scenarios": meta.get("scenarios"),
+        "ecvt.judged": meta.get("judged"),
+        "ecvt.cost_usd": usage.get("cost_usd"),
+        "ecvt.total_tokens": usage.get("total_tokens"),
+        "ecvt.status": meta.get("status"),
+    }
+    for verdict, n in (meta.get("verdicts") or {}).items():
+        out[f"ecvt.verdicts.{verdict}"] = n
+    return out
 
 
 def _total_cost(by_stage: dict[str, dict[str, Any]]) -> float | None:

@@ -18,6 +18,14 @@ All notable changes to ECVT are documented here. Format based on
   defect holds.
 
 ### Added
+- **Run traces** (M4-T7, ADR 0024): with `OTEL_EXPORTER_OTLP_ENDPOINT` set, each
+  `ecvt run` (chain or Manager) is one OpenTelemetry trace — run → stage → scenario /
+  model call, model calls with GenAI attributes (model, tokens, cost, attempt) — sent as
+  OTLP/HTTP JSON and written to `trace.json`. Off by default; no new dependency; an
+  export failure never fails a run; no prompt or response text leaves the run.
+  `ECVT_TRACE_SESSION` groups runs (`n_run.py` sets it to its label).
+- `setup/langfuse/`: self-hosted Langfuse v4 for those traces (ports on 127.0.0.1,
+  telemetry off, secrets from a git-ignored `.env`); guide in `setup/langfuse.md`.
 - `scripts/baseline.py` (M4-T6): runs ECVT, Schemathesis and a headless Claude Code +
   Opus session against a freshly started wallet-api, reduces each run to findings and
   grades every arm with one judge; `--regrade` judge-grades earlier ECVT runs. The

@@ -40,12 +40,12 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 - [x] M4-T4 Maliyet: yetim thread iptali, judge payı, `model_usage` ile ADR 0009'u yeniden değerlendir · STOP ile işbirlikçi iptal; judge zincir maliyetinin %54'ü ve 14/14 senaryoda çalışıyor; agent döngüsü Manager'ı koşunun %87'si ($0.087), planner $0.0002 · ADR 0022 · #61
 - [x] M4-T5 Model matrisi: a03 için Haiku / Sonnet / Opus, konfigürasyon başına 5 koşu · Haiku 6/7/8 $0.008 · Sonnet 7/7/8 $0.095 · Opus 7/8/9 $0.183; Haiku varsayılan kalıyor · düzeltme (#66, judge): 6/7/8 medyan, fark GT-01 (float), GT-08 değil · `docs/09-evaluation/model-matrix.md` · #64
 - [x] M4-T6 Baseline: Claude Code + Opus tek oturum, Schemathesis (AI'sız) ve ECVT; 5'er koşu; hangi bug'ı kim yakaladı, varyans, maliyet · judge: ECVT 4/7/7 $0.0075 · Claude Code+Opus 4/6/6 $0.196 · Schemathesis 1/2/2 $0; ECVT ve Claude Code farklı hataları buluyor · `docs/09-evaluation/baseline.md` · #66
-- [ ] M4-T7 Koşu bazlı izleme (OpenTelemetry veya self-host Langfuse)
+- [x] M4-T7 Koşu bazlı izleme (OpenTelemetry veya self-host Langfuse) · OTLP span'leri (bağımlılıksız, varsayılan kapalı) + self-host Langfuse v4; Langfuse maliyeti = `run.json` · ADR 0024 · `setup/langfuse.md` · #67
 
 Kapı G4
 
-- [x] 10 ardışık `ecvt run --manager` %100 tamamlanır · G4-1: 10/10
-- [x] a03 ilk denemede geçerlilik ≥ 7/8; Manager yolu catch rate'i sabit zincirin altında değil (n ≥ 10) · G4-2: ilk deneme 9/10 · G4-3 (judge): Manager 4/5/7 = zincir 4/5/7
+- [x] 10 ardışık `ecvt run --manager` %100 tamamlanır · G4-1: 10/10 · #68
+- [x] a03 ilk denemede geçerlilik ≥ 7/8; Manager yolu catch rate'i sabit zincirin altında değil (n ≥ 10) · G4-2: ilk deneme 9/10 · G4-3 (judge): Manager 4/5/7 = zincir 4/5/7 · #68
 - [x] Model matrisi + baseline raporu `docs/09-evaluation/` altında
 - [ ] `gate_check.py M4` PASS + tag `v1.1.0`
 
