@@ -39,6 +39,7 @@ from agents.a01_manager.agent import (
     precondition,
     render_request,
 )
+from ecvt import tracing
 from ecvt.llm import (
     DEFAULT_MANAGER_MODEL,
     StructuredCallError,
@@ -173,7 +174,9 @@ def _run_plan(
             stage_input = begin_stage(store, state, stage)
             emit("stage_start", {"stage": stage, "attempt": state["stages"][stage]["attempts"]})
             try:
-                out = runners[stage](stage_input)
+                with tracing.span(f"stage {stage}", {"ecvt.stage": stage,
+                                  "ecvt.attempt": state["stages"][stage]["attempts"]}):  # fmt: skip
+                    out = runners[stage](stage_input)
             except Exception as exc:  # noqa: BLE001 — recorded by finish_stage
                 result = finish_stage(store, state, stage, error=exc)
             else:

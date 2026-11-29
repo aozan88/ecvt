@@ -35,6 +35,7 @@ from claude_agent_sdk import (
     tool,
 )
 
+from ecvt import tracing
 from ecvt.llm import STOP
 
 AGENT_DIR = Path(__file__).parent
@@ -397,7 +398,9 @@ def build_tools(
             stop = threading.Event()
             token = STOP.set(stop)
             try:
-                out = await asyncio.to_thread(runners[stage], stage_input)
+                with tracing.span(f"stage {stage}", {"ecvt.stage": stage,
+                                  "ecvt.attempt": rec["attempts"]}):  # fmt: skip
+                    out = await asyncio.to_thread(runners[stage], stage_input)
             except asyncio.CancelledError:
                 stop.set()  # the thread cannot be killed; make it stop spending
                 # The caller gave up on this tool call before the stage returned
