@@ -25,6 +25,7 @@ from typing import Any
 
 import httpx
 
+from ecvt import tracing
 from ecvt.results import (
     ErrorType,
     ExecutionRecord,
@@ -206,6 +207,19 @@ async def run_scenario(
     config: RunnerConfig,
 ) -> ExecutionRecord:
     """Run one scenario end to end. Always returns a record; never raises."""
+    with tracing.span(f"scenario {scenario.id}", {"ecvt.scenario_id": scenario.id,
+                      "ecvt.category": scenario.category.value}) as sp:  # fmt: skip
+        record = await _run_scenario(scenario, client, config)
+        sp.set_attrs({"ecvt.outcome": record.outcome.value,
+                      "ecvt.requests": len(record.setup) + len(record.actions) + len(record.probes)})
+        return record
+
+
+async def _run_scenario(
+    scenario: Scenario,
+    client: httpx.AsyncClient,
+    config: RunnerConfig,
+) -> ExecutionRecord:
     started = time.perf_counter()
     bindings: dict[str, str] = {}
     record = ExecutionRecord(

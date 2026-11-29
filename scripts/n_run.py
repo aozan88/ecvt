@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import statistics
 import sys
 from pathlib import Path
@@ -53,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
     baseline = Path(args.target) / "ground_truth.yaml"
     root = REPO_ROOT / "artifacts" / "nrun" / args.label
     results: list[dict] = []
+    # With tracing on, the runs of one measurement share a session (ADR 0024).
+    os.environ.setdefault("ECVT_TRACE_SESSION", args.label)
     for i in range(1, args.runs + 1):
         out_dir = root / f"run{i}"
         cli_args = ["run", "--target", args.target, "--out-dir", str(out_dir)]

@@ -36,6 +36,7 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ecvt import tracing
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredCallError, Usage, load_env, structured_call
 from ecvt.results import ExecutionRecord, StepResult, read_executions_jsonl
 from ecvt.schema import Scenario, read_scenarios_jsonl
@@ -250,15 +251,16 @@ def judge_scenario(
     """
     own_usage = Usage(model=model)
     try:
-        result = structured_call(
-            system=load_system_prompt(),
-            user=build_observation(scenario, record),
-            tool=build_tool(),
-            validate=JudgeOutput.model_validate,
-            client=client,
-            model=model,
-            max_tokens=2048,
-        )
+        with tracing.span(f"judge {scenario.id}", {"ecvt.scenario_id": scenario.id}):
+            result = structured_call(
+                system=load_system_prompt(),
+                user=build_observation(scenario, record),
+                tool=build_tool(),
+                validate=JudgeOutput.model_validate,
+                client=client,
+                model=model,
+                max_tokens=2048,
+            )
     except StructuredCallError as exc:
         _merge_usage(own_usage, exc.usage)
         return (
