@@ -48,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--plugin", default="rest_api", help="Plugin for every run (M3).")
     p.add_argument("--scenarios", help="Replay this frozen scenarios.jsonl every run (M1 chain).")
     p.add_argument("--scenario-model", help="a03's model for every run; the judge is unchanged.")
+    p.add_argument("--base-url", help="Where the target runs (default: ecvt run's own).")
     args = p.parse_args(argv)
 
     baseline = Path(args.target) / "ground_truth.yaml"
@@ -57,6 +58,8 @@ def main(argv: list[str] | None = None) -> int:
         out_dir = root / f"run{i}"
         cli_args = ["run", "--target", args.target, "--out-dir", str(out_dir)]
         cli_args += ["--plugin", args.plugin]
+        if args.base_url:
+            cli_args += ["--base-url", args.base_url]
         if args.manager:
             cli_args.append("--manager")
         if args.scenarios:
