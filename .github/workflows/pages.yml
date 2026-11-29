@@ -1,5 +1,7 @@
 # Publishes landing/ to GitHub Pages (M3-T6). One-time setup in the repository:
 # Settings → Pages → Build and deployment → Source: GitHub Actions.
+# upload-pages-artifact and deploy-pages move together: deploy-pages@v4 could not find
+# the artifact upload-pages-artifact@v3 wrote ("No artifacts named github-pages").
 name: pages
 
 on:
@@ -25,9 +27,9 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: landing
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
