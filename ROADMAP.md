@@ -44,8 +44,8 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 
 Kapı G4
 
-- [ ] 10 ardışık `ecvt run --manager` %100 tamamlanır
-- [ ] a03 ilk denemede geçerlilik ≥ 7/8; Manager yolu catch rate'i sabit zincirin altında değil (n ≥ 10)
+- [x] 10 ardışık `ecvt run --manager` %100 tamamlanır · G4-1: 10/10
+- [x] a03 ilk denemede geçerlilik ≥ 7/8; Manager yolu catch rate'i sabit zincirin altında değil (n ≥ 10) · G4-2: ilk deneme 9/10 · G4-3 (judge): Manager 4/5/7 = zincir 4/5/7
 - [x] Model matrisi + baseline raporu `docs/09-evaluation/` altında
 - [ ] `gate_check.py M4` PASS + tag `v1.1.0`
 

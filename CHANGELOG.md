@@ -6,6 +6,18 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- `gates/M4.yaml` (G4): 10 Manager runs must all complete, a03 must validate on the
+  first attempt in ≥ 7/8 of 10 chain runs, and the Manager's judge-graded median must
+  not fall below the chain's. `scripts/n_run.py --base-url`.
+
+### Measured
+- **G4** (2026-11-29, 10 runs each, judge-graded): Manager 10/10 completed, 4 / 5 / 7
+  defects at $0.0124 a run; chain 4 / 5 / 7 at $0.0076; a03 first attempt 9/10.
+- **Baseline follow-up:** pooled over 20 judge-graded runs, ECVT's median is 6, not
+  7 — the same as Claude Code + Opus, not above it (`baseline.md`). The split by
+  defect holds.
+
+### Added
 - `scripts/baseline.py` (M4-T6): runs ECVT, Schemathesis and a headless Claude Code +
   Opus session against a freshly started wallet-api, reduces each run to findings and
   grades every arm with one judge; `--regrade` judge-grades earlier ECVT runs. The
