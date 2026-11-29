@@ -1,6 +1,6 @@
 # ADR 0017 — Each remaining role is an agent, one LLM step or code, by what it decides
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-11-29)
 **Date:** 2026-11-29
 **Context:** Four roles remain (a04, a07, a08, a09). ROADMAP principle 1 says a role
 starts by choosing its form: an agent loop, a single LLM step, or code. M1–M4 gave

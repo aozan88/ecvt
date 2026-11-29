@@ -23,7 +23,7 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 5. **Haiku varsayılan.** Daha büyük model yalnız ölçümle gerekçelendirilir.
 6. **Maliyet** koşu başına `run.json`'a yazılır.
 
-## Rol kararları (öneri · ADR 0017 ile kesinleşir)
+## Rol kararları (ADR 0017, Accepted)
 
 | Rol | MS | Biçim | Girdi → çıktı |
 | --- | --- | --- | --- |
@@ -51,7 +51,7 @@ Kapı G4
 
 ## M5 · Regression + Acceptance · `v1.2.0` · 7–13 Ara
 
-- [ ] ADR 0017: rol biçimleri (yukarıdaki tablo) · Proposed: a07 donmuş senaryo setini iki sürümde yeniden koşar, karar başına fark; catch rate tek koşuda regresyon göstermez (4–7 aralığı)
+- [x] ADR 0017: rol biçimleri (yukarıdaki tablo) · Accepted · #70: a07 donmuş senaryo setini iki sürümde yeniden koşar, karar başına fark; catch rate tek koşuda regresyon göstermez (4–7 aralığı)
 - [ ] M5-T1 a07 Regression: koşu geçmişi deposu, sürümler arası fark, eşik alarmı
 - [ ] M5-T2 `eval-on-pr.yml`: PR'da otomatik koşu + regresyon yorumu
 - [ ] M5-T3 Acceptance modu: a03'e kabul kriteri girdisi, kriter id'li senaryolar, kapsam tablosu kodla
