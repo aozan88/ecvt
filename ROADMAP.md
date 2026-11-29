@@ -32,7 +32,7 @@ Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag 
 | a08 Reporting | M6 | Kod + tek LLM adımı (Business özeti) | run.json + skorlar → Dev / QA / Business raporu |
 | a09 Knowledge | M7 | Agent | koşu geçmişi → pattern'ler + a03 ipuçları |
 
-## M4 · Güvenilirlik ve ölçüm · `v1.1.0` · 28 Kas – 6 Ara
+## M4 · Güvenilirlik ve ölçüm · `v1.1.0` · 28 Kas – 6 Ara · ✅ kapandı 29 Kas
 
 - [x] M4-T1 a03 strict tool use / structured outputs: "Field required" 0/8 · ölçüldü: 0/8, ilk denemede 8/8 (main 4/8), catch rate 7/8/8 · ADR 0019 · #54
 - [x] M4-T2 DomainModel'e operation parametreleri alanı (di-010). ADR 0012 = B gereği DomainModel a03'e verilmez · v2 ile birlikte (ADR 0021): a02 ilk deneme 1/8 → 6/8 (yapı), 4/8 (+parametreler); eval %86,1 · #59
@@ -47,7 +47,7 @@ Kapı G4
 - [x] 10 ardışık `ecvt run --manager` %100 tamamlanır · G4-1: 10/10 · #68
 - [x] a03 ilk denemede geçerlilik ≥ 7/8; Manager yolu catch rate'i sabit zincirin altında değil (n ≥ 10) · G4-2: ilk deneme 9/10 · G4-3 (judge): Manager 4/5/7 = zincir 4/5/7 · #68
 - [x] Model matrisi + baseline raporu `docs/09-evaluation/` altında
-- [ ] `gate_check.py M4` PASS + tag `v1.1.0` · G4-1…6 PASS (#68, #69); tag bekleniyor (oturumdan tag push edilemiyor)
+- [x] `gate_check.py M4` PASS + tag `v1.1.0` · G4 7/7 PASS (G4-1…3 #68, G4-4…7 2026-11-29); Pages deploy düzeltildi (#72); ölçüm kademeleri ADR 0025 (#73)
 
 ## M5 · Regression + Acceptance · `v1.2.0` · 7–13 Ara
 
