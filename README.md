@@ -1,5 +1,7 @@
 # ECVT
 
+**ECVT measures AI-generated tests against ground truth — and next, what a domain change breaks.**
+
 AI Quality Engineering Platform · Multi-agent edge-case validation.
 
 ECVT (Edge Case Validation Toolkit) validates existing AI-based or classic
@@ -64,24 +66,58 @@ Domain-agnostic, plugin-based. See [docs/02-architecture](docs/02-architecture/a
 
 ## Status
 
-**v1.1.0 — M0–M4 closed.** 5 of 9 agents run (01, 02, 03, 05, 06) behind a plugin
-layer (`rest_api`, `wallet`), the `ecvt-eval` MCP server scores rules, every run
+**v1.1.0 — M0–M4 closed.** Five of nine roles run: Manager (01), Domain Intelligence
+(02), Scenario Generator (03), Execution (05) and Evaluation (06), behind a plugin
+layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores rules, every run
 writes Dev + Business reports and can be traced to any OpenTelemetry backend, and
-`ecvt serve` gives a browser UI and the n8n trigger. On the demo target ECVT catches
-a median of 6 of 10 known defects over 20 runs (range 4–7, graded by an independent
-judge): the same median as a Claude Code + Opus session, at 1/26 of the cost, with
-different defects found ([baseline](docs/09-evaluation/baseline.md)).
+`ecvt serve` gives a browser UI and the n8n trigger.
+
+Gate G4 (2026-11-29, wallet-api, 10 runs each, judge-graded):
+
+| Measure | Result |
+|---|---|
+| `ecvt run --manager` completed | 10 / 10 |
+| a03 scenario set valid on the first attempt | 9 / 10 |
+| Known defects caught, Manager (min / median / max) | 4 / 5 / 7 |
+| Known defects caught, fixed chain | 4 / 5 / 7 |
+| Over 20 judge-graded chain runs | median 6 of 10, range 4–7 |
+
+The 20-run median equals a Claude Code + Opus session's (6, n = 5), at 1/26 of the
+cost, with different defects found ([baseline](docs/09-evaluation/baseline.md)).
 Details: [CHANGELOG](CHANGELOG.md).
 
-What comes next, milestone by milestone: [ROADMAP.md](ROADMAP.md). Decisions are
-ADRs under [docs/11-decisions](docs/11-decisions/); the plan is not revised.
+Decisions are ADRs under [docs/11-decisions](docs/11-decisions/); the plan is not
+revised.
+
+## What's next: Change Impact
+
+Systems change every week; a test suite that does not follow is wrong a week after it
+is written. From M5 the headline measurement is what a domain change breaks
+([ADR 0026](docs/11-decisions/0026-change-impact-direction.md)):
+
+- **Five kinds of change** as input: an API diff, a database schema change, a config
+  flag, a business decision, an integration document.
+- **Every existing scenario classified** as invalidated, to re-run, or untouched, plus
+  the new edge cases the change calls for.
+- **Scored against labelled answers** with precision and recall, n ≥ 10 per arm,
+  against a single Claude Code + Opus session as baseline.
+- **a02's DomainModel as the traceability index** from domain elements to the
+  scenarios that depend on them.
+
+Milestone by milestone: [ROADMAP.md](ROADMAP.md).
 
 ## Limitations
 
-- One demo target with known defects (`examples/wallet-api`). The only run against a
-  third-party API so far is a local Swagger Petstore (four defects, confirmed by hand).
-- A run's scenario set varies between runs; compare catch rates with `scripts/n_run.py`,
-  not single runs.
-- No resume: a failed run is re-run from the start.
-- No demo video yet (deferred, ADR 0015).
-- Acceptance (04), Regression (07), Reporting (08) and Knowledge (09) do not exist yet.
+- **One demo domain.** Every figure above comes from `examples/wallet-api`, a small
+  API with ten defects we seeded. The only third-party target so far is a local Swagger
+  Petstore (four defects, confirmed by hand).
+- **Static benchmark.** The target never changes, so nothing here yet shows that ECVT
+  follows a change — that is the next phase, not a result.
+- **Haiku by default.** Every role runs on Claude Haiku. Larger models were measured
+  only for scenario generation (Opus adds float-precision cases at 23× the cost).
+- **A model grades the runs.** Findings are mapped to known defects by a judge model
+  (Claude Sonnet) under one fixed rubric; the grading is not done by hand.
+- **Wide spread.** One run catches 4 to 7 of 10 on unchanged code; compare with
+  `scripts/n_run.py` over many runs, never single runs.
+- Four roles are not built yet: Acceptance (04), Regression (07), Reporting (08),
+  Knowledge (09). No resume after a failed run; no demo video (ADR 0015).

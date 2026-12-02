@@ -48,3 +48,7 @@ The brief keeps them out of this decision.
 - Under B, M2-T2's premise is retired and the roadmap should say so.
 - Under A, a03 needs to treat the DomainModel's names as vocabulary, not as wire
   field names — the `save` rule in its prompt did not prevent this case.
+
+**Note (2026-12-02):** Valid for static bug hunting. Under Change Impact the
+DomainModel is reconsidered as a traceability index (domain element → dependent
+scenarios), not as a03 input; see ADR 0026. The decision above is unchanged.
