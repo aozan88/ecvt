@@ -5,6 +5,14 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Changed
+- **Direction: Change Impact** (ADR 0026). From M5 the headline measurement is what a
+  domain change breaks — existing scenarios classified as invalidated / re-run /
+  untouched, plus the new ones a change needs, scored by precision and recall. Static
+  catch rate stays as a regression check. ADR 0012 gains a note: the DomainModel is
+  reconsidered as a traceability index. README leads with the thesis, states G4's
+  figures as measured, and lists its limitations.
+
 ## [1.1.0] - 2026-11-29
 M4 closes: reliability and measurement. a03 validates on the first attempt with
 strict tool use (#54), the Manager plans with one model call and code runs the
