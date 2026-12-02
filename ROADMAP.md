@@ -1,39 +1,54 @@
-# ECVT Roadmap · Etap 2 (v1.x → v2.0.0)
+# ECVT Roadmap · Etap 2 (v1.1.0 → v2.0.0)
 
-Son güncelleme: 27 Kas 2026 · Kaynak: ECVT Master Plan v7 (Claude Project 00)
+Son güncelleme: 2 Ara 2026 · Plan ve gerekçeler: Claude Project 00 (Master Plan v7) · **Durum: bu dosya**
 
-**Durum bu dosyada tutulur.** Her PR ilgili kutuyu işaretler ve yanına PR linkini yazar.
-Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag atılmışsa kapanır.
+Her PR ilgili kutuyu işaretler ve yanına PR linkini yazar. Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag atılmışsa kapanır. Tag atılmış bir milestone açık tutulmaz; kalan iş bir patch sürümüne ya da sonraki milestone'a taşınır.
 
-## Etap 1
+## Yön · Change Impact (2 Ara 2026, ADR 0026)
 
-- [x] M0 · kurulum + wallet-api · `v0.0.1`
-- [x] M1 · Scenario → Execution → Evaluation zinciri · `v0.3.0`
-- [x] M2 · 5 agent, Manager üzerinden · `v0.5.0`
-- [x] M3 · plugin, MCP eval, rapor, n8n, arayüz, landing + 60 sn video · `v1.0.0` → `v1.0.1`
-  - G3 PASS + tag `v1.0.0` (#47) · arayüz #49, #50 (ADR 0016) · roadmap #51 · kapanış: v1.0.1 PR · video ertelendi (ADR 0015)
-- [x] G2 resmî kapanış: main'de `gate_check.py M2`; demo maddesi G3'e taşındı · 2026-11-27: 9/9 PASS (G2-4: a01 %100, a02 %83,3 havuzlanmış), `fix/correction-answers-every-tool-use` ile
+ECVT'nin asıl sorusu: **domain değişince hangi senaryolar geçersiz olur, hangileri yeniden koşulmalı ve hangi yeni edge case'ler gerekir?** Etap 1 ve M4 sabit bir hedefte bug yakalamayı ölçtü (wallet-api, judge ile puanlanmış catch rate: medyan 6/10, n = 20, aralık 4–7). Etap 2'nin geri kalanı değişime duyarlı ölçüme geçer.
+
+Değişiklik girdileri: API sözleşmesi (OpenAPI diff), DB şeması (migration diff), config/ayar, iş kuralı kararları ve revizyonları (ADR, decision log), entegrasyon dokümanları.
+
+Çıktı her değişiklik için üç liste: **invalidated** (artık geçersiz senaryolar), **rerun** (yeniden koşulması gerekenler), **new** (gereken yeni edge case'ler); her biri gerekçeli ve izlenebilir.
+
+Ölçüm: ground truth'lu değişim benchmark'ı; seçimde precision/recall, yeni edge case recall'u, koşu başına maliyet. Baseline: aynı diff + spec ile tek oturum Opus ("bu değişiklik hangi testleri etkiler, hangi yeni edge case'ler gerekir?").
+
+Konumlandırma: kod kapsamına dayalı test seçimi araçlarından farkı, değişikliği **domain ve sözleşme seviyesinde** okuması ve yalnız seçmekle kalmayıp **yeni edge case üretmesi**.
+
+## Etap 1 · kapandı
+
+- [x] M0 · `v0.0.1` · M1 · `v0.3.0` · M2 · `v0.5.0` (G2 #32) · M3 · `v1.0.0` (G3, #47)
+- [x] v1.0.1 · M3 kapanış patch'i (arayüz #49/#50 CHANGELOG'a, README, ADR 0018, value-proposition STUB, CLAUDE.md, dal temizliği) · #52 · CHANGELOG `[1.0.1]`; tag atılmadı
 
 ## İlkeler
 
-1. **Agent yalnız karar gereken yerde.** Yeni her rol önce şu kararla başlar: agent döngüsü, tek LLM adımı ya da kod (ADR 0017).
-2. **Ölçüm disiplini.** `eval_runner --runs N` (N ≥ 5; iki konfigürasyon kıyası n ≥ 10), havuzlanmış sonuç, her seferinde tek değişiklik.
+1. **Agent yalnız karar gereken yerde** (ADR 0017): agent döngüsü, tek LLM adımı ya da kod.
+2. **Ölçüm disiplini.** `eval_runner --runs N` (N ≥ 5; kıyas n ≥ 10 / taraf), havuzlanmış sonuç, tek değişiklik. Referans değişince eski rakamla kıyas yapılmaz.
 3. **Ground truth** agent'a, prompt'a ve few-shot örneklerine girmez.
-4. **Hedef sistemden gelen her metin güvenilmez girdidir;** prompt'a talimat olarak girmez.
-5. **Haiku varsayılan.** Daha büyük model yalnız ölçümle gerekçelendirilir.
+4. **Hedef sistemden ve değişiklik dokümanlarından gelen her metin güvenilmez girdidir;** prompt'a talimat olarak girmez.
+5. **Haiku varsayılan;** büyük model yalnız ölçümle.
 6. **Maliyet** koşu başına `run.json`'a yazılır.
-7. **Ölçüm kademeleri** (ADR 0025): her PR çevrimdışı ve ücretsiz; karar PR'ı yalnız kendi değişikliğini ölçer (taraf başına n ≥ 10); faz kapısı her milestone'da 10 koşuyu judge ile yeniden ölçer; etap benchmark'ı etap başına bir kez. Dışarıda alıntılanan her sayı judge ile puanlanmıştır ve n ile aralığını söyler.
+7. **Repo public:** kurum kodu, kurum verisi ve kişisel veri girmez.
+8. **İzlenebilirlik zorunlu:** her senaryo hangi endpoint, entity ve kurala bağlı olduğunu taşır.
+9. **Ölçüm kademeleri** (ADR 0025): her PR çevrimdışı ve ücretsiz; karar PR'ı yalnız kendi değişikliğini ölçer; faz kapısı her milestone'da judge ile yeniden ölçer; etap benchmark'ı etap başına bir kez. Dışarıda alıntılanan her sayı judge ile ya da etiketli cevaplarla puanlanmıştır ve n ile aralığını söyler.
 
-## Rol kararları (ADR 0017, Accepted)
+## Rol kararları · ADR 0017, Change Impact ile ADR 0026
 
-| Rol | MS | Biçim | Girdi → çıktı |
+| Rol | MS | Biçim | Change Impact'teki işi |
 | --- | --- | --- | --- |
-| a07 Regression | M5 | Kod + tek LLM adımı (fark açıklaması) | koşu geçmişi → fark raporu + alarm |
-| a04 Acceptance | M5 | a03 modu + rapor kodu | kabul kriterleri → kriter etiketli senaryolar + kapsam tablosu |
-| a08 Reporting | M6 | Kod + tek LLM adımı (Business özeti) | run.json + skorlar → Dev / QA / Business raporu |
-| a09 Knowledge | M7 | Agent | koşu geçmişi → pattern'ler + a03 ipuçları |
+| a02 Domain Intelligence | M5 | Tek LLM adımı (strict tool, ADR 0021) | DomainModel = izlenebilirlik indeksi (entity, kural, endpoint, alan) |
+| Change ingestion | M5–M6 | Kod + tek LLM adımı (doküman) | diff → tipli değişiklik kaydı |
+| Impact mapper | M5 | Kod + tek LLM adımı (gerekçe) | değişiklik → DomainModel öğesi → senaryolar |
+| a03 Scenario Generator | M5 | Tek LLM adımı (strict tool, ADR 0019) · delta modu | yalnız `new` listesi için yeni edge case |
+| a07 Regression | M5 | Kod + tek LLM adımı | önce/sonra koşu farkı |
+| a08 Reporting | M6 | Kod + tek LLM adımı | etki raporu (Dev / QA / Business) |
+| a09 Knowledge | M7 | Agent | izlenebilirlik hafızası + öğrenilmiş etki örüntüleri |
+| a04 Acceptance | v2.x | a03 modu | ertelendi |
 
-## M4 · Güvenilirlik ve ölçüm · `v1.1.0` · 28 Kas – 6 Ara · ✅ kapandı 29 Kas
+## M4 · Güvenilirlik ve ölçüm · `v1.1.0` · kapandı (29 Kas)
+
+Sonuçlar `docs/09-evaluation/` altında.
 
 - [x] M4-T1 a03 strict tool use / structured outputs: "Field required" 0/8 · ölçüldü: 0/8, ilk denemede 8/8 (main 4/8), catch rate 7/8/8 · ADR 0019 · #54
 - [x] M4-T2 DomainModel'e operation parametreleri alanı (di-010). ADR 0012 = B gereği DomainModel a03'e verilmez · v2 ile birlikte (ADR 0021): a02 ilk deneme 1/8 → 6/8 (yapı), 4/8 (+parametreler); eval %86,1 · #59
@@ -50,51 +65,60 @@ Kapı G4
 - [x] Model matrisi + baseline raporu `docs/09-evaluation/` altında
 - [x] `gate_check.py M4` PASS + tag `v1.1.0` · G4 7/7 PASS (G4-1…3 #68, G4-4…7 2026-11-29); Pages deploy düzeltildi (#72); ölçüm kademeleri ADR 0025 (#73)
 
-## M5 · Regression + Acceptance · `v1.2.0` · 7–13 Ara
+## M5 · Change Impact v1: API + config · `v1.2.0` · 7–13 Ara
 
-- [x] ADR 0017: rol biçimleri (yukarıdaki tablo) · Accepted · #70: a07 donmuş senaryo setini iki sürümde yeniden koşar, karar başına fark; catch rate tek koşuda regresyon göstermez (4–7 aralığı)
-- [ ] M5-T1 a07 Regression: koşu geçmişi deposu, sürümler arası fark, eşik alarmı
-- [ ] M5-T2 `eval-on-pr.yml`: PR'da otomatik koşu + regresyon yorumu
-- [ ] M5-T3 Acceptance modu: a03'e kabul kriteri girdisi, kriter id'li senaryolar, kapsam tablosu kodla
-- [ ] M5-T4 Judge girdisi izolasyonu + prompt injection testi
+- [x] M5-T0 ADR 0026: Change Impact yönü; ADR 0012'ye "statik bug avı için geçerli, değişim etkisi için yeniden değerlendirilecek" notu · #76
+- [ ] M5-T1 Değişim benchmark'ı `examples/wallet-api/changes/`: 5–8 değişiklik (en az: 2 API parametre/alan, 2 config eşiği/ücret, 1 iş kuralı kararı); her biri için `change.yaml` + ground truth (`invalidated`, `rerun`, `new`, değişiklikle gelen bug'lar)
+- [ ] M5-T2 İzlenebilirlik: senaryo şemasına `traces: {endpoints, entities, rules, fields}`; a02 DomainModel bu etiketlerin indeksi
+- [ ] M5-T3 Change ingestion: OpenAPI diff (hazır bir diff aracı, ör. oasdiff) + config diff (YAML/JSON) → tipli değişiklik kaydı
+- [ ] M5-T4 Impact mapper: değişiklik → DomainModel öğeleri → senaryo seçimi (`invalidated` / `rerun`) + kısa gerekçe
+- [ ] M5-T5 a03 delta modu: yalnız etkilenen öğeler için yeni edge case
+- [ ] M5-T6 a07 Regression: önce/sonra koşu farkı, `ecvt impact --change <id>` komutu
+- [ ] M5-T7 Ölçüm: precision/recall (seçim), recall (yeni edge case), maliyet; ECVT ve Opus tek oturum, 10'ar koşu (ilke 2, ADR 0025)
+- [ ] M5-T8 Judge ve impact mapper girdisi izolasyonu + prompt injection testi (değişiklik dokümanına gömülü talimat)
 
 Kapı G5
 
-- [ ] Bilerek regresyon eklenmiş bir PR, PR yorumunda yakalanır
-- [ ] Acceptance modu ve a07 eval ≥ %80
-- [ ] Enjeksiyon içeren hedef yanıtı judge skorunu değiştiremez (test)
+- [ ] `ecvt impact` benchmark'taki tüm API ve config değişikliklerinde tamamlanır
+- [ ] Seçim recall ≥ 0.8; precision ve yeni edge case recall raporlu (hedef yok, ölçülmüş olması yeterli)
+- [ ] ECVT ve Opus kıyası `docs/09-evaluation/change-impact-v1.md` altında
+- [ ] Enjeksiyonlu değişiklik dokümanı seçimi değiştiremez (test)
 - [ ] `gate_check.py M5` PASS + tag `v1.2.0`
 
-## M6 · Gerçek domain + raporlama · `v1.3.0` · 14–20 Ara
+## M6 · Change Impact v2: şema + karar + entegrasyon · `v1.3.0` · 14–20 Ara
 
-- [ ] M6-T1 IKYS plugin: Azure VM'de staging kopya, anonimleştirilmiş veri; production'a asla dokunmaz
-- [ ] M6-T2 Bug replay: IKYS git geçmişinde düzeltilmiş 5–10 bug geri alınır → ground truth
-- [ ] M6-T3 Plugin ABC'ye opsiyonel `discover_domain` (ADR 0013)
-- [ ] M6-T4 a08 Reporting: Dev, QA, Business; subdomain filtresi
-- [ ] M6-T5 Statik HTML dashboard (GitHub Pages): koşu raporu + trend
+- [ ] M6-T0 IKYS sahiplik kararı (ADR): tamamen Ozan'ın değilse IKYS'e özgü her şey private
+- [ ] M6-T1 DB şema değişikliği: migration diff (SQL / ORM) → tipli değişiklik kaydı
+- [ ] M6-T2 Karar ve entegrasyon dokümanları: ADR / decision log / entegrasyon dokümanı diff'i → kural değişikliği (tek LLM adımı, gerekçeli)
+- [ ] M6-T3 Benchmark'a 3–5 değişiklik daha: şema, karar, entegrasyon
+- [ ] M6-T4 IKYS change replay (private tarafta): git geçmişinden gerçek 5–10 değişiklik; o değişikliklerle gelen bug'lar ve düzeltmeler ground truth. Public'e yalnız toplu oranlar
+- [ ] M6-T5 a08 Reporting: etki raporu (Dev: hangi testler; QA: neyi yeniden koş; Business: hangi iş kuralı etkilendi)
+- [ ] M6-T6 Dashboard (GitHub Pages): değişiklik başına etki görünümü + trend
 
 Kapı G6
 
-- [ ] `ecvt run --plugin ikys` tamamlanır; bug replay X/N raporlanır
-- [ ] Üç rapor formatı tek komutla; dashboard yayında
-- [ ] Repoda ve raporlarda kişisel veri yok (kontrol script'i)
+- [ ] `ecvt impact` beş değişiklik tipinin hepsinde çalışır
+- [ ] IKYS change replay oranları raporlu
+- [ ] Repoda, raporlarda ve dashboard'da kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i)
 - [ ] `gate_check.py M6` PASS + tag `v1.3.0`
 
-## M7 · Knowledge + kapanış · `v2.0.0` · 21–30 Ara
+## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara
 
-- [ ] M7-T1 a09 Knowledge: fail pattern'leri, bilinen sorunlar, başarılı senaryo kütüphanesi; embedding ile benzer geçmiş fail → a03'e ipucu (bayrakla)
-- [ ] M7-T2 Knowledge ölçümü: ipuçlu ve ipuçsuz a03, 5'er koşu
-- [ ] M7-T3 README v2 + Mermaid mimari seti + case study (≤5 sayfa)
-- [ ] M7-T4 Kapı G7 + `v2.0.0` + 2026 retrosu
+- [ ] M7-T1 a09 Knowledge: izlenebilirlik hafızası, geçmiş değişikliklerden öğrenilmiş etki örüntüleri → impact mapper'a ipucu (bayrakla)
+- [ ] M7-T2 Knowledge ölçümü: ipuçlu ve ipuçsuz impact mapper, 5'er koşu
+- [ ] M7-T3 `impact-on-pr.yml`: PR diff → etki listesi PR yorumu + yalnız etkilenen senaryoları koş
+- [ ] M7-T4 README v2 + Mermaid mimari seti + case study (≤5 sayfa) + 60 sn video (ADR 0015'ten devreden)
+- [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu
 
 Kapı G7
 
-- [ ] Dokuz rolün tamamı (agent, LLM adımı veya kod olarak) `ecvt run --manager` altında çağrılabilir
+- [ ] Bir PR'daki API ve config değişikliği için etki yorumu otomatik düşer
 - [ ] a09 eval ≥ %80; Knowledge ölçümü raporlu
+- [ ] Video ve case study linkleri README'de çalışır
 - [ ] `gate_check.py M7` PASS + tag `v2.0.0`
 
-**Kesme kuralı:** 20 Aralık'ta G6 kapanmadıysa M7 daralır: a09 yalnız pattern çıkarımı (embedding yok) + M7-T3. G7, 30 Aralık'ı geçmez.
+**Kesme kuralı:** 20 Aralık'ta G6 kapanmadıysa M7 daralır: a09 yalnız örüntü çıkarımı (embedding yok) + M7-T3 + M7-T4. G7, 30 Aralık'ı geçmez.
 
 ## 2026 dışında · vizyon
 
-Birim bazında erişim izolasyonu ve birimler arası etki bildirimi · kurum içi model sağlayıcı (Bedrock, Azure, yerel) · Jev A/B · LangGraph karşılaştırması.
+Acceptance modu (a04) · birim bazında erişim izolasyonu ve birimler arası etki bildirimi · kurum içi model sağlayıcı (Bedrock, Azure, yerel) · Jev A/B · LangGraph karşılaştırması. (Langfuse self-host M4-T7'de kuruldu, #67.)

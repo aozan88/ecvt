@@ -31,8 +31,11 @@ the headline.
 **Consequences:** a02's DomainModel gets a second job: as a traceability index from
 domain elements (entity, field, rule, operation) to the scenarios that depend on them
 — see the note on ADR 0012. Benchmark changes have to be authored with their answers,
-which is the main new cost. The roles of ADR 0017 keep their forms; what they are
-measured on changes. Figures from M5 on are change-impact figures and say so.
+which is the main new cost. This updates ADR 0017's role table (ROADMAP): two new
+roles in code plus one LLM step (change ingestion: diff → typed change record;
+impact mapper: change → DomainModel element → scenarios, with a reason), a03 gains a
+delta mode for `new` only, a07 diffs before/after runs, and a04 Acceptance moves to
+v2.x. Figures from M5 on are change-impact figures and say so.
 
 **Alternatives Considered:**
 - Keep static catch rate as the headline — rejected: it cannot see change.
