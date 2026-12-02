@@ -68,13 +68,13 @@ Kapı G4
 ## M5 · Change Impact v1: API + config · `v1.2.0` · 7–13 Ara
 
 - [x] M5-T0 ADR 0026: Change Impact yönü; ADR 0012'ye "statik bug avı için geçerli, değişim etkisi için yeniden değerlendirilecek" notu · #76
-- [ ] M5-T1 Değişim benchmark'ı `examples/wallet-api/changes/`: 5–8 değişiklik (en az: 2 API parametre/alan, 2 config eşiği/ücret, 1 iş kuralı kararı); her biri için `change.yaml` + ground truth (`invalidated`, `rerun`, `new`, değişiklikle gelen bug'lar)
+- [ ] M5-T1 Değişim benchmark'ı `examples/wallet-api/changes/`: 5 değişiklik (2 API parametre/alan, 2 config eşiği/ücret, 1 iş kuralı kararı); her biri için `change.yaml` + ground truth (`invalidated`, `rerun`, `new`, değişiklikle gelen bug'lar). Etiketler yalnız değişiklik dokümanından çıkar; yoruma açık olan `ambiguous` sınıfına girer ve skora katılmaz, ayrı raporlanır (GT-08 de `ambiguous`; spec değişmez, eski ölçümlerle kıyas korunur)
 - [ ] M5-T2 İzlenebilirlik: senaryo şemasına `traces: {endpoints, entities, rules, fields}`; a02 DomainModel bu etiketlerin indeksi
-- [ ] M5-T3 Change ingestion: OpenAPI diff (hazır bir diff aracı, ör. oasdiff) + config diff (YAML/JSON) → tipli değişiklik kaydı
+- [ ] M5-T3 Change ingestion: Python'da minimal OpenAPI diff (path, parametre, şema alanı, tip, `required`, `enum`) + config diff (YAML/JSON) → tipli değişiklik kaydı; kapsam dışı `unsupported` (ADR 0027; oasdiff ileride opsiyonel adapter)
 - [ ] M5-T4 Impact mapper: değişiklik → DomainModel öğeleri → senaryo seçimi (`invalidated` / `rerun`) + kısa gerekçe
 - [ ] M5-T5 a03 delta modu: yalnız etkilenen öğeler için yeni edge case
 - [ ] M5-T6 a07 Regression: önce/sonra koşu farkı, `ecvt impact --change <id>` komutu
-- [ ] M5-T7 Ölçüm: precision/recall (seçim), recall (yeni edge case), maliyet; ECVT ve Opus tek oturum, 10'ar koşu (ilke 2, ADR 0025)
+- [ ] M5-T7 Ölçüm: precision/recall (seçim; `invalidated` / `rerun` deterministik, judge'sız), recall (yeni edge case; eşleştirme judge ile), maliyet; ECVT ve Opus tek oturum, 10'ar koşu (ilke 2, ADR 0025)
 - [ ] M5-T8 Judge ve impact mapper girdisi izolasyonu + prompt injection testi (değişiklik dokümanına gömülü talimat)
 
 Kapı G5
