@@ -12,6 +12,10 @@ All notable changes to ECVT are documented here. Format based on
   catch rate stays as a regression check. ADR 0012 gains a note: the DomainModel is
   reconsidered as a traceability index. README leads with the thesis, states G4's
   figures as measured, and lists its limitations.
+- **ROADMAP** rewritten for Change Impact: M5 (API + config), M6 (schema, decisions,
+  integration documents, IKYS replay kept private), M7 (Knowledge, impact on PRs). New
+  principles: public repo holds no institutional code or data; every scenario carries
+  its traces. a04 Acceptance deferred to v2.x.
 
 ## [1.1.0] - 2026-11-29
 M4 closes: reliability and measurement. a03 validates on the first attempt with
