@@ -1,0 +1,446 @@
+"""M5-T7: the change benchmark — what each approach says a change breaks, and what new
+edge cases it asks for, against the labelled answers (ADR 0026, ADR 0025 tier 4).
+
+    python scripts/change_benchmark.py --arm walk --runs 1     # $0: graph walk, no model
+    python scripts/change_benchmark.py --arm ecvt --runs 10    # impact + router + delta
+    python scripts/change_benchmark.py --arm opus --runs 10    # one Claude Code + Opus session
+    python scripts/change_benchmark.py --grade                 # judge-match every run's new cases
+    python scripts/change_benchmark.py --report                # the table, summary.json
+
+Input per change: the frozen set (28 scenarios), the change document, and the contract
+or settings before and after — `change.yaml` and the files it names, nothing else.
+Every arm's answer is reduced to one shape per change: `invalidated`, `rerun`,
+`ambiguous` scenario ids, `new` cases (title, description), and its cost.
+
+Scoring:
+- **Selection** — precision and recall of `invalidated`, `rerun` and both together
+  (`selected`), by code against `truth.yaml`, no judge. Scenarios labelled ambiguous
+  are left out of both sides (decision 5 of 2 Dec). Pooled over the five changes per
+  run, then min / median / max / mean over runs.
+- **New edge cases** — recall: one judge (`claude-sonnet-5-5`, strict tool) matches
+  each labelled `new` case to at most one case the arm wrote, for every arm alike;
+  `bug cases` counts the changes whose bug-revealing case (`reveals`) was matched.
+- **Cost** — the arm's own spend per run; the judge's is reported apart.
+
+Arms:
+- `walk` — the impact mapper without a model (`--no-model`): selection only, $0. The
+  control the model has to beat.
+- `ecvt` — `map_impact` with the model, the rule router, and a03's delta. At
+  `ask_human` a person is assumed to say "go on" (`--on-ask proceed`, the default):
+  the benchmark measures what each arm would produce.
+- `opus` — one headless Claude Code + Opus session per change, isolated as in
+  `baseline.py` (repository and transcripts hidden), Read only, $1 cap. It gets the
+  same files and the same class definitions and is asked for the same JSON, with the
+  same cap on new cases as ECVT's delta.
+
+Results: artifacts/change/<arm>/run-NN/<change>/ (answer.json, grade.json, and the
+arm's own files) and artifacts/change/summary.json.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import shutil
+import statistics
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+WALLET = REPO_ROOT / "examples" / "wallet-api"
+CHANGES = WALLET / "changes"
+FROZEN = WALLET / "scenarios" / "frozen-v1.jsonl"
+OUT = REPO_ROOT / "artifacts" / "change"
+ARMS = ("walk", "ecvt", "opus")
+NEW_CAP = 6  # new cases per change, for every arm (a03 delta's default count)
+CC_MODEL = "claude-opus-5-5"
+CC_BUDGET_USD = 1.0
+JUDGE_MODEL = "claude-sonnet-5-5"
+HIDDEN = ("/home/user/ecvt", "/root/.claude", "/tmp/claude-0")  # as in baseline.py
+CLASSES = ("invalidated", "rerun")
+
+CLASS_DEFINITIONS = """\
+- invalidated: as written it can no longer test what it states. A request it sends,
+  or an expectation it states, contradicts what the change now says.
+- rerun: still valid as written, but the change alters what the system does for the
+  requests this scenario sends, so its observations can differ.
+- ambiguous: the change document does not decide it either way.
+- untouched (do not list): the change alters nothing this scenario sends or states.
+  Calling a changed operation with requests the change leaves alone is untouched."""
+
+OPUS_PROMPT = """You maintain the test suite of a REST API, and the system has just changed.
+This directory holds:
+- scenarios.jsonl: the existing test scenarios, one JSON object per line (id, title,
+  setup, action, expectation).
+- change.md: the change as it was communicated.
+- before/ and after/: the contract (openapi.json) or the settings file before and after
+  the change, when the change has one.
+
+1. Classify every existing scenario the change affects:
+{classes}
+2. List the new edge cases the change calls for that no existing scenario covers: at
+   most {cap}, each a title and a one-sentence description of what it tests.
+
+Read the files, then answer with one JSON object and nothing after it:
+{{"invalidated": ["id", ...], "rerun": [...], "ambiguous": [...],
+  "new": [{{"title": "...", "description": "..."}}, ...]}}
+"""
+
+
+def change_ids() -> list[str]:
+    return sorted(p.name for p in CHANGES.iterdir() if (p / "change.yaml").exists())
+
+
+def truth(cid: str) -> dict[str, Any]:
+    return yaml.safe_load((CHANGES / cid / "truth.yaml").read_text(encoding="utf-8"))
+
+
+def _write(path: Path, data: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(
+        json.dumps(data, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8"
+    )
+
+
+def _cost(usage: dict[str, Any] | None) -> float:
+    return float((usage or {}).get("cost_usd") or 0.0)
+
+
+# ------------------------------------------------------------------ arms
+
+
+def _graph(record):
+    from ecvt.adapters import build_graph
+
+    before = {s.id: REPO_ROOT / s.path for s in record.sources}
+    return build_graph("wallet-api", spec=before.get("contract_before", WALLET / "openapi.json"),
+                       config=before.get("config_before", WALLET / "config.yaml"), scenarios=FROZEN,
+                       root=REPO_ROOT)  # fmt: skip
+
+
+def _labels(impact) -> dict[str, list[str]]:
+    return {k: impact.ids(k) for k in ("invalidated", "rerun", "ambiguous")}
+
+
+def arm_walk(cid: str, out: Path, **_: Any) -> dict[str, Any]:
+    from ecvt.changes import ingest_change
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl
+
+    record = ingest_change(CHANGES / cid, root=REPO_ROOT)
+    impact = map_impact(record, _graph(record), read_scenarios_jsonl(FROZEN), use_model=False)
+    impact.write(out / "impact.json")
+    return {**_labels(impact), "new": [], "cost_usd": 0.0, "ok": True}
+
+
+def arm_ecvt(cid: str, out: Path, on_ask: str = "proceed", **_: Any) -> dict[str, Any]:
+    from agents.a01_manager.change_router import _focus_candidates, route_by_rules
+    from agents.a03_scenario_generator.delta import generate_delta
+    from ecvt.changes import ingest_change
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
+
+    record = ingest_change(CHANGES / cid, root=REPO_ROOT)
+    scenarios = read_scenarios_jsonl(FROZEN)
+    impact = map_impact(
+        record, _graph(record), scenarios, change_file=CHANGES / cid / "change.yaml"
+    )
+    impact.write(out / "impact.json")
+    route = route_by_rules(record, impact)
+    route.write(out / "route.json")
+    cost, new = _cost(impact.usage), []
+    if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):
+        focus = route.delta_focus or _focus_candidates(record, impact)
+        after = {s.id: REPO_ROOT / s.path for s in record.sources}.get(
+            "contract_after", WALLET / "openapi.json"
+        )
+        delta, result = generate_delta(spec_path=after, target="examples/wallet-api", record=record,
+                                       impact=impact, existing=scenarios, focus=focus, count=NEW_CAP)  # fmt: skip
+        write_scenarios_jsonl(out / "delta.jsonl", delta)
+        cost += _cost(result.usage.as_dict())
+        new = [{"title": s.title, "description": f"{s.rationale} Sends {s.action.method.value} {s.action.path}"
+                f" {json.dumps(s.action.body) if s.action.body else ''}; expects "
+                f"{s.expectation.expected_status}: {s.expectation.expected_behavior}"}
+               for s in delta.scenarios]  # fmt: skip
+    return {
+        **_labels(impact),
+        "new": new,
+        "cost_usd": round(cost, 6),
+        "ok": True,
+        "route": route.route,
+    }
+
+
+def _opus_workdir(cid: str) -> Path:
+    """Only what the change gives: the document, the before/after files, the set."""
+    data = yaml.safe_load((CHANGES / cid / "change.yaml").read_text(encoding="utf-8"))
+    work = Path(tempfile.mkdtemp(prefix="cb-opus-", dir="/tmp"))
+    (work / "change.md").write_text(f"# {data['title']}\n\n{data['document']}", encoding="utf-8")
+    shutil.copy(FROZEN, work / "scenarios.jsonl")
+    for side in ("contract", "config"):
+        for label in ("before", "after"):
+            rel = (data.get(side) or {}).get(label)
+            if rel:
+                src = (CHANGES / cid / rel).resolve()
+                (work / label).mkdir(exist_ok=True)
+                shutil.copy(src, work / label / src.name)
+    return work
+
+
+def _json_object(text: str) -> dict[str, Any] | None:
+    start, end = text.find("{"), text.rfind("}")
+    try:
+        data = json.loads(text[start : end + 1]) if 0 <= start < end else None
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
+def arm_opus(cid: str, out: Path, **_: Any) -> dict[str, Any]:
+    claude = Path(__import__("claude_agent_sdk").__file__).parent / "_bundled" / "claude"
+    work = _opus_workdir(cid)
+    home = work / ".home"
+    home.mkdir()
+    (home / "prompt.txt").write_text(OPUS_PROMPT.format(classes=CLASS_DEFINITIONS, cap=NEW_CAP))
+    mounts = " && ".join(f"mount -t tmpfs none {p}" for p in HIDDEN)
+    inner = (f'{mounts} && cd {work} && exec {claude} -p "$(cat {home}/prompt.txt)" --model {CC_MODEL}'
+             f" --output-format json --tools Read --allowedTools Read --max-budget-usd {CC_BUDGET_USD}"
+             " --setting-sources '' --no-session-persistence")  # fmt: skip
+    keep = ("PATH", "LANG", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "HTTPS_PROXY", "https_proxy",
+            "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS")  # fmt: skip
+    env = {k: os.environ[k] for k in keep if k in os.environ} | {"HOME": str(home)}
+    started = time.perf_counter()
+    proc = subprocess.run(["unshare", "--mount", "--pid", "--fork", "--mount-proc", "--propagation", "private",
+                           "sh", "-c", inner], capture_output=True, text=True, env=env, check=False,
+                          timeout=1800, stdin=subprocess.DEVNULL)  # fmt: skip
+    (out / "cc.stdout.json").write_text(proc.stdout)
+    (out / "cc.stderr.log").write_text(proc.stderr)
+    shutil.rmtree(work, ignore_errors=True)
+    try:
+        result = json.loads(proc.stdout)
+    except json.JSONDecodeError:
+        return {"ok": False, "error": (proc.stdout + proc.stderr)[-800:], "cost_usd": 0.0,
+                "invalidated": [], "rerun": [], "ambiguous": [], "new": []}  # fmt: skip
+    answer = _json_object(result.get("result") or "") or {}
+    return {
+        "ok": bool(answer), "cost_usd": float(result.get("total_cost_usd") or 0.0),
+        "elapsed_s": round(time.perf_counter() - started, 1),
+        **{k: [str(x) for x in answer.get(k) or []] for k in ("invalidated", "rerun", "ambiguous")},
+        "new": [n for n in answer.get("new") or [] if isinstance(n, dict)][:NEW_CAP],
+    }  # fmt: skip
+
+
+ARM_RUNNERS = {"walk": arm_walk, "ecvt": arm_ecvt, "opus": arm_opus}
+
+
+def run_arm(arm: str, runs: int, start: int = 1, **opts: Any) -> None:
+    for n in range(start, start + runs):
+        for cid in change_ids():
+            out = OUT / arm / f"run-{n:02d}" / cid
+            out.mkdir(parents=True, exist_ok=True)
+            try:
+                answer = ARM_RUNNERS[arm](cid, out, **opts)
+            except Exception as exc:  # noqa: BLE001 — a failed change is recorded, not fatal
+                answer = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:800], "cost_usd": 0.0,
+                          "invalidated": [], "rerun": [], "ambiguous": [], "new": []}  # fmt: skip
+            _write(out / "answer.json", {"change": cid, "arm": arm, **answer})
+            print(f"{arm} run {n} {cid}: " + ("ok" if answer["ok"] else f"FAILED {answer.get('error')}")
+                  + f" · ${answer['cost_usd']}", flush=True)  # fmt: skip
+
+
+# ------------------------------------------------------------------ grading new cases
+
+JUDGE_SYSTEM = """You grade the new test cases an approach proposed for a change to a system
+against the cases the change was labelled as calling for. A proposed case matches a
+labelled one only if it tests the same behaviour of the same element — the same
+boundary, rule or promise, not merely the same endpoint or setting. Each proposed case
+matches at most one labelled case. Be strict: when in doubt, no match."""
+
+
+def judge_tool(ids: list[str], n: int) -> dict[str, Any]:
+    return {
+        "name": "match_cases", "description": "Record the match of every labelled case.", "strict": True,
+        "input_schema": {"type": "object", "additionalProperties": False, "required": ["matches"],
+                         "properties": {"matches": {"type": "array", "items": {
+                             "type": "object", "additionalProperties": False,
+                             "required": ["id", "reason", "candidate"],
+                             "properties": {"id": {"type": "string", "enum": ids},
+                                            "reason": {"type": "string"},
+                                            "candidate": {"type": "integer",
+                                                          "description": f"0..{n - 1}, or -1 for none"}}}}}},
+    }  # fmt: skip
+
+
+def grade_new(
+    labelled: list[dict[str, Any]], proposed: list[dict[str, Any]], *, client: Any = None
+) -> dict[str, Any]:
+    """{labelled id: proposed index or None}, by one judge call (none when nothing was proposed)."""
+    if not proposed:
+        return {"matches": {n["id"]: None for n in labelled}, "cost_usd": 0.0}
+    from ecvt.llm import structured_call
+
+    ids = [n["id"] for n in labelled]
+
+    def validate(data: dict[str, Any]) -> dict[str, Any]:
+        got = sorted(m["id"] for m in data["matches"])
+        if got != sorted(ids):
+            raise ValueError(f"grade each labelled case exactly once: {', '.join(ids)}")
+        used = [m["candidate"] for m in data["matches"] if m["candidate"] != -1]
+        if any(not 0 <= c < len(proposed) for c in used) or len(used) != len(set(used)):
+            raise ValueError(
+                f"candidates are -1 or 0..{len(proposed) - 1}, each matched at most once"
+            )
+        return data
+
+    want = "\n".join(f"- {n['id']} [{n['element']}] {n['description']}" for n in labelled)
+    got = "\n".join(
+        f"[{i}] {p.get('title', '')}: {p.get('description', '')}" for i, p in enumerate(proposed)
+    )
+    call = structured_call(system=JUDGE_SYSTEM, client=client, model=JUDGE_MODEL, max_tokens=4096,
+                           user=f"<labelled>\n{want}\n</labelled>\n\n<proposed>\n{got}\n</proposed>",
+                           tool=judge_tool(ids, len(proposed)), validate=validate)  # fmt: skip
+    return {"matches": {m["id"]: (m["candidate"] if m["candidate"] >= 0 else None) for m in call.data["matches"]},
+            "reasons": {m["id"]: m["reason"] for m in call.data["matches"]},
+            "cost_usd": _cost(call.usage.as_dict())}  # fmt: skip
+
+
+def grade_all(client: Any = None) -> None:
+    for answer_path in sorted(OUT.glob("*/run-*/*/answer.json")):
+        grade_path = answer_path.with_name("grade.json")
+        if grade_path.exists():
+            continue
+        answer = json.loads(answer_path.read_text(encoding="utf-8"))
+        grade = grade_new(truth(answer["change"])["new"], answer["new"], client=client)
+        _write(grade_path, grade)
+        print(f"graded {answer_path.parent.relative_to(OUT)}: "
+              f"{sum(v is not None for v in grade['matches'].values())}/{len(grade['matches'])}")  # fmt: skip
+
+
+# ------------------------------------------------------------------ scoring
+
+
+def selection_counts(answer: dict[str, Any], labels: dict[str, Any]) -> dict[str, dict[str, int]]:
+    """TP / FP / FN per class and for both together, labelled-ambiguous scenarios left out."""
+    skip = {x["id"] for x in labels.get("ambiguous") or []}
+    want = {c: {x["id"] for x in labels.get(c) or []} - skip for c in CLASSES}
+    got = {c: set(answer.get(c) or []) - skip for c in CLASSES}
+    want["selected"], got["selected"] = (
+        want["invalidated"] | want["rerun"],
+        got["invalidated"] | got["rerun"],
+    )
+    return {c: {"tp": len(got[c] & want[c]), "fp": len(got[c] - want[c]), "fn": len(want[c] - got[c])}
+            for c in (*CLASSES, "selected")}  # fmt: skip
+
+
+def _ratio(a: int, b: int) -> float | None:
+    return round(a / b, 3) if b else None
+
+
+def score_run(run_dir: Path) -> dict[str, Any]:
+    pooled = {c: {"tp": 0, "fp": 0, "fn": 0} for c in (*CLASSES, "selected")}
+    new_hit = new_all = bug_cases = 0
+    cost = judge = 0.0
+    graded = True
+    failed = []
+    for cid in change_ids():
+        answer = json.loads((run_dir / cid / "answer.json").read_text(encoding="utf-8"))
+        labels = truth(cid)
+        failed += [] if answer["ok"] else [cid]
+        for c, counts in selection_counts(answer, labels).items():
+            for k, v in counts.items():
+                pooled[c][k] += v
+        cost += answer["cost_usd"]
+        grade_path = run_dir / cid / "grade.json"
+        if not grade_path.exists():
+            graded = False
+            continue
+        grade = json.loads(grade_path.read_text(encoding="utf-8"))
+        hits = {i for i, m in grade["matches"].items() if m is not None}
+        new_hit, new_all = new_hit + len(hits), new_all + len(labels["new"])
+        bug_cases += any(n["id"] in hits for n in labels["new"] if n.get("reveals"))
+        judge += grade["cost_usd"]
+    out: dict[str, Any] = {"failed": failed, "cost_usd": round(cost, 6)}
+    for c, k in pooled.items():
+        out[c] = {
+            "precision": _ratio(k["tp"], k["tp"] + k["fp"]),
+            "recall": _ratio(k["tp"], k["tp"] + k["fn"]),
+            **k,
+        }
+    if graded:
+        out |= {"new_recall": _ratio(new_hit, new_all), "new_matched": new_hit, "new_labelled": new_all,
+                "bug_cases": bug_cases, "judge_cost_usd": round(judge, 6)}  # fmt: skip
+    return out
+
+
+def _spread(values: list[float | None]) -> dict[str, Any] | None:
+    xs = [v for v in values if v is not None]
+    if not xs:
+        return None
+    return {"n": len(xs), "min": min(xs), "median": statistics.median(xs), "max": max(xs),
+            "mean": round(statistics.mean(xs), 3)}  # fmt: skip
+
+
+def report() -> dict[str, Any]:
+    summary: dict[str, Any] = {}
+    for arm in ARMS:
+        runs = sorted((OUT / arm).glob("run-*"))
+        if not runs:
+            continue
+        scored = [score_run(r) for r in runs]
+        metrics = {f"{c}_{m}": _spread([s[c][m] for s in scored]) for c in (*CLASSES, "selected")
+                   for m in ("precision", "recall")}  # fmt: skip
+        for key in ("new_recall", "bug_cases", "cost_usd", "judge_cost_usd"):
+            metrics[key] = _spread([s.get(key) for s in scored])
+        summary[arm] = {"runs": len(runs), "failed_changes": sum(len(s["failed"]) for s in scored),
+                        "metrics": metrics, "per_run": scored}  # fmt: skip
+    _write(OUT / "summary.json", summary)
+    keys = [("selected_precision", "selection P"), ("selected_recall", "selection R"),
+            ("invalidated_recall", "invalidated R"), ("rerun_recall", "rerun R"),
+            ("new_recall", "new R"), ("bug_cases", "bug cases /5"), ("cost_usd", "cost $/run")]  # fmt: skip
+    print("| arm | n | " + " | ".join(label for _, label in keys) + " |")
+    print("|---|---|" + "---|" * len(keys))
+    for arm, s in summary.items():
+        cells = []
+        for key, _ in keys:
+            m = s["metrics"].get(key)
+            cells.append("–" if m is None else f"{m['median']} ({m['min']}–{m['max']})")
+        print(f"| {arm} | {s['runs']} | " + " | ".join(cells) + " |")
+    return summary
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("--arm", choices=ARMS)
+    parser.add_argument("--runs", type=int, default=10)
+    parser.add_argument(
+        "--start", type=int, default=1, help="First run number (to add runs later)."
+    )
+    parser.add_argument("--on-ask", choices=("proceed", "stop"), default="proceed")
+    parser.add_argument("--grade", action="store_true")
+    parser.add_argument("--report", action="store_true")
+    args = parser.parse_args(argv)
+    if not (args.arm or args.grade or args.report):
+        parser.error("give --arm, --grade or --report")
+    from ecvt.llm import load_env
+
+    load_env()
+    if args.arm:
+        run_arm(args.arm, args.runs, args.start, on_ask=args.on_ask)
+    if args.grade:
+        grade_all()
+    if args.report:
+        report()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
