@@ -6,6 +6,16 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Impact mapper** (M5-T4, ADR 0029): `ecvt impact --change <folder> --scenarios <set>`
+  writes `impact.json`: every scenario labelled `invalidated`, `rerun`, `ambiguous` or
+  `untouched`, with its reason, who decided it (`rule`, `model` or `walk`) and the
+  graph path with evidence. Contract rules and the graph walk decide first (removed
+  operations and fields, values that no longer fit, newly required fields). The model
+  is asked only to link a changed setting or a business rule to what it governs, and
+  to label the reached scenarios no rule decided, quoting the change document; quotes
+  are checked by code. `--no-model` is the walk-only arm. On the benchmark without a
+  model: c2's five invalidated scenarios by rule; c1's 22 callers of the changed
+  operation re-run; c3–c5 reach nothing until linked.
 - **Change ingestion** (M5-T3, ADR 0027): `ecvt change <folder>` turns a change's
   `change.yaml` into a typed record, by code. OpenAPI: operations, entities and
   attributes added or removed; an attribute's `type`, `required` or `enum` changed.
