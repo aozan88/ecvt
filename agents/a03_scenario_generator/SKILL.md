@@ -91,6 +91,15 @@ Category starters for a transactional API:
 five do not carry them.
 | persona | a plausible user sequence whose middle step is invalid |
 
+## Delta mode (M5-T5)
+
+After a change the router sent to `generate_delta`, `delta.py` asks for N new
+scenarios for that change only: the API after the change, the change document and
+typed diff, the focus elements, and the existing set's coverage (what already
+touches the focus; what no longer holds and needs replacing). No category quota.
+Code rejects a set of the wrong size or a scenario that touches nothing in the
+focus. Same system prompt and tool as a full run. `ecvt delta` runs it.
+
 ## Anti-patterns
 
 - **Describing the bug instead of the expectation.** "The counter goes negative"

@@ -617,6 +617,44 @@ def write_route(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_delta(args: argparse.Namespace) -> int:
+    """`ecvt delta`: a03's delta mode for a change the router sent to generate_delta."""
+    from agents.a01_manager.change_router import RouteDecision
+    from agents.a03_scenario_generator.delta import generate_delta
+    from ecvt.changes import ingest_change
+    from ecvt.impact import ImpactRecord
+    from ecvt.llm import StructuredCallError
+    from ecvt.schema import read_scenarios_jsonl
+
+    try:
+        record = ingest_change(args.change, root=Path.cwd())
+        impact = ImpactRecord.model_validate_json(Path(args.impact).read_text(encoding="utf-8"))
+        route = RouteDecision.model_validate_json(Path(args.route).read_text(encoding="utf-8"))
+        if {impact.change, route.change} != {record.id}:
+            raise ValueError(f"impact ({impact.change}) and route ({route.change}) must be of {record.id}")
+        if route.route != "generate_delta":
+            print(f"{record.id}: route is {route.route}; nothing to generate.")
+            return 0
+        after = {s.id: s.path for s in record.sources}.get("contract_after") or _spec_path(args.target)
+        delta, result = generate_delta(
+            spec_path=after, target=args.target, record=record, impact=impact,
+            existing=read_scenarios_jsonl(args.scenarios), focus=route.delta_focus,
+            count=args.count, model=args.model,
+        )  # fmt: skip
+        out = write_scenarios_jsonl(args.out or f"runs/delta-{record.id}.jsonl", delta)
+    except StructuredCallError as exc:
+        print(exc.explain("Could not generate the delta"), file=sys.stderr)
+        return 1
+    except (StageError, OSError, ValueError, KeyError) as exc:
+        print(f"Could not generate the delta: {exc}", file=sys.stderr)
+        return 1
+    counts = ", ".join(f"{k}={v}" for k, v in delta.category_counts().items() if v)
+    cost = result.usage.as_dict().get("cost_usd")
+    print(f"{out}: {len(delta.scenarios)} new scenarios for {record.id} ({counts})"
+          + (f"; ${cost}" if cost is not None else ""))  # fmt: skip
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -667,6 +705,18 @@ def build_parser() -> argparse.ArgumentParser:
     route.add_argument("--router", choices=("rules", "manager"), default="rules")
     route.add_argument("--model", default=DEFAULT_MANAGER_MODEL, help="For --router manager.")
     route.add_argument("-o", "--out", help="Where to write it (default: runs/route-<id>.json).")
+
+    delta = sub.add_parser(
+        "delta", help="Generate new edge cases for what a change touched (a03 delta, M5-T5)."
+    )
+    delta.add_argument("--change", required=True, help="A change folder with change.yaml.")
+    delta.add_argument("--impact", required=True, help="The impact.json `ecvt impact` wrote.")
+    delta.add_argument("--route", required=True, help="The route.json `ecvt route` wrote.")
+    delta.add_argument("--scenarios", required=True, help="The existing scenario set.")
+    delta.add_argument("--target", default="examples/wallet-api", help="The system before the change.")
+    delta.add_argument("--count", type=int, default=6, help="How many new scenarios.")
+    delta.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
+    delta.add_argument("-o", "--out", help="Where to write it (default: runs/delta-<id>.jsonl).")
 
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     run.add_argument(
@@ -778,6 +828,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "route":
         return write_route(args)
+
+    if args.command == "delta":
+        return write_delta(args)
 
     if args.command != "run":
         parser.print_help()
