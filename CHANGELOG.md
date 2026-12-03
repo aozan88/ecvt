@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Change Impact Flow view** (M5-T9): `ecvt serve` has a *Change impact* tab that
+  draws one change flow (`runs/change-<id>/`, written by `ecvt impact … --before-url
+  … --after-url …`) left to right — the change, the domain elements it touches, the
+  scenarios it invalidates or re-runs plus the new delta cases, and what the replay
+  observed against each prediction (as predicted, missed by the impact, no visible
+  effect). Clicking a box shows its evidence: the diff, inferred links with their
+  quotes, the graph path, the before/after observations, the document with flagged
+  lines marked. `ecvt/change_flow.py` builds the view; `GET /changes` and
+  `GET /changes/<flow>` serve it (token, flow names only, `--flows-root`).
 - **Untrusted text fenced and flagged** (M5-T8, ADR 0030): `ecvt/untrusted.py`. Change
   documents and the target's responses reach every model call fenced as data — impact
   link and classify, the manager router, a03's delta, a07's explain and the a06 judge

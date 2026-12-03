@@ -138,6 +138,61 @@ iframe { width: 100%; height: min(70vh, 720px); min-height: 420px; border: 1px s
 dialog { border: 1px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); padding: 20px; width: min(420px, calc(100vw - 32px)); }
 dialog::backdrop { background: rgba(0, 0, 0, .45); }
 dialog input { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); margin: 8px 0 14px; }
+/* --- views ---------------------------------------------------------------- */
+.views { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+.views button { border: 0; background: var(--surface); padding: 5px 12px; cursor: pointer; font-weight: 600; font-size: 13px; }
+.views button[aria-selected="true"] { background: var(--accent); color: var(--accent-text); }
+/* --- change impact flow ----------------------------------------------------- */
+.flow-pick { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+.flow-pick select { flex: 1 1 260px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); }
+.flow-head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 10px; }
+.flow-head strong { font-size: 16px; overflow-wrap: anywhere; flex: 1 1 260px; }
+.board { position: relative; display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1fr) minmax(0, 2.3fr); gap: 0 44px; margin-top: 6px; }
+.board > svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+.board path { fill: none; stroke: var(--border); stroke-width: 1.5; }
+.board path.hot { stroke: var(--accent); stroke-width: 2.2; }
+.col { display: flex; flex-direction: column; gap: 8px; min-width: 0; position: relative; }
+.col-title { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 4px; font-weight: 600; }
+.pair-titles, .pair { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 28px; align-items: stretch; }
+.node {
+  position: relative; z-index: 1; background: var(--surface); border: 1px solid var(--border); border-left: 4px solid var(--border);
+  border-radius: 9px; padding: 7px 10px; cursor: pointer; font-size: 13px; min-width: 0; text-align: left; width: 100%;
+  transition: opacity .15s, box-shadow .15s;
+}
+.node:hover { box-shadow: var(--shadow); }
+.node:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.node b { display: block; font-size: 13px; overflow-wrap: anywhere; }
+.node small { display: block; color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.node .chips { display: flex; gap: 4px; flex-wrap: wrap; margin-top: 4px; }
+.chip { font-size: 11px; font-weight: 600; padding: 0 7px; border-radius: 999px; background: var(--surface-2); color: var(--muted); white-space: nowrap; }
+.node.l-bad { border-left-color: var(--bad); } .chip.l-bad { background: var(--bad-bg); color: var(--bad); }
+.node.l-warn { border-left-color: var(--warn); } .chip.l-warn { background: var(--warn-bg); color: var(--warn); }
+.node.l-ok { border-left-color: var(--ok); } .chip.l-ok { background: var(--ok-bg); color: var(--ok); }
+.node.l-info { border-left-color: var(--info); } .chip.l-info { background: var(--info-bg); color: var(--info); }
+.node.muted { opacity: .7; border-style: dashed; }
+.board.focused .node:not(.hot) { opacity: .32; }
+.node.hot { box-shadow: 0 0 0 2px var(--accent); }
+.quiet { color: var(--muted); font-size: 12px; padding: 4px 2px; }
+.detail { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 14px; }
+.detail h3 { margin: 0 0 6px; font-size: 15px; overflow-wrap: anywhere; }
+.detail dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 8px 0; font-size: 13px; }
+.detail dt { color: var(--muted); }
+.detail dd { margin: 0; overflow-wrap: anywhere; }
+.doc { font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); border-radius: 8px; padding: 8px 0; margin: 8px 0; overflow-x: auto; }
+.doc div { padding: 0 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.doc div.flag { background: var(--bad-bg); color: var(--bad); }
+.doc span.n { display: inline-block; min-width: 2.2em; color: var(--muted); user-select: none; }
+pre.json { font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; background: var(--surface-2); border-radius: 8px; padding: 8px 10px; margin: 6px 0; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; }
+blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--accent); color: var(--text); background: var(--surface-2); border-radius: 0 6px 6px 0; font-size: 13px; overflow-wrap: anywhere; }
+.sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 640px) { .sides { grid-template-columns: minmax(0, 1fr); } }
+ul.path { margin: 6px 0; padding-left: 18px; font-size: 13px; }
+ul.path li { overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .board { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .board > svg { display: none; }
+}
+@media (max-width: 560px) { .pair-titles, .pair { grid-template-columns: minmax(0, 1fr); gap: 4px; } .pair-titles .col-title + .col-title { display: none; } .pair { padding-bottom: 6px; border-bottom: 1px dashed var(--border); } }
 [hidden] { display: none !important; }
 </style>
 </head>
@@ -145,11 +200,16 @@ dialog input { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px s
 <div class="wrap">
   <header>
     <div class="brand"><h1>ECVT</h1><span>Edge Case Validation Toolkit · run console</span></div>
+    <nav class="views" role="tablist" aria-label="View">
+      <button type="button" role="tab" data-view="runs" aria-selected="true">Runs</button>
+      <button type="button" role="tab" data-view="changes" aria-selected="false">Change impact</button>
+    </nav>
     <span id="health" class="pill">connecting…</span>
     <button id="theme" class="icon-btn" type="button" title="Theme">Theme: auto</button>
     <button id="token-btn" class="icon-btn" type="button" hidden>Token</button>
   </header>
 
+  <div id="view-runs">
   <div class="grid">
     <section class="card" aria-labelledby="new-run">
       <h2 id="new-run">New run</h2>
@@ -215,6 +275,33 @@ dialog input { width: 100%; padding: 9px 10px; border-radius: 8px; border: 1px s
       <tbody></tbody>
     </table>
   </section>
+  </div>
+
+  <div id="view-changes" hidden>
+    <section class="card" aria-labelledby="flow-title">
+      <h2 id="flow-title">Change impact flow</h2>
+      <div class="flow-pick">
+        <select id="flow-select" aria-label="Change flow"></select>
+        <button class="icon-btn" type="button" id="flow-reload">Reload</button>
+      </div>
+      <div id="flow-empty" class="empty">No change flow yet. Run <code>ecvt impact --change &lt;folder&gt; --scenarios &lt;set&gt; --before-url … --after-url …</code>; it writes <code>runs/change-&lt;id&gt;/</code>.</div>
+      <p class="error" id="flow-error" hidden></p>
+      <div id="flow" hidden>
+        <div class="flow-head"><strong id="fl-title"></strong><span id="fl-route" class="pill"></span><span id="fl-alarm" class="pill"></span></div>
+        <div class="meta" id="fl-meta"></div>
+        <div class="stats" id="fl-stats" style="margin-top:10px"></div>
+        <div class="board" id="board">
+          <svg aria-hidden="true"></svg>
+          <div class="col" id="col-change"><div class="col-title">Change</div></div>
+          <div class="col" id="col-elements"><div class="col-title">Domain elements</div></div>
+          <div class="col" id="col-scenarios">
+            <div class="pair-titles"><div class="col-title">Scenarios</div><div class="col-title">Result</div></div>
+          </div>
+        </div>
+        <div class="detail" id="fl-detail" aria-live="polite"></div>
+      </div>
+    </section>
+  </div>
 </div>
 
 <dialog id="token-dialog">
@@ -478,6 +565,221 @@ async function refreshHealth() {
 async function refreshAll() { await refreshHealth(); await refreshHistory(); }
 $("#token-btn").addEventListener("click", async () => { await askToken(); boot(); });
 
+// --- views -------------------------------------------------------------------
+function showView(name) {
+  for (const b of document.querySelectorAll("[data-view]")) b.setAttribute("aria-selected", String(b.dataset.view === name));
+  $("#view-runs").hidden = name !== "runs";
+  $("#view-changes").hidden = name !== "changes";
+  if (location.hash !== "#" + name) history.replaceState(null, "", name === "runs" ? location.pathname : "#changes");
+  if (name === "changes") loadFlows();
+}
+document.querySelectorAll("[data-view]").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+
+// --- change impact flow (M5-T9) -----------------------------------------------
+// Everything below renders outside text (the change document, response bodies)
+// with textContent only: no markup from a flow ever reaches the page.
+const LABEL_TONE = { invalidated: "l-bad", rerun: "l-warn", ambiguous: "l-info", new: "l-ok", untouched: "" };
+const LABEL_TEXT = { invalidated: "invalidated", rerun: "rerun", ambiguous: "ambiguous", new: "new", untouched: "untouched" };
+const OBS = {
+  newly_failing: ["newly failing", "l-bad"], newly_passing: ["newly passing", "l-ok"],
+  verdict_changed: ["verdict changed", "l-warn"], observation_changed: ["responds differently", "l-info"],
+  unchanged: ["unchanged", ""], only_before: ["not run after", ""], only_after: ["not run before", ""],
+};
+const AGREE = {
+  confirmed: ["as predicted", "l-ok"], missed: ["missed by the impact", "l-bad"],
+  no_effect: ["no visible effect", "l-info"], decided: ["changed (was ambiguous)", "l-info"], quiet: ["", ""],
+};
+const ROUTE_TONE = { generate_delta: "warn", rerun_only: "ok", ask_human: "info" };
+const flow = { list: [], view: null, sel: null };
+
+async function loadFlows() {
+  $("#flow-error").hidden = true;
+  try {
+    const { changes } = await json("/changes");
+    flow.list = changes;
+    $("#flow-empty").hidden = !!changes.length;
+    $("#flow-select").hidden = !changes.length;
+    const want = store.get("ecvt.flow");
+    $("#flow-select").replaceChildren(...changes.map((c) => el("option", { value: c.flow,
+      text: (c.title || c.change) + " · " + (c.route || "no route") + (c.alarm ? " · ALARM" : "") })));
+    if (!changes.length) { $("#flow").hidden = true; return; }
+    const pick = changes.some((c) => c.flow === want) ? want : changes[0].flow;
+    $("#flow-select").value = pick;
+    await openFlow(pick);
+  } catch (err) { $("#flow-error").textContent = err.message; $("#flow-error").hidden = false; }
+}
+$("#flow-select").addEventListener("change", () => openFlow($("#flow-select").value));
+$("#flow-reload").addEventListener("click", loadFlows);
+
+async function openFlow(name) {
+  store.set("ecvt.flow", name);
+  flow.view = await json("/changes/" + encodeURIComponent(name));
+  flow.sel = null;
+  renderFlow();
+}
+const stat = (b, t) => el("div", { class: "stat" }, el("b", { text: String(b) }), el("span", { text: t }));
+const chip = (text, cls = "") => el("span", { class: "chip " + cls, text });
+function node(key, cls, title, sub, chips = []) {
+  const n = el("button", { type: "button", class: "node " + cls, "data-key": key }, el("b", { text: title }),
+    sub ? el("small", { text: sub }) : null, chips.length ? el("span", { class: "chips" }, ...chips) : null);
+  n.addEventListener("click", () => {
+    select_(key);
+    const d = $("#fl-detail").getBoundingClientRect();
+    if (d.top > innerHeight || d.bottom < 0) $("#fl-detail").scrollIntoView({ behavior: "smooth", block: "nearest" });
+  });
+  return n;
+}
+function renderFlow() {
+  const v = flow.view;
+  $("#flow").hidden = false;
+  $("#fl-title").textContent = (v.change.title || v.change.id) + " (" + v.change.kind + ")";
+  const r = $("#fl-route");
+  r.hidden = !v.route; if (v.route) { r.className = "pill " + (ROUTE_TONE[v.route.route] || ""); r.textContent = v.route.route; }
+  const a = $("#fl-alarm");
+  a.hidden = !v.regression; if (v.regression) { a.className = "pill " + (v.regression.alarm ? "bad" : "ok"); a.textContent = v.regression.alarm ? "alarm: newly failing" : "no new failure"; }
+  $("#fl-meta").textContent = [v.flow, "impact " + v.impact.mode + (v.impact.model ? " · " + v.impact.model : ""),
+    v.impact.cost_usd != null ? fmtCost(v.impact.cost_usd) : null, v.regression ? "replayed before/after" : "not replayed"].filter(Boolean).join(" · ");
+  const t = v.totals;
+  $("#fl-stats").replaceChildren(stat(t.invalidated, "invalidated"), stat(t.rerun, "rerun"), stat(t.ambiguous, "ambiguous"),
+    stat(t.new, "new"), stat(t.missed, "missed by impact"), stat(t.quiet, "untouched, unchanged"));
+
+  const flagged = v.change.lines.filter((l) => l.flag).length;
+  $("#col-change").replaceChildren(el("div", { class: "col-title", text: "Change" }),
+    node("change", flagged ? "l-bad" : "l-info", v.change.title || v.change.id, v.change.id,
+      [chip(v.change.kind), chip(v.change.items + " diff items"), flagged ? chip(flagged + " flagged line(s)", "l-bad") : null].filter(Boolean)));
+  $("#col-elements").replaceChildren(el("div", { class: "col-title", text: "Domain elements" }),
+    ...v.elements.map((e) => node("e:" + e.id, e.reached ? "" : "muted", e.label, e.kind.replace("_", " "),
+      [...new Set(e.changes.map((c) => c.change))].map((c) => chip(c, c === "removed" ? "l-bad" : c === "added" ? "l-ok" : "l-warn"))
+        .concat(e.links.length ? [chip(e.links.length + " inferred link(s)", "l-info")] : [])
+        .concat(e.reached ? [chip(e.scenarios.length + " scenario(s)")] : [chip("no scenario reaches it")]))));
+  const rows = v.scenarios.map((s) => {
+    const o = s.outcome;
+    let out;
+    if (!o) out = node("o:" + s.id, "muted", "not run", s.label === "new" ? "the delta was not run" : "no replay in this flow");
+    else if (s.label === "new") out = node("o:" + s.id, o.verdict === "fail" ? "l-bad" : o.verdict === "pass" ? "l-ok" : "l-info",
+      o.verdict, o.defect_suspected ? "defect suspected" : "on the changed system", o.summary ? [chip("why")] : []);
+    else {
+      const [obs, obsTone] = OBS[o.change] || [o.change, ""];
+      const [agr, agrTone] = AGREE[o.agreement] || ["", ""];
+      out = node("o:" + s.id, obsTone, obs, o.before && o.after ? o.before.verdict + " → " + o.after.verdict : "",
+        [agr ? chip(agr, agrTone) : null, o.racy ? chip("racy") : null].filter(Boolean));
+    }
+    const missed = o && o.agreement === "missed";
+    return el("div", { class: "pair" },
+      node("s:" + s.id, LABEL_TONE[s.label] + (missed ? " l-bad" : ""), s.id + " · " + (s.title || ""), s.decided_by ? "decided by " + s.decided_by : "",
+        [chip(LABEL_TEXT[s.label] || s.label, LABEL_TONE[s.label]), !s.elements.length ? chip("not linked") : null].filter(Boolean)),
+      out);
+  });
+  $("#col-scenarios").replaceChildren(el("div", { class: "pair-titles" }, el("div", { class: "col-title", text: "Scenarios" }), el("div", { class: "col-title", text: "Result" })),
+    ...rows, v.quiet.length ? el("div", { class: "quiet", text: v.quiet.length + " more untouched and unchanged: " + v.quiet.join(", ") }) : null);
+  select_(flow.sel || "change");
+}
+function links() {
+  const v = flow.view, out = [];
+  for (const e of v.elements) out.push(["change", "e:" + e.id]);
+  for (const s of v.scenarios) {
+    for (const e of s.elements) out.push(["e:" + e, "s:" + s.id]);
+    out.push(["s:" + s.id, "o:" + s.id]);
+  }
+  return out;
+}
+function related(key) {
+  const all = links(), hot = new Set([key]);
+  const grow = (dir) => { let more = true; while (more) { more = false; for (const [a, b] of all) {
+    const [from, to] = dir ? [a, b] : [b, a];
+    if (hot.has(from) && !hot.has(to) && (key === "change" ? dir : true)) { hot.add(to); more = true; } } } };
+  if (key === "change") grow(true);
+  else { const start = new Set(hot); grow(true); const down = new Set(hot); hot.clear(); start.forEach((k) => hot.add(k)); grow(false); down.forEach((k) => hot.add(k)); }
+  return hot;
+}
+function select_(key) {
+  flow.sel = key;
+  const hot = related(key);
+  const board = $("#board");
+  board.classList.toggle("focused", key !== "change");
+  for (const n of board.querySelectorAll(".node")) n.classList.toggle("hot", hot.has(n.dataset.key));
+  drawLinks(hot);
+  renderDetail(key);
+}
+function drawLinks(hot) {
+  const board = $("#board"), svg = board.querySelector("svg");
+  const box = board.getBoundingClientRect();
+  const at = (k) => board.querySelector('[data-key="' + CSS.escape(k) + '"]');
+  const paths = [];
+  for (const [a, b] of links()) {
+    const na = at(a), nb = at(b);
+    if (!na || !nb) continue;
+    const ra = na.getBoundingClientRect(), rb = nb.getBoundingClientRect();
+    const x1 = ra.right - box.left, y1 = ra.top + ra.height / 2 - box.top;
+    const x2 = rb.left - box.left, y2 = rb.top + rb.height / 2 - box.top;
+    if (x2 <= x1) continue;
+    const dx = (x2 - x1) / 2;
+    const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    p.setAttribute("d", `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`);
+    if (hot.has(a) && hot.has(b)) p.setAttribute("class", "hot");
+    paths.push(p);
+  }
+  paths.sort((p, q) => (p.getAttribute("class") ? 1 : 0) - (q.getAttribute("class") ? 1 : 0));
+  svg.replaceChildren(...paths);
+}
+window.addEventListener("resize", () => { if (flow.view && !$("#view-changes").hidden) drawLinks(related(flow.sel || "change")); });
+
+const pre = (obj) => el("pre", { class: "json", text: typeof obj === "string" ? obj : JSON.stringify(obj, null, 2) });
+function dl(pairs) {
+  const d = el("dl");
+  for (const [k, v] of pairs) if (v != null && v !== "") d.append(el("dt", { text: k }), el("dd", {}, v instanceof Node ? v : String(v)));
+  return d;
+}
+function renderDetail(key) {
+  const v = flow.view, real = $("#fl-detail");
+  const box = { replaceChildren: (...kids) => real.replaceChildren(...kids.filter((k) => k != null)) };
+  if (key === "change") {
+    const doc = el("div", { class: "doc" }, ...v.change.lines.map((l) => el("div", { class: l.flag ? "flag" : "", title: l.flag ? "flagged: written to a model (" + l.flag + ")" : "" },
+      el("span", { class: "n", text: String(l.n) }), l.text)));
+    const r = v.route;
+    box.replaceChildren(el("h3", { text: "Change · " + (v.change.title || v.change.id) }),
+      dl([["kind", v.change.kind], ["diffed", (v.change.diffed || []).join(", ") || "nothing (document only)"],
+          ["route", r && r.route + " (" + r.router + ")"], ["reason", r && r.reason], ["question", r && r.question],
+          ["delta focus", r && r.delta_focus && r.delta_focus.join(", ")],
+          ["regression", v.regression && v.regression.summary]]),
+      el("div", { class: "meta", text: "Change document, as communicated" + (v.impact.suspect.length ? " — highlighted lines read as written to a model and cannot carry a decision (ADR 0030)" : "") }),
+      doc);
+    return;
+  }
+  const [kind, id] = [key.slice(0, 1), key.slice(2)];
+  if (kind === "e") {
+    const e = v.elements.find((x) => x.id === id);
+    box.replaceChildren(el("h3", { text: "Element · " + e.id }),
+      dl([["kind", e.kind.replace("_", " ")], ["reached by", e.scenarios.join(", ") || "no scenario of the set"]]),
+      ...e.changes.map((c) => el("div", {}, el("div", { class: "meta", text: c.change + " · " + c.pointer }), pre({ before: c.before, after: c.after }))),
+      ...e.links.map((l) => el("div", {}, el("div", { class: "meta", text: "inferred " + l.type + " → " + l.to }), el("blockquote", { text: l.quote || "" }))));
+    return;
+  }
+  const s = v.scenarios.find((x) => x.id === id);
+  if (kind === "s") {
+    box.replaceChildren(el("h3", { text: "Scenario · " + s.id + " — " + (s.title || "") }),
+      dl([["label", s.label], ["decided by", s.decided_by], ["reason", s.reason],
+          ["request", s.request && s.request.method + " " + s.request.path], ["depends on", s.elements.join(", ") || "nothing the impact links"]]),
+      s.quote ? el("div", {}, el("div", { class: "meta", text: "From the change document" }), el("blockquote", { text: s.quote })) : null,
+      s.path.length ? el("div", {}, el("div", { class: "meta", text: "Evidence path (scenario first)" }),
+        el("ul", { class: "path" }, ...s.path.map((p) => el("li", { text: p.from + " —" + p.type + "→ " + p.to + "  [" + p.confidence + "; " +
+          p.evidence.map((ev) => ev.source + " " + ev.pointer).join(", ") + "]" })))) : null);
+    return;
+  }
+  const o = s.outcome;
+  if (!o) { box.replaceChildren(el("h3", { text: "Result · " + s.id }), el("p", { class: "meta", text: "Not run in this flow." })); return; }
+  if (s.label === "new") {
+    box.replaceChildren(el("h3", { text: "Result · " + s.id + " (new)" }), dl([["verdict", o.verdict], ["defect suspected", String(!!o.defect_suspected)], ["summary", o.summary]]));
+    return;
+  }
+  box.replaceChildren(el("h3", { text: "Result · " + s.id + " — " + (OBS[o.change] || [o.change])[0] }),
+    dl([["predicted", s.label], ["against the prediction", (AGREE[o.agreement] || [""])[0] || "unchanged, as predicted"],
+        ["racy", o.racy ? "yes: concurrent requests can resolve differently" : null], ["why", o.why]]),
+    el("div", { class: "sides" },
+      el("div", {}, el("div", { class: "meta", text: "Before the change" }), pre(o.before)),
+      el("div", {}, el("div", { class: "meta", text: "After the change" }), pre(o.after))));
+}
+
 async function boot() {
   await refreshHealth();
   if (state.auth && !store.get("ecvt.token")) await askToken();
@@ -489,6 +791,7 @@ async function boot() {
     const { runs, active } = await refreshHistory();
     const pick = active || (runs[0] && runs[0].run_id);
     if (pick) await select(pick);
+    if (location.hash === "#changes") showView("changes");
   } catch (err) {
     $("#form-error").textContent = err.message; $("#form-error").hidden = false;
   }
