@@ -6,6 +6,17 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Impact report** (a08, M6-T5, ADR 0036): `ecvt report runs/change-<id>/ [--lang tr]
+  [--no-model]` writes a change flow's Dev, QA and Business reports (Markdown and
+  HTML) and `impact-report.json`. Code decides every list: the scenarios to update,
+  re-run, ask about and add, the misses, the route, the replay's alarm. One model
+  call writes the prose (business summary, QA note, one sentence per changed rule)
+  in the report's language. Code checks that every changed element is covered and
+  that no number appears that the document and facts lack. Labels are English and
+  Turkish. The facts are the same in every language and with or without the model
+  (tested). `ecvt impact … --flow-dir` without the replay URLs now writes the
+  prediction as a flow (change, impact, route, the scenario set). a08's eval set:
+  13 cases, the 8 free ones pass offline.
 - **Change benchmark v2** (M6-T3): three changes of the M6 kinds, each with labels
   written from its documents alone, an after-version with one shipped bug, and tests:
   `c6-owner-and-balance-constraints` (schema: a migration narrows `owner`, adds

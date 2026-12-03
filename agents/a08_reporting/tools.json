@@ -1,7 +1,24 @@
 {
-  "_comment": "DRAFT schema stub for reporting. Iterate in Project 08.",
-  "reporting_output": {
+  "_comment": "a08's one tool (M6-T5). The enum of `rules[].element` is filled per call with the changed elements; see agent.build_summary_tool.",
+  "impact_summary": {
     "type": "object",
-    "properties": {}
+    "additionalProperties": false,
+    "required": ["business_summary", "qa_note", "rules"],
+    "properties": {
+      "business_summary": {"type": "string", "description": "Two to four plain sentences, in the report's language."},
+      "qa_note": {"type": "string", "description": "One to three sentences for the tester."},
+      "rules": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["element", "plain"],
+          "properties": {
+            "element": {"type": "string", "description": "A changed element id, each exactly once."},
+            "plain": {"type": "string", "description": "The rule as it now stands, one sentence."}
+          }
+        }
+      }
+    }
   }
 }

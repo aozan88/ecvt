@@ -136,7 +136,7 @@ th { color: var(--muted); font-weight: 600; }
 """
 
 
-def render_html(doc: Doc) -> str:
+def render_html(doc: Doc, lang: str = "en") -> str:
     body = [f"<h1>{_inline_html(doc.title)}</h1>"]
     for block in doc.blocks:
         kind = block[0]
@@ -161,7 +161,7 @@ def render_html(doc: Doc) -> str:
         elif kind == "code":
             body.append(f"<pre>{html.escape(block[1], quote=False)}</pre>")
     return (
-        '<!doctype html>\n<html lang="en"><head><meta charset="utf-8">'
+        f'<!doctype html>\n<html lang="{html.escape(lang)}"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         f"<title>{html.escape(doc.title)}</title><style>{HTML_STYLE}</style></head>"
         f"<body><main>{''.join(body)}</main></body></html>\n"
