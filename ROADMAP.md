@@ -110,7 +110,7 @@ Kapı G5
 
 ## M6 · Change Impact v2: şema + karar + entegrasyon · `v1.3.0` · 14–20 Ara
 
-- [ ] M6-T0 IKYS sahiplik kararı (ADR): tamamen Ozan'ın değilse IKYS'e özgü her şey private
+- [x] M6-T0 IKYS sahiplik kararı (ADR): tamamen Ozan'ın değilse IKYS'e özgü her şey private · sahiplik kararı ertelendi (sahibi, 2026-12-03); muadili ADR 0032 (Proposed): kurumun işlettiği her sistem karar verilene kadar private sayılır, repoya ona özgü hiçbir şey girmez, `plugins/ikys/` stub kalır; M6-T4 ve G6'nın IKYS maddesi private taraf kurulana kadar bekler · #96
 - [ ] M6-T1 DB şema değişikliği: migration diff (SQL / ORM) → tipli değişiklik kaydı
 - [ ] M6-T2 Karar ve entegrasyon dokümanları: ADR / decision log / entegrasyon dokümanı diff'i → kural değişikliği (tek LLM adımı, gerekçeli)
 - [ ] M6-T3 Benchmark'a 3–5 değişiklik daha: şema, karar, entegrasyon
@@ -123,7 +123,7 @@ Kapı G5
 Kapı G6
 
 - [ ] `ecvt impact` beş değişiklik tipinin hepsinde çalışır
-- [ ] IKYS change replay oranları raporlu
+- [ ] IKYS change replay oranları raporlu · ADR 0032 gereği private taraf kurulana kadar bekliyor
 - [ ] Repoda, raporlarda ve Domain Map'te kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i)
 - [ ] `gate_check.py M6` PASS + tag `v1.3.0`
 
