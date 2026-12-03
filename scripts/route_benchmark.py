@@ -55,8 +55,12 @@ def expected_route(truth: dict[str, Any]) -> str:
     return "rerun_only"
 
 
+SET = "v1"  # `--set`: a set of changes/benchmark.yaml (M6-T3); v1 is what M5-T4a measured
+
+
 def change_ids() -> list[str]:
-    return sorted(p.name for p in CHANGES.iterdir() if (p / "change.yaml").exists())
+    data = yaml.safe_load((CHANGES / "benchmark.yaml").read_text(encoding="utf-8"))["sets"]
+    return sorted({c for ids in data.values() for c in ids}) if SET == "all" else list(data[SET])
 
 
 def _cost(usage: dict[str, Any] | None) -> float:
@@ -68,11 +72,12 @@ def run_once(out: Path, *, use_model: bool, routers: list[str], scenarios_path: 
     rows = []
     for cid in change_ids():
         folder = CHANGES / cid
-        record = ingest_change(folder, root=REPO_ROOT)
+        record = ingest_change(folder, root=REPO_ROOT, read_documents=use_model)
         before = {s.id: REPO_ROOT / s.path for s in record.sources}
+        schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
         graph = build_graph("wallet-api", spec=before.get("contract_before", WALLET / "openapi.json"),
                             config=before.get("config_before", WALLET / "config.yaml"),
-                            scenarios=scenarios_path, root=REPO_ROOT)  # fmt: skip
+                            scenarios=scenarios_path, schema=schema or None, root=REPO_ROOT)  # fmt: skip
         impact = map_impact(record, graph, scenarios, change_file=folder / "change.yaml", use_model=use_model)
         impact.write(out / f"impact-{cid}.json")
         want = expected_route(yaml.safe_load((folder / "truth.yaml").read_text(encoding="utf-8")))
@@ -81,7 +86,7 @@ def run_once(out: Path, *, use_model: bool, routers: list[str], scenarios_path: 
             decision.write(out / f"route-{router}-{cid}.json")
             rows.append({"change": cid, "router": router, "route": decision.route, "expected": want,
                          "correct": decision.route == want, "impact": impact.counts(),
-                         "impact_cost_usd": _cost(impact.usage), "router_cost_usd": _cost(decision.usage)})  # fmt: skip
+                         "impact_cost_usd": _cost(record.usage) + _cost(impact.usage), "router_cost_usd": _cost(decision.usage)})  # fmt: skip
     return rows
 
 
@@ -115,8 +120,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--no-model", action="store_true", help="Walk-only impact; implies --routers rules.")
     parser.add_argument("--routers", default="rules,manager")
     parser.add_argument("--scenarios", default=str(FROZEN))
+    parser.add_argument("--set", dest="set_name", choices=("v1", "v2", "all"), default="v1",
+                        help="Benchmark set (changes/benchmark.yaml); default v1.")  # fmt: skip
     parser.add_argument("--out-dir", default=str(REPO_ROOT / "artifacts" / "route"))
     args = parser.parse_args(argv)
+    global SET
+    SET = args.set_name
     load_env()
     if not args.no_model and not gate("measurement", "the router benchmark with a model"):
         return 2

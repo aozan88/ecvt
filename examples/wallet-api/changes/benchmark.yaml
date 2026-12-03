@@ -1,0 +1,13 @@
+# The change benchmark's sets (M6-T3). Scripts take `--set v1 | v2 | all` (default v1).
+# v1 is what gate G5 measured and stays as it was; v2 adds the change kinds of M6.
+sets:
+  v1:   # M5-T1: API, config, business rule
+    - c1-idempotency-key
+    - c2-history-endpoint
+    - c3-transfer-fee
+    - c4-daily-limit
+    - c5-no-self-transfer
+  v2:   # M6-T3: schema, decision, integration
+    - c6-owner-and-balance-constraints
+    - c7-transfer-amount-bounds
+    - c8-history-from-ledger

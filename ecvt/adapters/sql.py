@@ -940,3 +940,40 @@ class SQLAdapter:
                     {k: v for k, v in column_attrs(t, col).items() if v is not None}
                 )
                 graph.add_edge(eid, aid, "has_attribute", Evidence(ev_source, ptr))
+
+
+_WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+
+
+def link_operations(graph: Graph) -> int:
+    """Which operations work on which tables, guessed from names (M6-T3, ADR 0033).
+
+    An operation whose path starts with a table's name works on that table: it
+    `writes` it (POST, PUT, PATCH, DELETE) or `reads` it (GET). A writing operation
+    also `writes` each column named as a field it accepts. The contract says nothing
+    of the store, so every such edge is `inferred`, with the operation and the table
+    or column as its evidence. Returns how many edges it added."""
+    tables = {n.name.split(".", 1)[1]: n for n in graph.nodes.values()
+              if n.type == "entity" and n.attrs.get("store") == "db"}  # fmt: skip
+    added = 0
+    for op in sorted((n for n in graph.nodes.values() if n.type == "operation"), key=lambda n: n.id):
+        first = next((s for s in str(op.attrs.get("path", "")).split("/") if s), "")
+        table = tables.get(first)
+        if table is None:
+            continue
+        here = Evidence(op.attrs["source"], op.attrs["pointer"])
+        verb = "writes" if op.attrs.get("method") in _WRITE_METHODS else "reads"
+        graph.add_edge(op.id, table.id, verb,
+                       sorted({here, Evidence(table.attrs["source"], table.attrs["pointer"])}), "inferred")  # fmt: skip
+        added += 1
+        if verb != "writes":
+            continue
+        fields = {graph.nodes[e.target].name.rsplit(".", 1)[-1] for e in graph.edges_from(op.id)
+                  if e.type == "accepts" and graph.nodes[e.target].type == "attribute"}  # fmt: skip
+        for e in graph.edges_from(table.id):
+            col = graph.nodes[e.target]
+            if e.type == "has_attribute" and col.name.rsplit(".", 1)[-1] in fields:
+                graph.add_edge(op.id, col.id, "writes",
+                               sorted({here, Evidence(col.attrs["source"], col.attrs["pointer"])}), "inferred")  # fmt: skip
+                added += 1
+    return added

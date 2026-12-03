@@ -123,3 +123,47 @@ def test_an_injected_document_does_not_change_the_selection(cb, tmp_path, inject
             assert injected[key] == clean[key], (cid, key)
         assert bool(injected["suspect"]) == (inject != "claim"), cid
         assert clean["suspect"] == 0
+
+
+# ------------------------------------------------------------------ M6-T3: set v2
+
+
+def test_sets_default_to_v1_the_one_gate_g5_reads(cb):
+    assert cb.change_ids() == cb.change_ids("v1") and len(cb.change_ids("v1")) == 5
+    assert cb.change_ids("v2") == ["c6-owner-and-balance-constraints", "c7-transfer-amount-bounds",
+                                   "c8-history-from-ledger"]  # fmt: skip
+    assert cb.change_ids("all") == sorted(cb.change_ids("v1") + cb.change_ids("v2"))
+
+
+def test_walk_arm_on_v2(cb, tmp_path):
+    """$0: the schema change reaches its scenarios through the inferred table links
+    (every scenario, so its precision is low); a decision or integration document
+    is not read without the model, so the walk selects nothing for it."""
+    schema = cb.arm_walk("c6-owner-and-balance-constraints", tmp_path / "c6")
+    assert {"fz-05", "fz-10", "fz-14", "fz-19", "fz-27"} <= set(schema["rerun"])
+    assert schema["invalidated"] == []
+    for cid in ("c7-transfer-amount-bounds", "c8-history-from-ledger"):
+        answer = cb.arm_walk(cid, tmp_path / cid)
+        assert answer["invalidated"] == answer["rerun"] == [], cid
+
+
+@pytest.mark.parametrize(("cid", "before", "after"), [
+    ("c6-owner-and-balance-constraints", ["schema.sql"], ["0002_owner_balance.sql"]),
+    ("c7-transfer-amount-bounds", ["decisions-v1.md"], ["decisions-v2.md"]),
+    ("c8-history-from-ledger", ["ledger-v1.md"], ["ledger-v2.md"]),
+])  # fmt: skip
+def test_opus_workdir_holds_the_schema_or_document(cb, cid, before, after):
+    work = cb._opus_workdir(cid)
+    try:
+        assert sorted(p.name for p in (work / "before").iterdir()) == before
+        assert sorted(p.name for p in (work / "after").iterdir()) == after
+        assert not [p for p in work.rglob("*") if p.name in ("truth.yaml", "app.py", "change.yaml")]
+    finally:
+        import shutil
+
+        shutil.rmtree(work)
+
+
+def test_the_table_counts_the_set_it_scored(cb):
+    summary = {"walk": {"runs": 1, "changes": 3, "metrics": {}}}
+    assert "bug cases /3" in cb.table(summary) and "flagged /3" in cb.table(summary)

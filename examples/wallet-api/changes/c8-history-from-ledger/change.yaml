@@ -1,0 +1,13 @@
+# Change c8 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c8-history-from-ledger
+kind: integration
+title: The transaction history moves to the ledger
+document: |
+  Integration notice: from this release the transaction history comes from the
+  ledger. The integration document is updated. The OpenAPI contract is unchanged
+  (the history's response has no declared schema).
+integration:
+  before: ledger-v1.md
+  after: ledger-v2.md
+run:
+  app: app.py            # uvicorn app:app --app-dir examples/wallet-api/changes/c8-history-from-ledger

@@ -207,9 +207,32 @@ def test_ecvt_change_on_a_schema_change(tmp_path, capsys):
     assert json.loads((tmp_path / "c.json").read_text())["kind"] == "schema"
 
 
-def test_an_unlinked_schema_change_goes_to_a_person():
-    """Nothing links a table to the contract yet (an inferred link, M6-T3): the
-    walk reaches no scenario, so the rule router asks rather than calls it safe."""
+def test_operations_are_linked_to_the_tables_their_paths_name():
+    """M6-T3 (ADR 0033): the inferred `reads` / `writes` edges, by name, with the
+    operation and the table or column as evidence."""
+    graph = build_graph("wallet-api", spec=WALLET / "openapi.json", schema=[FIX / "schema.sql"], root=ROOT)
+    edges = {(e.source, e.type, e.target): e for e in graph.edges.values() if e.type in ("reads", "writes")}
+    assert set(edges) == {
+        ("operation:POST /accounts", "writes", "entity:db.accounts"),
+        ("operation:POST /accounts", "writes", "attribute:db.accounts.owner"),  # a field of that name
+        ("operation:POST /transfers", "writes", "entity:db.transfers"),
+        ("operation:POST /transfers", "writes", "attribute:db.transfers.amount"),
+        ("operation:GET /accounts/{account_id}/balance", "reads", "entity:db.accounts"),
+        ("operation:GET /accounts/{account_id}/transactions", "reads", "entity:db.accounts"),
+    }  # `source` / `target` are no field of TransferIn: no column edge
+    e = edges[("operation:POST /accounts", "writes", "attribute:db.accounts.owner")]
+    assert e.confidence == "inferred"
+    assert [(x.source, x.pointer) for x in e.evidence] == [
+        ("openapi", "/paths/~1accounts/post"), ("schema", "/tables/accounts/columns/owner")]
+    no_schema = build_graph("wallet-api", spec=WALLET / "openapi.json")
+    assert not [e for e in no_schema.edges.values() if e.type in ("reads", "writes")]
+
+
+def test_a_schema_change_reaches_scenarios_through_the_inferred_links():
+    """Before M6-T3 nothing linked a table to the contract and the walk reached no
+    scenario. Now it reaches the scenarios that call an operation on a changed table;
+    the contract's rules decide none of them (a column is not a request field), so
+    each is a candidate for the model, or `rerun` without it."""
     from agents.a01_manager.change_router import route_by_rules
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl
@@ -219,8 +242,11 @@ def test_an_unlinked_schema_change_goes_to_a_person():
     graph = build_graph("wallet-api", spec=WALLET / "openapi.json", scenarios=scenarios,
                         schema=[FIX / "schema.sql"], root=ROOT)  # fmt: skip
     impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
-    assert "attribute:db.transfers.target" in impact.unreached
-    assert route_by_rules(record, impact).route == "ask_human"
+    assert impact.unreached == []  # added columns start from the operations writing the table
+    assert impact.counts()["invalidated"] == 0 and impact.counts()["rerun"] == 28
+    via = {e["type"] for s in impact.scenarios for e in s.path if e["confidence"] == "inferred"}
+    assert via == {"reads", "writes"}
+    assert route_by_rules(record, impact).route == "generate_delta"
 
 
 def test_nothing_in_ecvt_depends_on_graphify():

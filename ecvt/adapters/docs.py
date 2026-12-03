@@ -25,8 +25,9 @@ What counts as naming, by code and no model:
 
 Every inferred edge is a mention, not a proof: its evidence is the line
 (`/lines/<n>`) and its confidence `inferred`, the weakest a source can give.
-Whether the impact walk should use these edges is measured, not assumed: `ecvt
-impact` does not add documents to its graph (M6-T3).
+`ecvt impact` does not add documents to its graph. On benchmark v2 (M6-T3) they
+would change nothing: a changed rule's item carries the id the model gave it, and
+no code maps a document's changed lines to these section nodes yet.
 """
 
 from __future__ import annotations

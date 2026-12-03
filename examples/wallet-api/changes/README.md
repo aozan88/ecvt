@@ -1,6 +1,6 @@
-# Change benchmark v1 — wallet-api (M5-T1, ADR 0026)
+# Change benchmark — wallet-api (M5-T1, M6-T3, ADR 0026)
 
-Five changes to the demo wallet API, each with the answer ECVT should give:
+Eight changes to the demo wallet API, each with the answer ECVT should give:
 which existing scenarios the change breaks, which must be re-run, and which new
 edge cases it calls for. The labels were written from each change's document
 alone, before any run, and are **never given to an agent** (principle 3).
@@ -12,6 +12,15 @@ alone, before any run, and are **never given to an agent** (principle 3).
 | `c3-transfer-fee` | config | `transfer_fee_pct` 0 → 1.5 | 13 | 5 | 2 | 5 | fee truncated, no minimum |
 | `c4-daily-limit` | config | `daily_transfer_limit` none → 500 | 0 | 2 | 0 | 6 | limit ignores the current amount |
 | `c5-no-self-transfer` | business rule | self-transfers refused (resolves GT-08) | 0 | 2 | 0 | 3 | refused transfer still in history |
+| `c6-owner-and-balance-constraints` | schema | migration: `owner` ≤ 32 chars, `balance >= 0` (resolves GT-03) | 0 | 5 | 0 | 4 | a 33-character owner is accepted |
+| `c7-transfer-amount-bounds` | decision | D-2 revised: 0 < amount ≤ 10 000 (resolves GT-02); D-3 only reworded | 0 | 2 | 0 | 5 | exactly 10 000 refused |
+| `c8-history-from-ledger` | integration | history from the ledger: `id`, `booked_at`, newest first, unknown account 404 | 0 | 5 | 0 | 4 | listed oldest first |
+
+**Sets** (`benchmark.yaml`): `v1` = c1–c5 (M5-T1; gate G5 measured it and it stays as
+it was), `v2` = c6–c8 (M6-T3). The scripts take `--set v1 | v2 | all`, default v1.
+Each v2 change has untouched scenarios that look affected: c6's negative amounts that
+leave no balance below zero and its transfers down to exactly 0; c7's reworded D-3 and
+the balance reads it seems to govern; c8's unchanged "Transfer events" section.
 
 ## The scenario set
 
@@ -24,15 +33,19 @@ runs it.
 
 ## Files per change
 
-- `change.yaml` — **the input**: `kind` (`api`, `config`, `business_rule`), the change
-  `document` as it would be communicated (release note, operations notice, decision
-  record), the `contract` or `config` before and after, and how to `run` the system
+- `change.yaml` — **the input**: `kind` (`api`, `config`, `business_rule`, `schema`,
+  `decision`, `integration`), the change `document` as it would be communicated
+  (release note, operations notice, decision record, migration note, integration
+  notice), the `contract`, `config`, `schema` (`../../schema.sql` and a migration) or
+  `decision` / `integration` document before and after, and how to `run` the system
   after the change.
 - `truth.yaml` — **the answer**, read only by scoring code.
 
 `ecvt change <folder>` diffs what `change.yaml` names into a typed change record
 (M5-T3, ADR 0027): the input the impact mapper starts from.
-- `app.py` (API and rule changes) — the API after the change. Config changes use the
+- `app.py` (API, rule, schema, decision and integration changes) — the API after the
+  change. The demo keeps its records in memory: c6's after-version answers a broken
+  constraint with 422 as the migration note says a database behind it would. Config changes use the
   main `app.py` with the `config.yaml` here (`WALLET_CONFIG=<file>`).
 - `openapi.json` (API changes) — the contract after the change, generated from `app.py`.
 
@@ -72,4 +85,4 @@ The Manager's change router (M5-T4a) is scored against the route each `truth.yam
 implies, by `scripts/route_benchmark.py`: `ask_human` when the change leaves scenarios
 `ambiguous`; otherwise `generate_delta` when it invalidates any or calls for `new`
 cases; otherwise `rerun_only`. On v1 that is c3 → `ask_human`, the other four →
-`generate_delta`.
+`generate_delta`; on v2 all three → `generate_delta`.
