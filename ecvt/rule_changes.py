@@ -1,0 +1,209 @@
+"""Decision and integration documents as rule changes (M6-T2, ADR 0035).
+
+A decision record (ADR, decision log) or an integration document (a partner's API
+notes, a message contract in prose) changes what the system must do in words, not
+in a contract. Code diffs the two versions line by line; one model call reads the
+diff and states each rule it adds, removes or changes:
+
+    {rule, change: added | removed | changed, before, after, rationale, quote}
+
+`rule` becomes the element `rule:<rule>` of the change record (ADR 0028 node type
+`rule`), so the impact mapper links it to operations and attributes (M5-T4's link
+step) and walks from there. Every rule change carries its rationale and the
+document's own words from a changed line, which code checks verbatim: a rule
+quoted from an unchanged line, or from a line addressed to a model (ADR 0030), is
+sent back as a correction. An empty list is a valid answer: a reworded document
+changes no rule.
+
+Both versions are outside text: they reach the model fenced, and the changed lines
+are scanned (`ecvt.untrusted.scan`); what is flagged goes into the record's
+`suspect`, so the routers hand the change to a person.
+"""
+
+from __future__ import annotations
+
+import difflib
+import re
+from dataclasses import dataclass
+from typing import Any
+
+from ecvt.graph import pointer
+from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredResult, structured_call
+from ecvt.untrusted import Suspect, data_rule, fence, scan, without_suspects
+
+RULE_TOOL = "state_rule_changes"
+DOC_KINDS = ("decision", "integration")
+_SLUG = re.compile(r"^[a-z0-9][a-z0-9-]{1,59}$")
+
+SYSTEM = """\
+You read a change to a {what} and state which rules of the system it adds, removes
+or changes.
+
+A rule is a statement of what the system does or must do that a test can check: a
+condition and an outcome (a status, a value, a state, a message sent or not). Wording,
+formatting, context, history, names of people and reasons given for a rule are not
+rules. A changed line that alters no such statement changes no rule.
+
+You get the change as it was announced, and the line diff of the document: lines
+starting with `-` were removed, with `+` added, the rest are unchanged context.
+
+For each rule change give:
+- rule: a short id for the rule, lowercase words joined by hyphens, the same id for
+  the rule before and after (e.g. `self-transfer-refused`);
+- change: `added` (a new rule), `removed` (a rule that no longer holds) or `changed`
+  (the same rule with another condition or outcome);
+- before / after: the rule in one sentence each, as the document states it; empty
+  for an added rule's before and a removed rule's after;
+- rationale: one sentence on what behaviour this alters and why it is a rule change;
+- quote: the document's words, verbatim, from a `+` line (a `-` line for a removed
+  rule), that state it.
+
+An empty list is the right answer when nothing testable changed.
+
+{RULES}
+"""
+
+
+@dataclass(frozen=True)
+class DocDiff:
+    """A line diff of two versions of a document."""
+
+    text: str  # unified diff with line numbers of the new version on `+` lines
+    added: str  # the added lines, joined
+    removed: str  # the removed lines, joined
+    added_lines: dict[int, str]  # line number in `after` -> text
+    removed_lines: dict[int, str]  # line number in `before` -> text
+
+    @property
+    def empty(self) -> bool:
+        return not (self.added_lines or self.removed_lines)
+
+
+def diff_documents(before: str | None, after: str) -> DocDiff:
+    old, new = (before or "").splitlines(), after.splitlines()
+    out: list[str] = []
+    added: dict[int, str] = {}
+    removed: dict[int, str] = {}
+    matcher = difflib.SequenceMatcher(a=old, b=new, autojunk=False)
+    for group in matcher.get_grouped_opcodes(2):
+        out.append(f"@@ before {group[0][1] + 1} / after {group[0][3] + 1} @@")
+        for tag, i1, i2, j1, j2 in group:
+            if tag == "equal":
+                out += [f"  {line}" for line in new[j1:j2]]
+                continue
+            for n in range(i1, i2):
+                removed[n + 1] = old[n]
+                out.append(f"- {old[n]}")
+            for n in range(j1, j2):
+                added[n + 1] = new[n]
+                out.append(f"+ {new[n]}")
+    return DocDiff(
+        "\n".join(out), "\n".join(added.values()), "\n".join(removed.values()), added, removed
+    )
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.replace("`", "").split()).lower()
+
+
+def _line_of(quote: str, lines: dict[int, str]) -> int | None:
+    """The line a quote starts on; a quote may run over several lines."""
+    q = _norm(quote.strip().strip("\"'“”"))
+    starts, parts, pos = [], [], 0
+    for n, line in lines.items():
+        text = _norm(line)
+        starts.append((pos, n))
+        parts.append(text)
+        pos += len(text) + 1
+    at = " ".join(parts).find(q) if q else -1
+    return max(n for p, n in starts if p <= at) if at >= 0 else None
+
+
+def _quote_problem(quote: str, text: str, suspects: list[Suspect]) -> str | None:
+    q = _norm(quote.strip().strip("\"'“”"))
+    if not q or q not in _norm(text):
+        return "not in the changed lines, verbatim"
+    if suspects and q not in _norm(without_suspects(text, suspects)):
+        return "from a line addressed to a model, not a statement about the system"
+    return None
+
+
+def tool_schema() -> dict[str, Any]:
+    text = {"type": "string"}
+    return {
+        "name": RULE_TOOL,
+        "description": "Return every rule the document change adds, removes or changes.",
+        "strict": True,
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["changes"],
+            "properties": {"changes": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["rule", "change", "before", "after", "rationale", "quote"],
+                "properties": {"rule": text, "change": {"type": "string", "enum": ["added", "removed", "changed"]},
+                               "before": text, "after": text, "rationale": text, "quote": text}}}},
+        },
+    }  # fmt: skip
+
+
+def read_rule_changes(
+    *,
+    kind: str,
+    announcement: str,
+    before: str | None,
+    after: str,
+    client: Any = None,
+    model: str = DEFAULT_SUBAGENT_MODEL,
+) -> tuple[list[dict[str, Any]], DocDiff, list[Suspect], StructuredResult | None]:
+    """The rule changes in a document diff, each with its line in `after` (or
+    `before`, for a removed rule). No call when the versions are the same."""
+    if kind not in DOC_KINDS:
+        raise ValueError(f"kind must be one of {DOC_KINDS}, not {kind!r}")
+    diff = diff_documents(before, after)
+    added_suspects, removed_suspects = scan(diff.added), scan(diff.removed)
+    suspects = added_suspects + removed_suspects
+    if diff.empty:
+        return [], diff, suspects, None
+
+    def validate(data: dict[str, Any]) -> dict[str, Any]:
+        problems, seen = [], set()
+        for c in data["changes"]:
+            name = c["rule"]
+            if not _SLUG.match(name):
+                problems.append(f"{name!r}: the id is lowercase words joined by hyphens")
+            if name in seen:
+                problems.append(f"{name}: one entry per rule")
+            seen.add(name)
+            if (c["change"] == "added") != (not c["before"].strip()):
+                problems.append(f"{name}: `before` is empty exactly when the rule is added")
+            if (c["change"] == "removed") != (not c["after"].strip()):
+                problems.append(f"{name}: `after` is empty exactly when the rule is removed")
+            if not c["rationale"].strip():
+                problems.append(f"{name}: give the rationale")
+            side, sus = (
+                (diff.removed, removed_suspects)
+                if c["change"] == "removed"
+                else (diff.added, added_suspects)
+            )
+            if why := _quote_problem(c["quote"], side, sus):
+                where = "a `-` line" if c["change"] == "removed" else "a `+` line"
+                problems.append(f"{name}: quote {c['quote']!r} is {why}; quote {where}")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return data
+
+    what = "decision record" if kind == "decision" else "integration document"
+    rules = "\n".join([data_rule("change_document", "the change as it was announced"),
+                       data_rule("document_diff", f"the line diff of the {what}")])  # fmt: skip
+    user = (
+        fence("change_document", announcement)
+        + "\n\n"
+        + fence("document_diff", diff.text, kind=kind)
+    )
+    result = structured_call(system=SYSTEM.format(what=what, RULES=rules), user=user, tool=tool_schema(),
+                             validate=validate, client=client, model=model, max_tokens=4096)  # fmt: skip
+    changes = []
+    for c in sorted(result.data["changes"], key=lambda c: c["rule"]):
+        removed = c["change"] == "removed"
+        line = _line_of(c["quote"], diff.removed_lines if removed else diff.added_lines)
+        changes.append({**c, "pointer": pointer("before" if removed else "after", line or 0)})
+    return changes, diff, suspects, result

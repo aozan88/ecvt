@@ -58,10 +58,11 @@ _START_ORDER = {"operation": 0, "entity": 1, "attribute": 2, "config_key": 3, "r
 LINK_SYSTEM = """\
 You link a change to the parts of a system it acts on.
 
-You get the change document as it was communicated, the settings it changes (if
-any), and the system's operations and attributes by id. For each changed setting,
-or, when there is none, for the rule the document states, list the operations and
-attributes whose behaviour it determines. Give each link the document's own words,
+You get the change document as it was communicated (with the line diff of a
+decision or integration document, when one changed), the settings or rules it
+changes (if any), and the system's operations and attributes by id. For each changed
+setting or rule, or, when there is none, for the rule the document states, list the
+operations and attributes whose behaviour it determines. Give each link the document's own words,
 verbatim, that support it. Link only what the document supports; an empty list is
 better than a guess.
 
@@ -92,7 +93,8 @@ class but untouched, quote the document's words your decision rests on, verbatim
 """
 
 
-_DOC_RULE = data_rule("change_document", "the change as it was communicated")
+_DOC_RULE = (data_rule("change_document", "the change as it was communicated") + "\n"
+             + data_rule("document_diff", "the line diff of a decision or integration document"))  # fmt: skip
 LINK_SYSTEM = LINK_SYSTEM.replace("{RULE}", _DOC_RULE)
 CLASSIFY_SYSTEM = CLASSIFY_SYSTEM.replace("{RULE}", _DOC_RULE)
 
@@ -220,10 +222,20 @@ def _link_targets(graph: Graph) -> list[str]:
     return sorted(n.id for n in graph.nodes.values() if n.type in ("operation", "attribute"))
 
 
+def _fenced(record: ChangeRecord) -> str:
+    """The change as the model sees it: the announcement, and the line diff of a
+    decision or integration document that was read — both outside text, fenced."""
+    out = fence("change_document", record.document)
+    if record.document_diff:
+        out += "\n\n" + fence("document_diff", record.document_diff, kind=record.kind)
+    return out
+
+
 def _needs_link(record: ChangeRecord, graph: Graph) -> list[str]:
-    """Changed settings with no edge yet, or the document's rule when the change has
-    no diff at all."""
-    keys = sorted({i.element for i in record.items if i.kind == "config" and i.element})
+    """Changed settings and rules with no edge yet, or the document's rule when the
+    change has no diff at all."""
+    keys = sorted({i.element for i in record.items if i.element and
+                   (i.kind == "config" or i.element.startswith("rule:"))})  # fmt: skip
     keys = [k for k in keys if not graph.edges_from(k) and not graph.edges_into(k)]
     if not record.diffed:
         return [f"rule:{record.id}"]
@@ -259,7 +271,7 @@ def _link(
 
     def validate(data: dict[str, Any]) -> dict[str, Any]:
         bad = [f"{x['from']} -> {x['to']}: {x['quote']!r} ({why})" for x in data["links"]
-               if (why := _quote_problem(x["quote"], record.document, suspects))]  # fmt: skip
+               if (why := _quote_problem(x["quote"], record.evidence_text(), suspects))]  # fmt: skip
         if bad:
             raise ValueError("quote the change itself, verbatim; these quotes do not: " + "; ".join(bad))
         return data
@@ -268,11 +280,15 @@ def _link(
         f"- {i.element}: {json.dumps(i.before)} -> {json.dumps(i.after)}"
         + (f"  # {graph.nodes[i.element].attrs['comment']}" if i.element in graph.nodes
            and graph.nodes[i.element].attrs.get("comment") else "")
-        for i in record.items if i.element in froms
+        for i in record.items if i.element in froms and i.kind == "config"
     )  # fmt: skip
+    rules = "\n".join(f"- {i.element} ({i.change}): {i.after or i.before}"
+                       for i in record.items if i.element in froms and i.element.startswith("rule:"))  # fmt: skip
+    asked = (f"Changed settings:\n{settings}\n\n" if settings else "") + (
+        f"Changed rules:\n{rules}\n\n" if rules else "")
     user = (
-        fence("change_document", record.document) + "\n\n"
-        + (f"Changed settings:\n{settings}\n\n" if settings else f"Link the rule as `{froms[0]}`.\n\n")
+        _fenced(record) + "\n\n"
+        + (asked or f"Link the rule as `{froms[0]}`.\n\n")
         + f"Operations and attributes:\n{_render_targets(graph, targets)}\n"
     )
     result = structured_call(system=LINK_SYSTEM, user=user, tool=tool, validate=validate,
@@ -285,7 +301,9 @@ def _add_links(record: ChangeRecord, graph: Graph, links: list[dict[str, Any]]) 
     for link in sorted(links, key=lambda x: (x["from"], x["to"])):
         source = link["from"]
         if source.startswith("rule:"):
-            graph.add_node("rule", source.split(":", 1)[1], statement=record.title, source=CHANGE_SOURCE)
+            item = next((i for i in record.items if i.element == source), None)
+            statement = (item.after or item.before) if item else record.title
+            graph.add_node("rule", source.split(":", 1)[1], statement=statement, source=CHANGE_SOURCE)
             edge_type = "constrains"
         else:
             edge_type = "governs"
@@ -394,7 +412,7 @@ def _classify(
             missing, extra = sorted(set(ids) - set(got)), sorted({i for i in got if got.count(i) > 1})
             problems.append(f"classify each candidate exactly once (missing {missing}, repeated {extra})")
         bad = [f"{x['id']} ({why})" for x in data["scenarios"]
-               if x["class"] != "untouched" and (why := _quote_problem(x["quote"], record.document, suspects))]  # fmt: skip
+               if x["class"] != "untouched" and (why := _quote_problem(x["quote"], record.evidence_text(), suspects))]  # fmt: skip
         if bad:
             problems.append(f"quote the change itself, verbatim, for {', '.join(bad)}")
         if problems:
@@ -408,7 +426,7 @@ def _classify(
         link = " ; ".join(f"{e['from']} -{e['type']}-> {e['to']}" for e in map(_edge, candidates[sid].path))
         body = scenarios[sid].model_dump(mode="json", exclude_none=True, exclude={"traces"})
         blocks.append(f"### {sid}\nlink: {link}\n{json.dumps(body, ensure_ascii=False)}")
-    user = (fence("change_document", record.document) + f"\n\nTyped diff:\n{diff}\n\n"
+    user = (_fenced(record) + f"\n\nTyped diff:\n{diff}\n\n"
             f"Candidates ({len(ids)}):\n\n" + "\n\n".join(blocks))  # fmt: skip
     result = structured_call(system=CLASSIFY_SYSTEM, user=user, tool=tool, validate=validate,
                              client=client, model=model, max_tokens=8192)  # fmt: skip
@@ -435,7 +453,7 @@ def map_impact(
     impact = ImpactRecord(change=record.id, kind=record.kind,
                           mode="rules+model" if use_model else "rules-only",
                           model=model if use_model else None)  # fmt: skip
-    suspects = scan(record.document)
+    suspects = scan(record.evidence_text())
     impact.suspect = [s.as_dict() for s in suspects]
 
     froms = _needs_link(record, graph)
@@ -449,8 +467,17 @@ def map_impact(
         impact.inferred_edges = _add_links(record, graph, links)
 
     decisions: dict[str, _Decision] = {}
-    starts: list[tuple[ChangeItem | None, str]] = [(i, s) for i in record.items for s in _starts(i, graph)]
+    # A rule change is the model's to interpret: no contract rule applies to it.
+    starts: list[tuple[ChangeItem | None, str]] = [
+        (None if (i.element or "").startswith("rule:") else i, s) for i in record.items for s in _starts(i, graph)
+    ]
     starts += [(None, f) for f in froms if f.startswith("rule:") and f in graph.nodes]
+    unique: list[tuple[ChangeItem | None, str]] = []
+    for item, start in starts:  # a rule may come from an item and from the link step
+        if item is None and (None, start) in unique:
+            continue
+        unique.append((item, start))
+    starts = unique
     starts.sort(key=lambda x: (_START_ORDER.get(x[1].split(":", 1)[0], 9), x[1]))  # operations first
     reached: set[str] = set()
     for item, start in starts:
