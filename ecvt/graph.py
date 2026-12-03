@@ -32,6 +32,11 @@ EDGE_TYPES = frozenset({
     "decides", "step_of", "exercises", "observes", "asserts",
 })  # fmt: skip
 SCENARIO_EDGES = frozenset({"exercises", "observes", "asserts"})
+# Who depends on whom: for most edges the source depends on the target (a scenario on
+# the operation it exercises, an operation on the attribute it accepts). For these
+# the target depends on the source: a setting governs an operation, a rule constrains
+# an attribute, a decision decides a rule.
+CONTROL_EDGES = frozenset({"constrains", "governs", "decides"})
 CONFIDENCE = ("explicit", "inferred", "validated", "unknown")  # weakest last
 
 
@@ -161,21 +166,26 @@ class Graph:
         return sorted((e for e in self.edges.values() if e.source == nid), key=lambda e: e.key)
 
     def dependents(self, start: Iterable[str]) -> dict[str, list[Edge]]:
-        """Every node that reaches one of `start` along edges, with the path of edges
-        from it to a start node — the walk an impact answer is made of. Breadth-first,
-        so each path is a shortest one; ties resolve by sorted edge key."""
-        incoming: dict[str, list[Edge]] = defaultdict(list)
+        """Every node that depends on one of `start`, directly or through others, with
+        the path of edges from it to a start node — the walk an impact answer is made
+        of. Edges are followed against their direction, except `CONTROL_EDGES`, which
+        are followed with it. Breadth-first, so each path is a shortest one; ties
+        resolve by sorted edge key."""
+        dependents: dict[str, list[tuple[str, Edge]]] = defaultdict(list)
         for e in sorted(self.edges.values(), key=lambda e: e.key):
-            incoming[e.target].append(e)
+            if e.type in CONTROL_EDGES:
+                dependents[e.source].append((e.target, e))
+            else:
+                dependents[e.target].append((e.source, e))
         paths: dict[str, list[Edge]] = {s: [] for s in start if s in self.nodes}
         frontier = sorted(paths)
         while frontier:
             nxt = []
             for nid in frontier:
-                for e in incoming.get(nid, []):
-                    if e.source not in paths:
-                        paths[e.source] = [e, *paths[nid]]
-                        nxt.append(e.source)
+                for dep, e in dependents.get(nid, []):
+                    if dep not in paths:
+                        paths[dep] = [e, *paths[nid]]
+                        nxt.append(dep)
             frontier = sorted(nxt)
         return {n: p for n, p in paths.items() if p}
 

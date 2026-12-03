@@ -253,3 +253,17 @@ def test_cli_graph(tmp_path, monkeypatch, capsys):
     assert main(["graph", "--target", "examples/wallet-api", "--scenarios", str(FROZEN), "-o", str(out)]) == 0
     assert "scenario=28" in capsys.readouterr().out
     assert Graph.read(out).to_dict() == _wallet().to_dict()
+
+
+def test_control_edges_are_walked_forward():
+    # A setting governs an operation: scenarios on the operation depend on the setting.
+    g = _wallet()
+    g.add_edge("config_key:transfer_fee_pct", "operation:POST /transfers", "governs",
+               Evidence("config", "/transfer_fee_pct"), "inferred")  # fmt: skip
+    deps = g.dependents(["config_key:transfer_fee_pct"])
+    path = deps["scenario:fz-01"]
+    assert [(e.source, e.type, e.target) for e in path] == [
+        ("scenario:fz-01", "exercises", "operation:POST /transfers"),
+        ("config_key:transfer_fee_pct", "governs", "operation:POST /transfers"),
+    ]
+    assert not g.dependents(["operation:POST /transfers"]).get("config_key:transfer_fee_pct")

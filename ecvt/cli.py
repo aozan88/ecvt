@@ -558,6 +558,41 @@ def write_change(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_impact(args: argparse.Namespace) -> int:
+    """`ecvt impact`: walk the graph from what a change touches to the scenarios."""
+    from ecvt.adapters import build_graph
+    from ecvt.changes import ingest_change
+    from ecvt.graph import GraphError
+    from ecvt.impact import map_impact
+    from ecvt.llm import StructuredCallError
+    from ecvt.schema import read_scenarios_jsonl
+
+    try:
+        change_dir = Path(args.change)
+        record = ingest_change(change_dir, root=Path.cwd())
+        spec = _spec_path(args.target)
+        before = {s.id: s.path for s in record.sources}
+        config = before.get("config_before") or (
+            spec.parent / "config.yaml" if (spec.parent / "config.yaml").exists() else None
+        )
+        graph = build_graph(spec.parent.name, spec=before.get("contract_before") or spec,
+                            config=config, scenarios=args.scenarios, root=Path.cwd())  # fmt: skip
+        impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
+                            change_file=change_dir / "change.yaml", use_model=not args.no_model,
+                            model=args.model)  # fmt: skip
+        out = impact.write(args.out or f"runs/impact-{record.id}.json")
+    except StructuredCallError as exc:
+        print(exc.explain("Could not map the impact"), file=sys.stderr)
+        return 1
+    except (StageError, GraphError, OSError, ValueError, KeyError) as exc:
+        print(f"Could not map the impact: {exc}", file=sys.stderr)
+        return 1
+    counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
+    cost = (impact.usage or {}).get("cost_usd")
+    print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -587,6 +622,18 @@ def build_parser() -> argparse.ArgumentParser:
     )
     change.add_argument("change_dir", help="A folder with change.yaml.")
     change.add_argument("-o", "--out", help="Where to write it (default: runs/change-<id>.json).")
+
+    impact = sub.add_parser(
+        "impact", help="Map a change to the scenarios it invalidates or re-runs (M5-T4)."
+    )
+    impact.add_argument("--change", required=True, help="A change folder with change.yaml.")
+    impact.add_argument("--scenarios", required=True, help="The scenario set (scenarios.jsonl).")
+    impact.add_argument("--target", default="examples/wallet-api", help="The system before the change.")
+    impact.add_argument(
+        "--no-model", action="store_true", help="Rules and walk only: the document is not read."
+    )
+    impact.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For the link and interpret calls.")
+    impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
 
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     run.add_argument(
@@ -692,6 +739,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "change":
         return write_change(args)
+
+    if args.command == "impact":
+        return write_impact(args)
 
     if args.command != "run":
         parser.print_help()

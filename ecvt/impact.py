@@ -1,0 +1,468 @@
+"""Impact mapper (M5-T4, ADR 0029): which existing scenarios a change invalidates, which
+must be re-run, and why — as a walk on the domain graph with every step's evidence.
+
+Input: a typed change record (`ecvt.changes`, M5-T3), the graph of the system before
+the change with the scenario set in it (ADR 0028), and the scenarios.
+Output: `impact.json` — one entry per scenario of the set: `invalidated`, `rerun`,
+`ambiguous` or `untouched`, with the reason, who decided it (`rule`, `model` or
+`walk`), the change elements it depends on, and the graph path that links them.
+
+Three steps, code first:
+
+1. **Link** (model, only when needed). A changed setting has no edge in a graph built
+   from sources — a settings file does not say what a key governs — and a business
+   rule has no element at all. One model call reads the change document and links
+   each changed key (`governs`) or the document's rule (`constrains`) to operations
+   and attributes, each link with the document's words. These are `inferred` edges.
+2. **Walk** (code). From each changed element, `Graph.dependents` reaches the
+   scenarios that depend on it, with the shortest path. Contract rules decide what the
+   contract alone decides: a request to a removed operation, a removed or now-invalid
+   field value, a now-required field the request lacks.
+3. **Interpret** (model, only for what the rules leave open). The remaining reached
+   scenarios and the change document go to one call that classifies each, quoting
+   the document. Without a model (`use_model=False`, the walk-only arm), they are
+   `rerun`: they touch what changed, and nothing read the document.
+
+Quotes are checked against the document by code; a link or a class without words
+from the document is sent back as a correction. Ground truth is never read here.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+from ecvt.changes import ChangeItem, ChangeRecord
+from ecvt.graph import Edge, Evidence, Graph, Source
+from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredResult, Tokens, Usage, structured_call
+from ecvt.schema import Scenario
+
+SCHEMA_VERSION = "1.0"
+Label = Literal["invalidated", "rerun", "ambiguous", "untouched"]
+DecidedBy = Literal["rule", "model", "walk"]
+CHANGE_SOURCE = "change"
+LINK_TOOL = "link_change"
+CLASSIFY_TOOL = "classify_scenarios"
+_RANK = {"invalidated": 0, "rerun": 1, "ambiguous": 2, "untouched": 3}
+_START_ORDER = {"operation": 0, "entity": 1, "attribute": 2, "config_key": 3, "rule": 4}
+
+LINK_SYSTEM = """\
+You link a change to the parts of a system it acts on.
+
+You get the change document as it was communicated, the settings it changes (if
+any), and the system's operations and attributes by id. For each changed setting,
+or, when there is none, for the rule the document states, list the operations and
+attributes whose behaviour it determines. Give each link the document's own words,
+verbatim, that support it. Link only what the document supports; an empty list is
+better than a guess.
+"""
+
+CLASSIFY_SYSTEM = """\
+You decide what a change means for existing test scenarios.
+
+You get the change document as it was communicated, the typed diff code took from
+the contract or settings, and candidate scenarios. Each candidate reaches something
+the change touches (its link is shown), and the contract alone did not decide it.
+
+Classify every candidate exactly once:
+- invalidated: as written it can no longer test what it states. A request it sends,
+  or an expectation it states, contradicts what the document now says.
+- rerun: still valid as written, but the document changes what the system does for
+  the requests this scenario sends, so its observations can differ.
+- untouched: the document changes nothing this scenario sends or states. Calling a
+  changed operation with requests the change leaves alone is untouched.
+- ambiguous: the document does not decide it either way.
+
+Judge each scenario by its own requests and expectations (status, behaviour,
+invariants), not by the change in general. Give one sentence of reason. For every
+class but untouched, quote the document's words your decision rests on, verbatim.
+"""
+
+
+class ScenarioImpact(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: str
+    label: Label
+    reason: str
+    decided_by: DecidedBy
+    elements: list[str] = Field(default_factory=list, description="Change elements it depends on.")
+    path: list[dict[str, Any]] = Field(default_factory=list, description="Edges, scenario first.")
+    quote: str | None = None
+
+
+class ImpactRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    schema_version: str = SCHEMA_VERSION
+    change: str
+    kind: str
+    mode: Literal["rules+model", "rules-only"]
+    model: str | None = None
+    usage: dict[str, Any] | None = None
+    inferred_edges: list[dict[str, Any]] = Field(default_factory=list)
+    unreached: list[str] = Field(
+        default_factory=list, description="Changed elements no scenario of the set depends on."
+    )
+    scenarios: list[ScenarioImpact] = Field(default_factory=list)
+
+    def counts(self) -> dict[str, int]:
+        out = dict.fromkeys(_RANK, 0)
+        for s in self.scenarios:
+            out[s.label] += 1
+        return out
+
+    def ids(self, label: str) -> list[str]:
+        return [s.id for s in self.scenarios if s.label == label]
+
+    def write(self, path: str | Path) -> Path:
+        path = Path(path)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        text = json.dumps(self.model_dump(mode="json"), indent=1, sort_keys=True, ensure_ascii=False)
+        path.write_text(text + "\n", encoding="utf-8")
+        return path
+
+
+# ------------------------------------------------------------------ helpers
+
+
+def _edge(e: Edge) -> dict[str, Any]:
+    return {"from": e.source, "to": e.target, "type": e.type, "confidence": e.confidence,
+            "evidence": [ev.as_dict() for ev in e.evidence]}  # fmt: skip
+
+
+def _norm(text: str) -> str:
+    return " ".join(text.replace("`", "").split()).lower()
+
+
+def _quoted(quote: str, document: str) -> bool:
+    q = _norm(quote.strip().strip("\"'“”"))
+    return bool(q) and q in _norm(document)
+
+
+def _expects_success(s: Scenario) -> bool:
+    return any(200 <= code < 300 for code in s.expectation.expected_status)
+
+
+def _value_at(s: Scenario, evidence_pointer: str) -> Any:
+    """The value a scenario sends at an evidence pointer (`/<line>/action/body/x`)."""
+    node: Any = s.model_dump(mode="json")
+    for token in evidence_pointer.lstrip("/").split("/")[1:]:
+        token = token.replace("~1", "/").replace("~0", "~")
+        node = node[int(token)] if isinstance(node, list) else node[token]
+    return node
+
+
+def _conforms(value: Any, type_name: str | None, enum: list[Any] | None) -> bool | None:
+    """Whether a literal satisfies a type or enum; None when it cannot be told (a
+    `{placeholder}` filled at run time, or a type this check does not model)."""
+    if isinstance(value, str) and value.startswith("{") and value.endswith("}"):
+        return None
+    if enum is not None:
+        return value in enum or (value is None and "null" in (type_name or ""))
+    checks: dict[str, Callable[[Any], bool]] = {
+        "string": lambda v: isinstance(v, str),
+        "integer": lambda v: isinstance(v, int) and not isinstance(v, bool),
+        "number": lambda v: isinstance(v, int | float) and not isinstance(v, bool),
+        "boolean": lambda v: isinstance(v, bool),
+        "null": lambda v: v is None,
+        "object": lambda v: isinstance(v, dict),
+    }
+    options = [t.strip() for t in (type_name or "any").split("|")]
+    if any(t == "any" or (t not in checks and not t.startswith("array")) for t in options):
+        return None
+    return any(isinstance(value, list) if t.startswith("array") else checks[t](value) for t in options)
+
+
+def _merge_usage(model: str, results: list[StructuredResult]) -> Usage:
+    total = Usage(model=model)
+    for r in results:
+        for tier in ("standard", "long_prompt"):
+            into, src = getattr(total, tier), getattr(r.usage, tier)
+            for f in Tokens.__dataclass_fields__:
+                setattr(into, f, getattr(into, f) + getattr(src, f))
+    return total
+
+
+# ------------------------------------------------------------------ step 1: link
+
+
+def _link_targets(graph: Graph) -> list[str]:
+    return sorted(n.id for n in graph.nodes.values() if n.type in ("operation", "attribute"))
+
+
+def _needs_link(record: ChangeRecord, graph: Graph) -> list[str]:
+    """Changed settings with no edge yet, or the document's rule when the change has
+    no diff at all."""
+    keys = sorted({i.element for i in record.items if i.kind == "config" and i.element})
+    keys = [k for k in keys if not graph.edges_from(k) and not graph.edges_into(k)]
+    if not record.diffed:
+        return [f"rule:{record.id}"]
+    return keys
+
+
+def _render_targets(graph: Graph, targets: list[str]) -> str:
+    lines = []
+    for nid in targets:
+        a = graph.nodes[nid].attrs
+        bits = [a.get("summary"), a.get("type"), "required" if a.get("required") else None]
+        lines.append(f"- {nid}" + (f" ({', '.join(b for b in bits if b)})" if any(bits) else ""))
+    return "\n".join(lines)
+
+
+def _link(
+    record: ChangeRecord, graph: Graph, froms: list[str], client: Any, model: str
+) -> tuple[list[dict[str, Any]], StructuredResult]:
+    targets = _link_targets(graph)
+    tool = {
+        "name": LINK_TOOL,
+        "description": "Return the links from each changed setting or rule to what it acts on.",
+        "strict": True,
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["links"],
+            "properties": {"links": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False, "required": ["from", "to", "quote"],
+                "properties": {"from": {"type": "string", "enum": froms},
+                               "to": {"type": "string", "enum": targets},
+                               "quote": {"type": "string"}}}}},
+        },
+    }  # fmt: skip
+
+    def validate(data: dict[str, Any]) -> dict[str, Any]:
+        bad = [f"{x['from']} -> {x['to']}: {x['quote']!r}" for x in data["links"]
+               if not _quoted(x["quote"], record.document)]  # fmt: skip
+        if bad:
+            raise ValueError("these quotes are not in the change document, verbatim: " + "; ".join(bad))
+        return data
+
+    settings = "\n".join(
+        f"- {i.element}: {json.dumps(i.before)} -> {json.dumps(i.after)}"
+        + (f"  # {graph.nodes[i.element].attrs['comment']}" if i.element in graph.nodes
+           and graph.nodes[i.element].attrs.get("comment") else "")
+        for i in record.items if i.element in froms
+    )  # fmt: skip
+    user = (
+        f"Change document:\n{record.document}\n"
+        + (f"Changed settings:\n{settings}\n\n" if settings else f"Link the rule as `{froms[0]}`.\n\n")
+        + f"Operations and attributes:\n{_render_targets(graph, targets)}\n"
+    )
+    result = structured_call(system=LINK_SYSTEM, user=user, tool=tool, validate=validate,
+                             client=client, model=model, max_tokens=2048)  # fmt: skip
+    return result.data["links"], result
+
+
+def _add_links(record: ChangeRecord, graph: Graph, links: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out = []
+    for link in sorted(links, key=lambda x: (x["from"], x["to"])):
+        source = link["from"]
+        if source.startswith("rule:"):
+            graph.add_node("rule", source.split(":", 1)[1], statement=record.title, source=CHANGE_SOURCE)
+            edge_type = "constrains"
+        else:
+            edge_type = "governs"
+        graph.add_edge(source, link["to"], edge_type, Evidence(CHANGE_SOURCE, "/document"), "inferred")
+        out.append({"from": source, "to": link["to"], "type": edge_type, "confidence": "inferred",
+                    "quote": link["quote"]})  # fmt: skip
+    return out
+
+
+# ------------------------------------------------------------------ step 2: walk + rules
+
+
+class _Decision:
+    def __init__(self) -> None:
+        self.label: str | None = None
+        self.reason = ""
+        self.path: list[Edge] = []
+        self.elements: set[str] = set()
+
+    def offer(self, label: str | None, reason: str, path: list[Edge], element: str) -> None:
+        """Keep the strongest rule label; a reached scenario without one stays a
+        candidate (label None). The first path offered for the kept label is shown."""
+        self.elements.add(element)
+        if not self.path:
+            self.path = path
+        if label is not None and (self.label is None or _RANK[label] < _RANK[self.label]):
+            self.label, self.reason, self.path = label, reason, path
+
+
+def _starts(item: ChangeItem, graph: Graph) -> list[str]:
+    """Where the walk for one change item begins, in the graph before the change."""
+    element = item.element
+    if element is None:
+        return []
+    if element in graph.nodes:
+        return [element]
+    if item.change == "added" and element.startswith("attribute:"):
+        name = element.split(":", 1)[1]
+        if "#" in name:  # a parameter or inline field: `METHOD /path#loc.name`
+            op = f"operation:{name.split('#', 1)[0]}"
+            return [op] if op in graph.nodes else []
+        entity = f"entity:{name.split('.', 1)[0]}"
+        return sorted(e.source for e in graph.edges_into(entity) if e.type == "accepts")
+    return []
+
+
+def _rule(item: ChangeItem, s: Scenario, path: list[Edge], graph: Graph) -> tuple[str | None, str]:
+    """What the contract alone decides for one scenario reached from one item."""
+    first = path[0]
+    direct = first.target == item.element  # the scenario itself sends or calls it
+    name = (item.element or "").split(":", 1)[-1]
+    if item.change == "removed" and direct:
+        verb = "observes" if first.type == "observes" else "sends a request to"
+        what = "field" if item.element.startswith("attribute:") else "operation"
+        if first.type == "exercises" and what == "field":
+            return "invalidated", f"it sends `{name}`, which the change removes"
+        return "invalidated", f"it {verb} `{name}`, which the change removes"
+    if item.change == "added" and (item.after or {}).get("required"):
+        if _expects_success(s):
+            return "invalidated", f"its request lacks `{name}`, which the change adds as required"
+        return "rerun", f"it expects a refusal; `{name}` is now required and may change which one"
+    if item.change in ("type", "enum") and direct and first.type == "exercises":
+        node = graph.nodes[item.element].attrs
+        type_name = item.after if item.change == "type" else node.get("type")
+        enum = item.after if item.change == "enum" else node.get("enum")
+        verdicts = [_conforms(_value_at(s, ev.pointer), type_name, enum) for ev in first.evidence]
+        if False in verdicts:
+            return "invalidated", f"a value it sends in `{name}` does not fit the new {item.change}"
+        return "rerun", f"it sends `{name}`, whose {item.change} changes"
+    if item.change == "required" and not direct and first.type == "exercises":
+        if item.after and _expects_success(s):
+            return "invalidated", f"its request lacks `{name}`, which the change makes required"
+        if not item.after and not _expects_success(s):
+            return "rerun", f"it expects a refusal and omits `{name}`, which is no longer required"
+    return None, ""
+
+
+# ------------------------------------------------------------------ step 3: interpret
+
+
+def _classify(
+    record: ChangeRecord, candidates: dict[str, _Decision], scenarios: dict[str, Scenario],
+    client: Any, model: str,
+) -> tuple[dict[str, dict[str, Any]], StructuredResult]:  # fmt: skip
+    ids = sorted(candidates)
+    tool = {
+        "name": CLASSIFY_TOOL,
+        "description": "Return one class per candidate scenario.",
+        "strict": True,
+        "input_schema": {
+            "type": "object", "additionalProperties": False, "required": ["scenarios"],
+            "properties": {"scenarios": {"type": "array", "items": {
+                "type": "object", "additionalProperties": False,
+                "required": ["id", "class", "reason", "quote"],
+                "properties": {"id": {"type": "string", "enum": ids},
+                               "class": {"type": "string", "enum": list(_RANK)},
+                               "reason": {"type": "string"},
+                               "quote": {"type": "string"}}}}},
+        },
+    }  # fmt: skip
+
+    def validate(data: dict[str, Any]) -> dict[str, Any]:
+        got = [x["id"] for x in data["scenarios"]]
+        problems = []
+        if sorted(got) != ids:
+            missing, extra = sorted(set(ids) - set(got)), sorted({i for i in got if got.count(i) > 1})
+            problems.append(f"classify each candidate exactly once (missing {missing}, repeated {extra})")
+        bad = [x["id"] for x in data["scenarios"]
+               if x["class"] != "untouched" and not _quoted(x["quote"], record.document)]  # fmt: skip
+        if bad:
+            problems.append(f"quote the change document verbatim for {bad}")
+        if problems:
+            raise ValueError("; ".join(problems))
+        return data
+
+    diff = "\n".join(f"- {i.change} {i.element}: {json.dumps(i.before)} -> {json.dumps(i.after)}"
+                     for i in record.items) or "(none: the document is the whole change)"  # fmt: skip
+    blocks = []
+    for sid in ids:
+        link = " ; ".join(f"{e['from']} -{e['type']}-> {e['to']}" for e in map(_edge, candidates[sid].path))
+        body = scenarios[sid].model_dump(mode="json", exclude_none=True, exclude={"traces"})
+        blocks.append(f"### {sid}\nlink: {link}\n{json.dumps(body, ensure_ascii=False)}")
+    user = (f"Change document:\n{record.document}\nTyped diff:\n{diff}\n\n"
+            f"Candidates ({len(ids)}):\n\n" + "\n\n".join(blocks))  # fmt: skip
+    result = structured_call(system=CLASSIFY_SYSTEM, user=user, tool=tool, validate=validate,
+                             client=client, model=model, max_tokens=8192)  # fmt: skip
+    return {x["id"]: x for x in result.data["scenarios"]}, result
+
+
+# ------------------------------------------------------------------ the mapper
+
+
+def map_impact(
+    record: ChangeRecord,
+    graph: Graph,
+    scenarios: list[Scenario],
+    *,
+    change_file: str | Path | None = None,
+    use_model: bool = True,
+    client: Any | None = None,
+    model: str = DEFAULT_SUBAGENT_MODEL,
+) -> ImpactRecord:
+    """Classify every scenario of `scenarios` for one change. `graph` is the system
+    before the change with those scenarios in it; inferred links are added to it."""
+    by_id = {s.id: s for s in scenarios}
+    calls: list[StructuredResult] = []
+    impact = ImpactRecord(change=record.id, kind=record.kind,
+                          mode="rules+model" if use_model else "rules-only",
+                          model=model if use_model else None)  # fmt: skip
+
+    froms = _needs_link(record, graph)
+    if froms and use_model:
+        if change_file is not None:
+            graph.add_source(Source.of_file(CHANGE_SOURCE, "change", change_file))
+        else:
+            graph.add_source(Source(CHANGE_SOURCE, "change", f"{record.id}/change.yaml", ""))
+        links, result = _link(record, graph, froms, client, model)
+        calls.append(result)
+        impact.inferred_edges = _add_links(record, graph, links)
+
+    decisions: dict[str, _Decision] = {}
+    starts: list[tuple[ChangeItem | None, str]] = [(i, s) for i in record.items for s in _starts(i, graph)]
+    starts += [(None, f) for f in froms if f.startswith("rule:") and f in graph.nodes]
+    starts.sort(key=lambda x: (_START_ORDER.get(x[1].split(":", 1)[0], 9), x[1]))  # operations first
+    reached: set[str] = set()
+    for item, start in starts:
+        element = item.element if item else start
+        for nid, path in graph.dependents([start]).items():
+            sid = nid.split(":", 1)[1]
+            if not nid.startswith("scenario:") or sid not in by_id:
+                continue
+            label, reason = _rule(item, by_id[sid], path, graph) if item else (None, "")
+            decisions.setdefault(sid, _Decision()).offer(label, reason, path, element)
+            reached.add(element)
+    changed = {i.element for i in record.items if i.element and i.change != "unsupported"} | set(froms)
+    impact.unreached = sorted(changed - reached)
+
+    candidates = {sid: d for sid, d in decisions.items() if d.label is None}
+    answers: dict[str, dict[str, Any]] = {}
+    if candidates and use_model:
+        answers, result = _classify(record, candidates, by_id, client, model)
+        calls.append(result)
+
+    for s in scenarios:
+        d = decisions.get(s.id)
+        if d is None:
+            entry = ScenarioImpact(id=s.id, label="untouched", decided_by="walk",
+                                   reason="nothing it sends or observes reaches a changed element")  # fmt: skip
+        elif d.label is not None:
+            entry = ScenarioImpact(id=s.id, label=d.label, decided_by="rule", reason=d.reason)
+        elif s.id in answers:
+            a = answers[s.id]
+            entry = ScenarioImpact(id=s.id, label=a["class"], decided_by="model", reason=a["reason"],
+                                   quote=a["quote"] or None)  # fmt: skip
+        else:
+            entry = ScenarioImpact(id=s.id, label="rerun", decided_by="walk",
+                                   reason="it reaches a changed element; the change document was not read")  # fmt: skip
+        if d is not None:
+            entry.elements = sorted(d.elements)
+            entry.path = [_edge(e) for e in d.path]
+        impact.scenarios.append(entry)
+
+    if calls:
+        impact.usage = _merge_usage(model, calls).as_dict()
+    return impact
