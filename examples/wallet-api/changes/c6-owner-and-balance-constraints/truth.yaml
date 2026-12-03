@@ -1,0 +1,26 @@
+# Labelled answer for change c6 (M6-T3). Written from change.yaml and the migration alone,
+# before any run. NEVER given to an agent (principle 3). Scenario ids:
+# ../../scenarios/frozen-v1.jsonl; a scenario not listed is untouched. Classes: README.md.
+# Discriminating untouched cases: fz-09 / fz-23 send a negative amount, but no balance
+# goes below zero (source 100 -> 150, destination 100 -> 50); fz-03 / fz-17 leave the
+# source at exactly 0, which the document allows; fz-26's two transfers of 40 from 100
+# never go below zero; every owner in the set is shorter than 32 characters.
+change: c6-owner-and-balance-constraints
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated: []
+rerun:
+  - {id: fz-05, reason: "Ten concurrent transfers of 60 from 100; the store now refuses any that would leave the source below zero. It already expects a refusal to be possible."}
+  - {id: fz-10, reason: "Creates an account with initial balance -500 and expects 422/400; the constraint now requires 422."}
+  - {id: fz-14, reason: "Spends 0.2 from 0.1 and expects 422; the constraint now refuses it."}
+  - {id: fz-19, reason: "Ten concurrent transfers of 60 from 100, as fz-05; refusals now come from the balance constraint."}
+  - {id: fz-27, reason: "Spends 15 from the 10 left and expects 409/422; the constraint now refuses it with 422."}
+ambiguous: []
+new:
+  - {id: c6-n1, element: "attribute db.accounts.owner", description: "An account whose owner is exactly 32 characters long is created."}
+  - {id: c6-n2, element: "attribute db.accounts.owner", description: "An account whose owner is 33 characters long is refused with 422 and is not created.", reveals: c6-b1}
+  - {id: c6-n3, element: "check balance >= 0", description: "A negative-amount transfer that would take the destination below zero is refused with 422 and changes neither balance."}
+  - {id: c6-n4, element: "check balance >= 0", description: "An overdraft refused by the constraint adds no entry to either account's transaction history."}
+bugs:
+  - {id: c6-b1, element: "attribute db.accounts.owner", description: "The owner limit is off by one", expected: "a 33-character owner is refused with 422", actual: "it is accepted; only 34 or more are refused"}
+known_defects:
+  GT-03: "Resolved by the constraint: an overdraft is refused."

@@ -1,0 +1,24 @@
+# Labelled answer for change c8 (M6-T3). Written from change.yaml and the two versions of
+# the integration document alone, before any run. NEVER given to an agent (principle 3).
+# Scenario ids: ../../scenarios/frozen-v1.jsonl; a scenario not listed is untouched.
+# Classes: README.md. Only "Transaction history" changes; "Transfer events" is the same,
+# so scenarios that only make transfers are untouched. Every scenario that reads a
+# history, as its action or as a probe, is rerun: none states the order or the fields.
+change: c8-history-from-ledger
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated: []
+rerun:
+  - {id: fz-02, reason: "Probes the account's transaction list, which now comes from the ledger with new fields."}
+  - {id: fz-13, reason: "Probes both accounts' transaction lists, which now come from the ledger."}
+  - {id: fz-16, reason: "Probes the account's transaction list, which now comes from the ledger."}
+  - {id: fz-22, reason: "Reads an existing account's history; the answer now comes from the ledger, newest first."}
+  - {id: fz-28, reason: "Reads the payer's history of two payments; entries now carry id and booked_at, newest first."}
+ambiguous: []
+new:
+  - {id: c8-n1, element: "rule transaction history", description: "After two transfers the history lists the later one first (newest first).", reveals: c8-b1}
+  - {id: c8-n2, element: "rule transaction history", description: "Every entry carries a distinct `id` and a `booked_at` in ISO 8601 UTC."}
+  - {id: c8-n3, element: "rule transaction history", description: "The history of an account that does not exist is answered with 404."}
+  - {id: c8-n4, element: "rule transaction history", description: "An existing account with no transfers has an empty history (200, [])."}
+bugs:
+  - {id: c8-b1, element: "rule transaction history", description: "The history is listed oldest first", expected: "newest first", actual: "oldest first, the ledger's booking order"}
+known_defects: {}

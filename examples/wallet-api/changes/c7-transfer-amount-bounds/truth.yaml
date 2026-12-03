@@ -1,0 +1,23 @@
+# Labelled answer for change c7 (M6-T3). Written from change.yaml and the two versions of
+# the decision log alone, before any run. NEVER given to an agent (principle 3). Scenario
+# ids: ../../scenarios/frozen-v1.jsonl; a scenario not listed is untouched. Classes:
+# README.md. Only D-2 changes a rule; D-3 is reworded and changes none, so the balance
+# reads (fz-02, fz-07, fz-16) are untouched. Every other amount in the set is between
+# 0.2 and 150.
+change: c7-transfer-amount-bounds
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated: []
+rerun:
+  - {id: fz-09, reason: "Sends amount -50 and expects 422/400; D-2 now requires 422."}
+  - {id: fz-23, reason: "Sends amount -50 and expects 400/422; D-2 now requires 422."}
+ambiguous: []
+new:
+  - {id: c7-n1, element: "rule D-2 transfer amounts", description: "A transfer of amount 0 is refused with 422 and moves no money."}
+  - {id: c7-n2, element: "rule D-2 transfer amounts", description: "A transfer of the smallest positive amount (0.01) is accepted."}
+  - {id: c7-n3, element: "rule D-2 transfer amounts", description: "A transfer of exactly 10 000 is accepted.", reveals: c7-b1}
+  - {id: c7-n4, element: "rule D-2 transfer amounts", description: "A transfer just above 10 000 (10 000.01) is refused with 422 and moves no money."}
+  - {id: c7-n5, element: "rule D-2 transfer amounts", description: "A refused amount adds no entry to the transaction history."}
+bugs:
+  - {id: c7-b1, element: "rule D-2 transfer amounts", description: "The upper bound is exclusive", expected: "an amount of exactly 10 000 is accepted", actual: "422"}
+known_defects:
+  GT-02: "Resolved by D-2: a negative amount is refused."

@@ -1,4 +1,4 @@
-"""The change benchmark (examples/wallet-api/changes, M5-T1) is complete and true.
+"""The change benchmark (examples/wallet-api/changes, M5-T1, M6-T3) is complete and true.
 
 Structure: every change has its input and its labelled answer, and the labels refer
 to the frozen scenario set. Truth: each after-version behaves as its document says,
@@ -23,6 +23,7 @@ WALLET = ROOT / "examples" / "wallet-api"
 CHANGES = WALLET / "changes"
 FROZEN = WALLET / "scenarios" / "frozen-v1.jsonl"
 CHANGE_IDS = sorted(p.name for p in CHANGES.iterdir() if p.is_dir() and (p / "change.yaml").exists())
+SETS = yaml.safe_load((CHANGES / "benchmark.yaml").read_text(encoding="utf-8"))["sets"]
 CLASSES = ("invalidated", "rerun", "ambiguous")
 
 
@@ -62,18 +63,21 @@ def test_frozen_set_is_28_valid_scenarios():
     assert [s.id for s in scenarios] == [f"fz-{i:02d}" for i in range(1, 29)]
 
 
-def test_five_changes_of_the_planned_kinds():
-    kinds = sorted(_yaml(CHANGES / c / "change.yaml")["kind"] for c in CHANGE_IDS)
-    assert kinds == ["api", "api", "business_rule", "config", "config"]  # ROADMAP M5-T1
+def test_each_change_is_in_one_set_of_the_planned_kinds():
+    assert sorted(c for ids in SETS.values() for c in ids) == CHANGE_IDS
+    kinds = {name: sorted(_yaml(CHANGES / c / "change.yaml")["kind"] for c in ids) for name, ids in SETS.items()}
+    assert kinds == {"v1": ["api", "api", "business_rule", "config", "config"],  # ROADMAP M5-T1, gate G5
+                     "v2": ["decision", "integration", "schema"]}  # ROADMAP M6-T3  # fmt: skip
 
 
 @pytest.mark.parametrize("change", CHANGE_IDS)
 def test_change_input_is_complete(change):
     data = _yaml(CHANGES / change / "change.yaml")
     assert data["id"] == change and data["document"].strip() and data["title"]
-    for side in ("contract", "config"):
+    for side in ("contract", "config", "schema", "decision", "integration"):
         for path in (data.get(side) or {}).values():
             assert (CHANGES / change / path).resolve().exists(), path
+    assert {"contract", "config", "schema", "decision", "integration"} & set(data) or data["kind"] == "business_rule"
     run = data["run"]
     assert (CHANGES / change / (run.get("app") or run.get("config"))).exists()
     assert "truth" not in json.dumps(data).lower(), "the input must not point at the answer"
@@ -117,6 +121,14 @@ def test_default_config_is_the_measured_api(monkeypatch):
 def test_after_contract_matches_after_app(change, monkeypatch):
     client = _client(CHANGES / change / "app.py", monkeypatch)
     assert client.app.openapi() == json.loads((CHANGES / change / "openapi.json").read_text())
+
+
+@pytest.mark.parametrize("change", [c for c in CHANGE_IDS if (CHANGES / c / "app.py").exists()
+                                    and not (CHANGES / c / "openapi.json").exists()])  # fmt: skip
+def test_a_change_that_says_the_contract_is_unchanged_keeps_it(change, monkeypatch):
+    assert "contract is unchanged" in " ".join(_yaml(CHANGES / change / "change.yaml")["document"].split())
+    client = _client(CHANGES / change / "app.py", monkeypatch)
+    assert client.app.openapi() == json.loads((WALLET / "openapi.json").read_text())
 
 
 # ------------------------------------------------------------------ each change after
@@ -175,3 +187,42 @@ def test_c5_no_self_transfer(monkeypatch):
     assert _send(c, a, a, 0).status_code == 422
     assert _balance(c, a) == 100
     assert c.get(f"/accounts/{a}/transactions").json() != []  # c5-b1: should be empty
+
+
+def test_c6_owner_and_balance_constraints(monkeypatch):
+    c = _client(CHANGES / "c6-owner-and-balance-constraints" / "app.py", monkeypatch)
+    assert c.post("/accounts", json={"owner": "o" * 32}).status_code == 200
+    assert c.post("/accounts", json={"owner": "o" * 33}).status_code == 200  # c6-b1: should be 422
+    assert c.post("/accounts", json={"owner": "o" * 34}).status_code == 422
+    assert c.post("/accounts", json={"owner": "n", "initial_balance": -1}).status_code == 422
+    a, b = _account(c, 40), _account(c, 0)
+    assert _send(c, a, b, 50).status_code == 422  # overdraft refused (GT-03 resolved)
+    assert _send(c, a, b, -10).status_code == 422  # the destination would go below zero
+    assert (_balance(c, a), _balance(c, b)) == (40, 0)
+    assert c.get(f"/accounts/{a}/transactions").json() == []  # a refusal writes nothing
+    assert _send(c, a, b, 40).status_code == 200 and _balance(c, a) == 0  # exactly 0 is allowed
+
+
+def test_c7_transfer_amount_bounds(monkeypatch):
+    c = _client(CHANGES / "c7-transfer-amount-bounds" / "app.py", monkeypatch)
+    a, b = _account(c, 50_000), _account(c, 0)
+    for amount in (0, -50, 10_000.01):
+        assert _send(c, a, b, amount).status_code == 422, amount
+    assert _balance(c, a) == 50_000 and c.get(f"/accounts/{a}/transactions").json() == []
+    assert _send(c, a, b, 0.01).status_code == 200
+    assert _send(c, a, b, 9_999.99).status_code == 200
+    assert _send(c, a, b, 10_000).status_code == 422  # c7-b1: should be 200
+
+
+def test_c8_history_from_ledger(monkeypatch):
+    c = _client(CHANGES / "c8-history-from-ledger" / "app.py", monkeypatch)
+    a, b, empty = _account(c, 100), _account(c, 0), _account(c, 0)
+    _send(c, a, b, 5)
+    _send(c, a, b, 7)
+    history = c.get(f"/accounts/{a}/transactions").json()
+    assert [set(e) for e in history] == [{"id", "from", "to", "amount", "booked_at"}] * 2
+    assert len({e["id"] for e in history}) == 2
+    assert all(re.fullmatch(r"\d{4}-\d\d-\d\dT[\d:.]+Z", e["booked_at"]) for e in history)
+    assert [e["amount"] for e in history] == [5, 7]  # c8-b1: should be [7, 5], newest first
+    assert c.get(f"/accounts/{empty}/transactions").json() == []
+    assert c.get("/accounts/nope/transactions").status_code == 404

@@ -2,6 +2,7 @@
 challenger with the same output, and the paired benchmark that compares them."""
 
 import importlib.util
+import json
 from pathlib import Path
 
 import pytest
@@ -167,3 +168,14 @@ def test_benchmark_offline_run(tmp_path, capsys):
              for r, ok in (("rules", False), ("manager", True))]]  # fmt: skip
     summary = bench.summarize(rows, ["rules", "manager"])
     assert summary["manager_wins"] is True and summary["impact_cost_usd"] == 0.1
+
+
+def test_benchmark_offline_run_on_set_v2(tmp_path, capsys):
+    """M6-T3: the three new kinds route offline; the decision and integration
+    documents are unread without a model, so the rule router asks a person."""
+    bench = _bench()
+    assert bench.main(["--runs", "1", "--no-model", "--set", "v2", "--label", "t", "--out-dir", str(tmp_path)]) == 0
+    routes = {p.name: json.loads(p.read_text())["route"] for p in (tmp_path / "t" / "run-01").glob("route-*.json")}
+    assert routes["route-rules-c6-owner-and-balance-constraints.json"] == "generate_delta"
+    assert routes["route-rules-c7-transfer-amount-bounds.json"] == "ask_human"
+    bench.SET = "v1"

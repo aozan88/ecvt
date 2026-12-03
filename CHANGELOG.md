@@ -6,6 +6,21 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Change benchmark v2** (M6-T3): three changes of the M6 kinds, each with labels
+  written from its documents alone, an after-version with one shipped bug, and tests:
+  `c6-owner-and-balance-constraints` (schema: a migration narrows `owner`, adds
+  `balance >= 0`), `c7-transfer-amount-bounds` (decision: D-2 revised, D-3 only
+  reworded) and `c8-history-from-ledger` (integration: the history from the ledger,
+  newest first). `changes/benchmark.yaml` names the sets; `change_benchmark.py` and
+  `route_benchmark.py` take `--set v1 | v2 | all` (default v1, what gate G5 reads), and
+  the ECVT arm reads decision and integration documents with the model and counts
+  that cost. `examples/wallet-api/schema.sql` is the store before any change.
+- **Operations linked to tables** (M6-T3, ADR 0033's deferred link): with a schema beside
+  the contract, `build_graph` adds `inferred` `reads` / `writes` edges from each
+  operation to the table its path names, and `writes` to each column named as a field
+  it accepts. The impact walk now reaches the scenarios of a schema change; the
+  contract's rules no longer judge database columns as request fields, and a new
+  column starts from the operations that write its table.
 - **DocAdapter** (M6-T2a): `ecvt graph --docs … --integration-docs …` adds decision
   records and integration documents to the domain graph. Each Markdown section is a
   `decision` node; a section that names an operation (`POST /transfers`, or a concrete

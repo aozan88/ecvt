@@ -1,0 +1,19 @@
+# Change c6 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c6-owner-and-balance-constraints
+kind: schema
+title: The store limits owner names to 32 characters and refuses negative balances
+document: |
+  Migration 0002, wallet store.
+  `accounts.owner` is narrowed from 64 to 32 characters, and `accounts.balance`
+  gets the constraint `balance >= 0`. Every existing row satisfies both.
+  The API answers a request that would break either constraint with 422 and
+  changes nothing: an account whose owner is longer than 32 characters is not
+  created, and a request that would leave any account's balance below zero is
+  refused (a negative initial balance, a transfer larger than the source's
+  balance). A balance of exactly 0 is allowed.
+  The OpenAPI contract is unchanged.
+schema:
+  before: ../../schema.sql
+  migration: 0002_owner_balance.sql
+run:
+  app: app.py            # uvicorn app:app --app-dir examples/wallet-api/changes/c6-owner-and-balance-constraints

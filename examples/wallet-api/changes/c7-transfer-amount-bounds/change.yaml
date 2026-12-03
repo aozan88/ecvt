@@ -1,0 +1,12 @@
+# Change c7 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c7-transfer-amount-bounds
+kind: decision
+title: The decision log was revised after the risk review
+document: |
+  The Wallet API decision log was revised on 2026-12-02, after the risk review.
+  The OpenAPI contract is unchanged.
+decision:
+  before: decisions-v1.md
+  after: decisions-v2.md
+run:
+  app: app.py            # uvicorn app:app --app-dir examples/wallet-api/changes/c7-transfer-amount-bounds

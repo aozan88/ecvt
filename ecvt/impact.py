@@ -345,13 +345,17 @@ def _starts(item: ChangeItem, graph: Graph) -> list[str]:
         if "#" in name:  # a parameter or inline field: `METHOD /path#loc.name`
             op = f"operation:{name.split('#', 1)[0]}"
             return [op] if op in graph.nodes else []
-        entity = f"entity:{name.split('.', 1)[0]}"
-        return sorted(e.source for e in graph.edges_into(entity) if e.type == "accepts")
+        # a new column of a table (`db.<table>.<column>`): the operations that write the
+        # table (inferred, M6-T3); a new field of a request body: those that accept it
+        entity = f"entity:{name.rsplit('.', 1)[0] if name.startswith('db.') else name.split('.', 1)[0]}"
+        return sorted(e.source for e in graph.edges_into(entity) if e.type in ("accepts", "writes"))
     return []
 
 
 def _rule(item: ChangeItem, s: Scenario, path: list[Edge], graph: Graph) -> tuple[str | None, str]:
     """What the contract alone decides for one scenario reached from one item."""
+    if item.kind == "schema":  # a column is not a request field: the model says (ADR 0033)
+        return None, ""
     first = path[0]
     direct = first.target == item.element  # the scenario itself sends or calls it
     name = (item.element or "").split(":", 1)[-1]

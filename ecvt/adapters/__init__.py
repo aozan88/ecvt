@@ -7,7 +7,9 @@ source states — nothing inferred, so every edge it writes is `explicit`:
 - `APIAdapter` — an OpenAPI 3 contract: operations, entities, their attributes.
 - `ConfigAdapter` — a YAML or JSON settings file: one `config_key` per leaf value.
 - `SQLAdapter` — a relational schema, from DDL or Alembic migrations applied in
-  order (M6-T1): tables and columns as `entity:db.*` / `attribute:db.*`.
+  order (M6-T1): tables and columns as `entity:db.*` / `attribute:db.*`. With a
+  contract beside it, `link_operations` adds the `inferred` `reads` / `writes`
+  edges from operations to the tables and columns their names match (M6-T3).
 - `DocAdapter` — a decision record or integration document (M6-T2a): its sections
   as `decision` nodes, and the operations, fields and settings each names as
   `inferred` edges (the only adapter whose edges are not `explicit`).
@@ -28,7 +30,7 @@ from ecvt.adapters.api import APIAdapter, OperationIndex
 from ecvt.adapters.config import ConfigAdapter
 from ecvt.adapters.docs import DocAdapter
 from ecvt.adapters.scenarios import ScenarioAdapter
-from ecvt.adapters.sql import SQLAdapter
+from ecvt.adapters.sql import SQLAdapter, link_operations
 from ecvt.graph import Graph
 
 __all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
@@ -67,4 +69,6 @@ def build_graph(
         adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
     for adapter in adapters:
         adapter.emit(graph)
+    if schema:
+        link_operations(graph)
     return graph

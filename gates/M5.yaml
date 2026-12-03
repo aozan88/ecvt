@@ -15,7 +15,7 @@ checks:
     timeout: 300
     cmd: |
       out=$(mktemp -d); trap 'rm -rf $out' EXIT
-      for c in examples/wallet-api/changes/c*/; do
+      for c in examples/wallet-api/changes/c[1-5]-*/; do   # set v1 (changes/benchmark.yaml)
         ecvt impact --change "$c" --scenarios examples/wallet-api/scenarios/frozen-v1.jsonl \
           --no-model -o "$out/$(basename "$c").json" >/dev/null || exit 1
       done

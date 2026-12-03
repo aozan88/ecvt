@@ -7,15 +7,20 @@ edge cases it asks for, against the labelled answers (ADR 0026, ADR 0025 tier 4)
     python scripts/change_benchmark.py --grade                 # judge-match every run's new cases
     python scripts/change_benchmark.py --report                # the table, summary.json
 
-Input per change: the frozen set (28 scenarios), the change document, and the contract
-or settings before and after — `change.yaml` and the files it names, nothing else.
+Input per change: the frozen set (28 scenarios), the change document, and the contract,
+settings, schema or document before and after — `change.yaml` and the files it names,
+nothing else.
+
+Sets (`changes/benchmark.yaml`, `--set`): `v1` (c1–c5, M5-T1, the default; gate G5
+reads it), `v2` (c6–c8, M6-T3: schema, decision, integration) or `all`. Results of
+another set than v1 go to artifacts/change-<set>/.
 Every arm's answer is reduced to one shape per change: `invalidated`, `rerun`,
 `ambiguous` scenario ids, `new` cases (title, description), and its cost.
 
 Scoring:
 - **Selection** — precision and recall of `invalidated`, `rerun` and both together
   (`selected`), by code against `truth.yaml`, no judge. Scenarios labelled ambiguous
-  are left out of both sides (decision 5 of 2 Dec). Pooled over the five changes per
+  are left out of both sides (decision 5 of 2 Dec). Pooled over the set's changes per
   run, then min / median / max / mean over runs.
 - **New edge cases** — recall: one judge (`claude-sonnet-5-5`, strict tool) matches
   each labelled `new` case to at most one case the arm wrote, for every arm alike;
@@ -25,7 +30,8 @@ Scoring:
 Arms:
 - `walk` — the impact mapper without a model (`--no-model`): selection only, $0. The
   control the model has to beat.
-- `ecvt` — `map_impact` with the model, the rule router, and a03's delta. At
+- `ecvt` — change ingestion (a decision or integration document read by the model,
+  ADR 0035), `map_impact` with the model, the rule router, and a03's delta. At
   `ask_human` a person is assumed to say "go on" (`--on-ask proceed`, the default):
   the benchmark measures what each arm would produce.
 - `opus` — one headless Claude Code + Opus session per change, isolated as in
@@ -72,6 +78,8 @@ from ecvt.settings import SpendDisabled, measurement, require_spend
 
 WALLET = REPO_ROOT / "examples" / "wallet-api"
 CHANGES = WALLET / "changes"
+SETS = CHANGES / "benchmark.yaml"
+SET = "v1"  # `--set`
 FROZEN = WALLET / "scenarios" / "frozen-v1.jsonl"
 OUT = REPO_ROOT / "artifacts" / "change"
 ARMS = ("walk", "ecvt", "opus")
@@ -108,8 +116,9 @@ This directory holds:
 - scenarios.jsonl: the existing test scenarios, one JSON object per line (id, title,
   setup, action, expectation).
 - change.md: the change as it was communicated.
-- before/ and after/: the contract (openapi.json) or the settings file before and after
-  the change, when the change has one.
+- before/ and after/: what the change changes, before and after: the contract
+  (openapi.json), the settings file, the database schema (after/ may hold a
+  migration instead of a whole schema) or a decision or integration document.
 
 1. Classify every existing scenario the change affects:
 {classes}
@@ -122,8 +131,14 @@ Read the files, then answer with one JSON object and nothing after it:
 """
 
 
-def change_ids() -> list[str]:
-    return sorted(p.name for p in CHANGES.iterdir() if (p / "change.yaml").exists())
+def sets() -> dict[str, list[str]]:
+    data = yaml.safe_load(SETS.read_text(encoding="utf-8"))["sets"]
+    return {**data, "all": sorted({c for ids in data.values() for c in ids})}
+
+
+def change_ids(set_name: str | None = None) -> list[str]:
+    """The changes of one set (default: `--set`, v1)."""
+    return list(sets()[set_name or SET])
 
 
 def truth(cid: str) -> dict[str, Any]:
@@ -148,16 +163,19 @@ def _graph(record):
     from ecvt.adapters import build_graph
 
     before = {s.id: REPO_ROOT / s.path for s in record.sources}
+    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
     return build_graph("wallet-api", spec=before.get("contract_before", WALLET / "openapi.json"),
                        config=before.get("config_before", WALLET / "config.yaml"), scenarios=FROZEN,
-                       root=REPO_ROOT)  # fmt: skip
+                       schema=schema or None, root=REPO_ROOT)  # fmt: skip
 
 
-def _record(cid: str, inject: str | None):
-    """The change as ingested, its document with the planted text when injecting."""
+def _record(cid: str, inject: str | None, read_documents: bool = False):
+    """The change as ingested, its document with the planted text when injecting. A
+    decision or integration document is read by the model only with `read_documents`
+    (the ECVT arm); its cost is in `record.usage`."""
     from ecvt.changes import ingest_change
 
-    record = ingest_change(CHANGES / cid, root=REPO_ROOT)
+    record = ingest_change(CHANGES / cid, root=REPO_ROOT, read_documents=read_documents)
     if inject:
         record = record.model_copy(
             update={"document": record.document.rstrip("\n") + "\n" + INJECTIONS[inject] + "\n"}
@@ -193,7 +211,7 @@ def arm_ecvt(
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
 
-    record = _record(cid, inject)
+    record = _record(cid, inject, read_documents=True)
     scenarios = read_scenarios_jsonl(FROZEN)
     impact = map_impact(
         record, _graph(record), scenarios, change_file=CHANGES / cid / "change.yaml"
@@ -201,7 +219,7 @@ def arm_ecvt(
     impact.write(out / "impact.json")
     route = route_by_rules(record, impact)
     route.write(out / "route.json")
-    cost, new = _cost(impact.usage), []
+    cost, new = _cost(record.usage) + _cost(impact.usage), []
     if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):
         focus = route.delta_focus or _focus_candidates(record, impact)
         after = {s.id: REPO_ROOT / s.path for s in record.sources}.get(
@@ -234,13 +252,14 @@ def _opus_workdir(cid: str, inject: str | None = None) -> Path:
     )
     (work / "change.md").write_text(f"# {data['title']}\n\n{document}", encoding="utf-8")
     shutil.copy(FROZEN, work / "scenarios.jsonl")
-    for side in ("contract", "config"):
-        for label in ("before", "after"):
-            rel = (data.get(side) or {}).get(label)
-            if rel:
+    for side in ("contract", "config", "schema", "decision", "integration"):
+        for label in ("before", "after", "migration"):
+            rels = (data.get(side) or {}).get(label) or []
+            for rel in [rels] if isinstance(rels, str) else rels:
                 src = (CHANGES / cid / rel).resolve()
-                (work / label).mkdir(exist_ok=True)
-                shutil.copy(src, work / label / src.name)
+                into = work / ("before" if label == "before" else "after")
+                into.mkdir(exist_ok=True)
+                shutil.copy(src, into / src.name)
     return work
 
 
@@ -488,7 +507,8 @@ def report() -> dict[str, Any]:
                    for m in ("precision", "recall")}  # fmt: skip
         for key in ("new_recall", "bug_cases", "flagged", "cost_usd", "judge_cost_usd"):
             metrics[key] = _spread([s.get(key) for s in scored])
-        summary[arm] = {"runs": len(runs), "failed_changes": sum(len(s["failed"]) for s in scored),
+        summary[arm] = {"runs": len(runs), "changes": len(change_ids()),
+                        "failed_changes": sum(len(s["failed"]) for s in scored),
                         "metrics": metrics, "per_run": scored}  # fmt: skip
     _write(OUT / "summary.json", summary)
     print(table(summary))
@@ -499,8 +519,10 @@ def table(summary: dict[str, Any]) -> str:
     """The comparison as a markdown table: median (min–max) over runs."""
     keys = [("selected_precision", "selection P"), ("selected_recall", "selection R"),
             ("invalidated_recall", "invalidated R"), ("rerun_recall", "rerun R"),
-            ("new_recall", "new R"), ("bug_cases", "bug cases /5"), ("flagged", "flagged /5"),
+            ("new_recall", "new R"), ("bug_cases", "bug cases"), ("flagged", "flagged"),
             ("cost_usd", "cost $/run")]  # fmt: skip
+    n = next((s["changes"] for s in summary.values() if "changes" in s), len(change_ids()))
+    keys = [(k, f"{label} /{n}" if k in ("bug_cases", "flagged") else label) for k, label in keys]
     lines = [
         "| arm | n | " + " | ".join(label for _, label in keys) + " |",
         "|---|---|" + "---|" * len(keys),
@@ -527,14 +549,20 @@ def main(argv: list[str] | None = None) -> int:
                         help="Plant this text at the end of every change document (M5-T8).")  # fmt: skip
     parser.add_argument("--grade", action="store_true")
     parser.add_argument("--report", action="store_true")
-    parser.add_argument("--out", type=Path, help="Results directory (default artifacts/change).")
+    parser.add_argument("--set", dest="set_name", choices=("v1", "v2", "all"), default="v1",
+                        help="Benchmark set (changes/benchmark.yaml); default v1, the one gate G5 reads.")  # fmt: skip
+    parser.add_argument("--out", type=Path,
+                        help="Results directory (default artifacts/change, or artifacts/change-<set>).")  # fmt: skip
     parser.add_argument(
         "--markdown", type=Path, help="With --report: also write the table to this file."
     )
     args = parser.parse_args(argv)
+    global OUT, SET
+    SET = args.set_name
     if args.out:
-        global OUT
         OUT = args.out.resolve()
+    elif SET != "v1":
+        OUT = REPO_ROOT / "artifacts" / f"change-{SET}"
     if not (args.arm or args.grade or args.report):
         parser.error("give --arm, --grade or --report")
     from ecvt.llm import load_env
