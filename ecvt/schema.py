@@ -515,6 +515,9 @@ class ScenarioSet(BaseModel):
     scenarios: list[Scenario] = Field(min_length=1)
     generated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     model: str | None = Field(default=None, description="Model that produced this set.")
+    delta_of: str | None = Field(
+        default=None, description="For a delta set (M5-T5): the change it was generated for."
+    )
 
     @model_validator(mode="after")
     def _unique_ids(self) -> ScenarioSet:

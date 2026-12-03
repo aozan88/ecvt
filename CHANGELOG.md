@@ -6,6 +6,12 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Delta generation** (M5-T5): `ecvt delta` asks a03 for new edge cases for one
+  change only — given the API after the change, the change document and typed diff,
+  the router's focus elements, and what the existing set already covers or no longer
+  holds. Code enforces the count and that every new scenario calls or sends something
+  in the focus (by its traces). Same system prompt and tool as a full generation; the
+  set is marked `delta_of` the change and its ids are `<change>-nNN`.
 - **Change router** (M5-T4a): `ecvt route --change <folder> --impact <impact.json>`
   decides what a change needs — `rerun_only`, `generate_delta` (with the elements new
   cases should focus on) or `ask_human` (with the question) — and writes `route.json`
