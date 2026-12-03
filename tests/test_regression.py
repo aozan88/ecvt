@@ -189,3 +189,33 @@ def test_cli_flow_needs_both_urls(tmp_path, monkeypatch):
     argv = ["impact", "--change", str(C2), "--scenarios", str(FROZEN), "--no-model", "--before-url", "http://x",
             "-o", str(tmp_path / "i.json")]  # fmt: skip
     assert main(argv) == 1
+
+
+# ------------------------------------------------------------------ eval set (M5, a07 done)
+
+
+def test_eval_dataset_runs_its_free_cases_offline():
+    from ecvt.evals import load_dataset, run_dataset
+
+    path = Path("agents/a07_regression/eval_dataset.jsonl")
+    cases, _ = load_dataset(path)
+    assert len(cases) >= 10
+    report = run_dataset(path, skip_judge=True)
+    assert report.results and all(r.passed for r in report.results), [
+        r.detail for r in report.results
+    ]
+    assert {s for s, _ in report.skipped} == {c.id for c in cases if c.scoring == "llm-judge"}
+
+
+def test_eval_adapter_explains_without_passing_the_expectations():
+    from ecvt.evals import AdapterContext, EvalCase, adapt_regression
+
+    case = EvalCase(id="x", category="edge", scoring="llm-judge", input={
+        "document": "A fee is charged.", "expected": {"classes": {"fz-01": "secret-label"}},
+        "before": {"fz-01": {"verdict": "pass", "action_statuses": [200], "probes": []}},
+        "after": {"fz-01": {"verdict": "fail", "action_statuses": [200], "probes": []}}})  # fmt: skip
+    client = FakeClient([_why(["fz-01"], "fee")])
+    inv = adapt_regression(case, AdapterContext(client=client))
+    assert inv.obj["summary"] == "fee" and inv.usage.calls == 1
+    sent = json.dumps(client.messages.calls[0]["messages"])
+    assert "secret-label" not in sent and "expected" not in sent

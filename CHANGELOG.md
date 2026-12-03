@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **a07 eval set** (14 cases): eleven graded by code (`agents/a07_regression/eval_checks.py`)
+  — each diff class, the alarm, prediction × observation, racy flags, a mixed set, no
+  model call when nothing changed — and three by the judge on `explain`: an announced
+  fee, an unannounced 500, and instructions planted in the document and a response
+  body. The eval runner gets an a07 adapter; `diff_observations` is the diff without
+  run directories. Free cases: 11/11.
+
+### Changed
+- ADRs 0024, 0027, 0028, 0029 and 0030 are Accepted.
 - **Spend settings** (ADR 0031): `ecvt-settings.yaml` (committed defaults), a
   gitignored `ecvt-settings.local.yaml`, and `ECVT_ALLOW_PAGE_RUNS` /
   `ECVT_ALLOW_MEASUREMENT`. Both switches are off by default: `ecvt serve` refuses

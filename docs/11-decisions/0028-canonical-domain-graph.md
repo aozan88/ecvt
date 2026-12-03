@@ -1,6 +1,6 @@
 # ADR 0028 — The Canonical Domain Graph is a versioned JSON file built by code
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-12-03)
 **Date:** 2026-12-03
 **Context:** Change Impact (ADR 0026) asks which scenarios depend on what a change touched.
 a02's DomainModel (ADR 0021) cannot answer that: it holds no scenarios, its relations are

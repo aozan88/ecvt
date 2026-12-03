@@ -90,7 +90,9 @@ class RegressionReport(BaseModel):
     def write(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self.model_dump(mode="json"), indent=1, sort_keys=True, ensure_ascii=False)
+        text = json.dumps(
+            self.model_dump(mode="json"), indent=1, sort_keys=True, ensure_ascii=False
+        )
         path.write_text(text + "\n", encoding="utf-8")
         return path
 
@@ -119,7 +121,9 @@ def observe(score: ScenarioScore, record: ExecutionRecord | None) -> Observation
                "body": _neutral(p.response_json if p.response_json is not None else p.response_text,
                                 record.bindings)}
               for p in record.probes]  # fmt: skip
-    return Observation(verdict=score.verdict.value, action_statuses=record.action_statuses, probes=probes)
+    return Observation(
+        verdict=score.verdict.value, action_statuses=record.action_statuses, probes=probes
+    )
 
 
 def load_run(run_dir: str | Path) -> dict[str, Observation]:
@@ -148,25 +152,20 @@ def _classify(before: Observation | None, after: Observation | None) -> str:
 # ------------------------------------------------------------------ the diff
 
 
-def diff_runs(
-    before_run: str | Path, after_run: str | Path, *, impact: dict[str, Any] | None = None,
-    scenarios: list[Scenario] | None = None, change: str | None = None,
+def diff_observations(
+    before: dict[str, Observation], after: dict[str, Observation], *, impact: dict[str, Any] | None = None,
+    titles: dict[str, str] | None = None, racy: set[str] | None = None, change: str | None = None,
+    before_run: str = "", after_run: str = "",
 ) -> RegressionReport:  # fmt: skip
-    """Compare two replays of one scenario set. `impact` is an impact.json as a dict;
-    `scenarios` (default: the before run's scenarios.jsonl) supplies titles."""
-    before, after = load_run(before_run), load_run(after_run)
-    if scenarios is None and (Path(before_run) / "scenarios.jsonl").exists():
-        scenarios = read_scenarios_jsonl(Path(before_run) / "scenarios.jsonl")
-    by_id = {s.id: s for s in scenarios or []}
+    """The diff itself, on observations already read: per scenario a class, the alarm,
+    and — given the impact answer — each prediction against what was observed."""
+    titles, racy = titles or {}, racy or set()
     predicted = {s["id"]: s["label"] for s in (impact or {}).get("scenarios", [])}
-    diffs = []
-    for sid in sorted(set(before) | set(after)):
-        s = by_id.get(sid)
-        diffs.append(ScenarioDiff(
-            id=sid, title=s.title if s else "", change=_classify(before.get(sid), after.get(sid)),
-            before=before.get(sid), after=after.get(sid), predicted=predicted.get(sid),
-            racy=bool(s and s.concurrency > 1),
-        ))  # fmt: skip
+    diffs = [
+        ScenarioDiff(id=sid, title=titles.get(sid, ""), change=_classify(before.get(sid), after.get(sid)),
+                     before=before.get(sid), after=after.get(sid), predicted=predicted.get(sid), racy=sid in racy)
+        for sid in sorted(set(before) | set(after))
+    ]  # fmt: skip
     counts: dict[str, int] = {}
     for d in diffs:
         counts[d.change] = counts.get(d.change, 0) + 1
@@ -178,9 +177,25 @@ def diff_runs(
             cell = agreement.setdefault(d.predicted, {"changed": 0, "unchanged": 0})
             cell["changed" if d.change in OBSERVED_CHANGES else "unchanged"] += 1
     return RegressionReport(
-        change=change or (impact or {}).get("change"), before_run=str(before_run), after_run=str(after_run),
+        change=change or (impact or {}).get("change"), before_run=before_run, after_run=after_run,
         alarm=counts.get("newly_failing", 0) > 0, counts=dict(sorted(counts.items())),
         agreement=dict(sorted(agreement.items())), scenarios=diffs,
+    )  # fmt: skip
+
+
+def diff_runs(
+    before_run: str | Path, after_run: str | Path, *, impact: dict[str, Any] | None = None,
+    scenarios: list[Scenario] | None = None, change: str | None = None,
+) -> RegressionReport:  # fmt: skip
+    """Compare two replays of one scenario set. `impact` is an impact.json as a dict;
+    `scenarios` (default: the before run's scenarios.jsonl) supplies titles."""
+    if scenarios is None and (Path(before_run) / "scenarios.jsonl").exists():
+        scenarios = read_scenarios_jsonl(Path(before_run) / "scenarios.jsonl")
+    return diff_observations(
+        load_run(before_run), load_run(after_run), impact=impact, change=change,
+        titles={s.id: s.title for s in scenarios or []},
+        racy={s.id for s in scenarios or [] if s.concurrency > 1},
+        before_run=str(before_run), after_run=str(after_run),
     )  # fmt: skip
 
 

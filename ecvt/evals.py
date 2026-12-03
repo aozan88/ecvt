@@ -692,12 +692,39 @@ def adapt_evaluation(case: EvalCase, ctx: AdapterContext) -> Invocation:
     return Invocation(text=_render(score), obj=score, usage=usage)
 
 
+def adapt_regression(case: EvalCase, ctx: AdapterContext) -> Invocation:
+    """a07 on observations given inline: the code diff, then `explain` when the case
+    carries a change document. The case's `expected` block is never passed on."""
+    from agents.a07_regression.agent import Observation, diff_observations, explain
+
+    data = case.input
+    sides = {side: {sid: Observation.model_validate(o) for sid, o in (data.get(side) or {}).items()}
+             for side in ("before", "after")}  # fmt: skip
+    report = diff_observations(sides["before"], sides["after"], impact=data.get("impact"),
+                               titles=data.get("titles"), racy=set(data.get("racy") or []),
+                               change=data.get("change"))  # fmt: skip
+    usage = None
+    if "document" in data:
+        report = explain(report, document=data["document"], client=ctx.client, model=ctx.model)
+        if report.usage:
+            from ecvt.llm import Tokens
+
+            u = report.usage
+            usage = Usage(model=ctx.model, standard=Tokens(
+                input_tokens=u["input_tokens"], output_tokens=u["output_tokens"],
+                cache_read_tokens=u["cache_read_tokens"], cache_write_tokens=u["cache_write_tokens"],
+                calls=u["calls"]))  # fmt: skip
+    obj = report.model_dump(mode="json")
+    return Invocation(text=_render(obj), obj=obj, usage=usage)
+
+
 ADAPTERS: dict[str, Adapter] = {
     "a01_manager": adapt_manager,
     "a02_domain_intelligence": adapt_domain_intelligence,
     "a03_scenario_generator": adapt_scenario_generator,
     "a05_execution": adapt_execution,
     "a06_evaluation": adapt_evaluation,
+    "a07_regression": adapt_regression,
 }
 
 

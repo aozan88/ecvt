@@ -1,6 +1,6 @@
 # ADR 0029 — The impact mapper decides by rule and walk first, and asks the model only what the contract leaves open
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-12-03)
 **Date:** 2026-12-03
 **Context:** M5-T4 maps a typed change record (M5-T3) to the frozen scenarios: which
 are `invalidated`, which must be re-run, and why (ADR 0026). The graph (ADR 0028)

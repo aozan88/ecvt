@@ -1,6 +1,6 @@
 # ADR 0027 — Change ingestion v1 diffs OpenAPI and config in Python, no external tool
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-12-03)
 **Date:** 2026-12-02
 **Context:** M5-T3 turns a change into a typed change record (ADR 0026). The ROADMAP
 named a ready diff tool, e.g. oasdiff, for the OpenAPI side. oasdiff is a Go binary:
