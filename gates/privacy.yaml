@@ -1,0 +1,33 @@
+# What scripts/privacy_check.py lets through (gate G6, ADR 0032). Every entry says why.
+# The private terms (an institution's names, hosts, people) are never written here:
+# they come from ECVT_PRIVATE_TERMS (.env locally, a repository secret in CI).
+
+# E-mail domains that name no person: documentation and the local Langfuse admin.
+email_domains:
+  - example.com
+  - example.org
+  - example.net
+  - ecvt.local            # setup/langfuse: the self-hosted admin of a local stack
+  - users.noreply.github.com
+  - noreply.anthropic.com
+
+# Host suffixes that are local by design (Docker's own name for the host machine).
+hosts:
+  - host.docker.internal
+  - ecvt.local
+
+# Plugins of institution systems: a registered name only, never an implementation
+# (ADR 0032). Each may hold a single __init__.py of at most `max_bytes`.
+private_plugins:
+  ikys: {max_bytes: 200}
+
+# Files read as third-party: vendored code keeps its own licence text.
+skip:
+  - ecvt/vendor/cytoscape.min.js
+  - landing/map/vendor/cytoscape.min.js
+
+# A finding that is not one: path, rule, and why. Keep this list short.
+allow:
+  - {path: LICENSE, rule: copyright, why: the project's own MIT licence}
+  - {path: ecvt/vendor/LICENSE-cytoscape.txt, rule: copyright, why: vendored library licence (ADR 0037)}
+  - {path: landing/map/vendor/LICENSE-cytoscape.txt, rule: copyright, why: its published copy}

@@ -16,3 +16,7 @@ jobs:
       - run: pip install -r requirements.txt
       - run: ruff check .
       - run: pytest -q
+      - name: Leak check (gate G6; private terms from a secret when one is set)
+        run: python scripts/privacy_check.py
+        env:
+          ECVT_PRIVATE_TERMS: ${{ secrets.ECVT_PRIVATE_TERMS }}
