@@ -593,6 +593,30 @@ def write_impact(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_route(args: argparse.Namespace) -> int:
+    """`ecvt route`: the Manager's change router over a change and its impact."""
+    from agents.a01_manager.change_router import route_change
+    from ecvt.changes import ingest_change
+    from ecvt.impact import ImpactRecord
+    from ecvt.llm import StructuredCallError
+
+    try:
+        record = ingest_change(args.change)
+        impact = ImpactRecord.model_validate_json(Path(args.impact).read_text(encoding="utf-8"))
+        if impact.change != record.id:
+            raise ValueError(f"{args.impact} is the impact of {impact.change}, not {record.id}")
+        decision = route_change(record, impact, router=args.router, model=args.model)
+        out = decision.write(args.out or f"runs/route-{record.id}.json")
+    except StructuredCallError as exc:
+        print(exc.explain("Could not route the change"), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"Could not route the change: {exc}", file=sys.stderr)
+        return 1
+    print(f"{out}: {record.id} → {decision.route} ({decision.router}): {decision.reason}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -634,6 +658,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     impact.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For the link and interpret calls.")
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
+
+    route = sub.add_parser(
+        "route", help="Route a change: rerun_only, generate_delta or ask_human (M5-T4a)."
+    )
+    route.add_argument("--change", required=True, help="A change folder with change.yaml.")
+    route.add_argument("--impact", required=True, help="The impact.json `ecvt impact` wrote.")
+    route.add_argument("--router", choices=("rules", "manager"), default="rules")
+    route.add_argument("--model", default=DEFAULT_MANAGER_MODEL, help="For --router manager.")
+    route.add_argument("-o", "--out", help="Where to write it (default: runs/route-<id>.json).")
 
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     run.add_argument(
@@ -742,6 +775,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "impact":
         return write_impact(args)
+
+    if args.command == "route":
+        return write_route(args)
 
     if args.command != "run":
         parser.print_help()

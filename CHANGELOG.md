@@ -6,6 +6,13 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Change router** (M5-T4a): `ecvt route --change <folder> --impact <impact.json>`
+  decides what a change needs — `rerun_only`, `generate_delta` (with the elements new
+  cases should focus on) or `ask_human` (with the question) — and writes `route.json`
+  with the scenario lists the next stages act on. Two routers with one output: `rules`
+  (default, code) and `manager` (one strict model call in a01). `scripts/route_benchmark.py`
+  compares them paired on the change benchmark against the route each labelled answer
+  implies; offline, walk-only impact with the rule router routes 3 of 5 correctly.
 - **Impact mapper** (M5-T4, ADR 0029): `ecvt impact --change <folder> --scenarios <set>`
   writes `impact.json`: every scenario labelled `invalidated`, `rerun`, `ambiguous` or
   `untouched`, with its reason, who decided it (`rule`, `model` or `walk`) and the

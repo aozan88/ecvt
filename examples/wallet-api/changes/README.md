@@ -65,3 +65,11 @@ comments `change bug cN-b1`). The config changes' defects live in the main `app.
 behind `transfer_fee_pct` and `daily_transfer_limit`, inactive at the defaults in
 `../config.yaml`, so the static benchmark (`../ground_truth.yaml`) is unchanged.
 `tests/test_change_benchmark.py` shows each one, and the specified behaviour around it.
+
+## Routes
+
+The Manager's change router (M5-T4a) is scored against the route each `truth.yaml`
+implies, by `scripts/route_benchmark.py`: `ask_human` when the change leaves scenarios
+`ambiguous`; otherwise `generate_delta` when it invalidates any or calls for `new`
+cases; otherwise `rerun_only`. On v1 that is c3 → `ask_human`, the other four →
+`generate_delta`.
