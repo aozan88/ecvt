@@ -533,7 +533,8 @@ def write_graph(args: argparse.Namespace) -> int:
         target_dir = spec.parent
         config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
         graph = build_graph(target_dir.name, spec=spec, config=config, scenarios=args.scenarios,
-                            schema=args.schema, root=Path.cwd())  # fmt: skip
+                            schema=args.schema, docs=args.docs, integration_docs=args.integration_docs,
+                            root=Path.cwd())  # fmt: skip
         out = graph.write(args.out)
     except (StageError, GraphError, OSError, ValueError) as exc:
         print(f"Could not build the graph: {exc}", file=sys.stderr)
@@ -765,6 +766,8 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--config", help="Settings file (default: <target>/config.yaml if present).")
     graph.add_argument("--scenarios", help="A scenarios.jsonl whose dependencies to add.")
     graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order.")
+    graph.add_argument("--docs", nargs="+", help="Decision records (Markdown): sections and what they name.")
+    graph.add_argument("--integration-docs", nargs="+", help="Integration documents, read the same way.")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
 
     change = sub.add_parser(

@@ -6,6 +6,13 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **DocAdapter** (M6-T2a): `ecvt graph --docs … --integration-docs …` adds decision
+  records and integration documents to the domain graph. Each Markdown section is a
+  `decision` node; a section that names an operation (`POST /transfers`, or a concrete
+  path matched to its template), a field or a setting (in backticks) gets a `rule` node
+  that `constrains` them, and a setting named beside an operation `governs` it — all
+  `inferred`, with the line as evidence. By code, no model; `ecvt impact` does not use
+  them yet.
 - **Decision and integration documents** (M6-T2, ADR 0035): `change.yaml` takes
   `decision:` or `integration: {before, after}`. Code diffs the two versions line by
   line; one model call states each rule the change adds, removes or changes, with its
