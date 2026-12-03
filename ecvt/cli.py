@@ -744,6 +744,8 @@ def build_parser() -> argparse.ArgumentParser:
     serve.add_argument("--host", default="127.0.0.1", help="Loopback unless a token is set.")
     serve.add_argument("--port", type=int, default=8090)
     serve.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Where the target runs.")
+    serve.add_argument("--flows-root", type=Path, default=None,
+                       help="Where change flows live (runs/change-<id>/); default: runs/ in the repo.")  # fmt: skip
 
     graph = sub.add_parser(
         "graph", help="Write the target's domain graph, graph.json (ADR 0028, M5-T2b)."
@@ -908,7 +910,7 @@ def main(argv: list[str] | None = None) -> int:
 
         load_env()
         try:
-            return serve(args.host, args.port, args.base_url)
+            return serve(args.host, args.port, args.base_url, args.flows_root)
         except (OSError, ValueError) as exc:
             print(f"Could not start: {exc}", file=sys.stderr)
             return 1

@@ -37,7 +37,11 @@ Scenario Generator → Execution → Evaluation. Output lands in `artifacts/runs
 
 In a browser: `ecvt serve`, then open http://localhost:8090/ — pick a target and
 plugin, start a run, watch its steps, open the Business and Dev reports, browse
-past runs. n8n calls the same server ([setup/n8n.md](setup/n8n.md)).
+past runs. n8n calls the same server ([setup/n8n.md](setup/n8n.md)). Its *Change impact*
+view draws a change flow (`ecvt impact … --before-url … --after-url …`, in
+`runs/change-<id>/`) left to right: the change, the elements it touches, the
+scenarios (`invalidated` / `rerun` / `new`) and what the replay saw; click any box
+for its evidence and reason.
 Without installing anything: the [Run Explorer](https://aozan88.github.io/ecvt/explorer/)
 shows the twenty graded runs behind the figures below, request by request.
 

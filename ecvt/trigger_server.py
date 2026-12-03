@@ -1,6 +1,6 @@
-"""ECVT's HTTP trigger and browser UI — `ecvt serve` (M3-T5; UI since 1.0.1).
+"""ECVT's HTTP trigger and browser UI — `ecvt serve` (M3-T5; UI since 1.0.1; change flows M5-T9).
 
-    ecvt serve [--host 127.0.0.1] [--port 8090] [--base-url URL]
+    ecvt serve [--host 127.0.0.1] [--port 8090] [--base-url URL] [--flows-root runs]
 
     GET  /                  the single-page UI (ecvt/ui.html; no build step)
     GET  /health            {"status": "ok", "busy": bool, "auth": bool}
@@ -10,6 +10,8 @@
     GET  /runs              past runs, newest first
     GET  /runs/<id>         status (queued/running/completed/failed), step, summary
     GET  /runs/<id>/report-business.html | report-dev.html
+    GET  /changes           change flows under --flows-root (runs/change-*), newest first
+    GET  /changes/<flow>    one flow as the Change Impact Flow's four columns (M5-T9)
 
 A run is `ecvt run ... --report --status-file` in a subprocess, so it is the same
 run the CLI makes, isolated from this server and bounded by a timeout. By default
@@ -29,6 +31,8 @@ Every run spends API budget and drives a target, so the service is narrow:
 - `base_url` is the server's configuration, never the caller's;
 - a run id is 12 hex characters and only the two HTML reports are served from a
   run directory: no other path reaches the disk, so no `..` can either;
+- a change flow is read by name (`change-<id>`) from `--flows-root` only, and only
+  the files `ecvt.change_flow` names; the view is JSON the page renders as text;
 - what the UI reads carries no ground truth: catch rate stays in report.md,
   which is not served (ADR 0007). The synchronous n8n answer keeps it, as before.
 
@@ -58,6 +62,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from ecvt import __version__
+from ecvt.change_flow import build_flow, list_flows
 from ecvt.execution import DEFAULT_BASE_URL
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -73,6 +78,7 @@ STATUS_FILE = "status.json"
 HISTORY_LIMIT = 50
 REPORT_PAGES = ("report-business.html", "report-dev.html")
 RUN_ID = r"[0-9a-f]{12}"
+CHANGE_PATH = re.compile(r"^/changes/(change-[A-Za-z0-9][A-Za-z0-9._-]{0,99})$")
 RUN_PATH = re.compile(rf"^/runs/({RUN_ID})(?:/({'|'.join(map(re.escape, REPORT_PAGES))}))?$")
 TERMINAL = {"completed", "failed"}
 #: Kept out of everything the UI reads (ADR 0007); the n8n answer keeps it.
@@ -91,6 +97,7 @@ class TriggerConfig:
     base_url: str = DEFAULT_BASE_URL
     out_root: Path = REPO_ROOT / "artifacts" / "triggered"
     targets_root: Path = REPO_ROOT / "examples"
+    flows_root: Path = REPO_ROOT / "runs"
     token: str | None = None
     timeout_s: int = RUN_TIMEOUT_S
 
@@ -410,6 +417,16 @@ def make_handler(
             data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self._send_bytes(status, data, "application/json")
 
+        def _send_flow(self, name: str) -> None:
+            root = config.flows_root.resolve()
+            flow_dir = (config.flows_root / name).resolve()
+            if flow_dir.parent != root or not (flow_dir / "impact.json").is_file():
+                return self._send(HTTPStatus.NOT_FOUND, {"error": f"no change flow {name}"})
+            try:
+                return self._send(HTTPStatus.OK, build_flow(flow_dir))
+            except (OSError, ValueError, KeyError) as exc:
+                return self._send(HTTPStatus.UNPROCESSABLE_ENTITY, {"error": f"{name}: {exc}"})
+
         def _authorised(self) -> bool:
             if config.token is None:
                 return True
@@ -432,10 +449,16 @@ def make_handler(
                     HTTPStatus.OK,
                     {"status": "ok", "busy": store.busy.locked(), "auth": config.token is not None},
                 )
-            if path not in ("/targets", "/runs") and not RUN_PATH.match(path):
+            if path not in ("/targets", "/runs", "/changes") and not (
+                RUN_PATH.match(path) or CHANGE_PATH.match(path)
+            ):
                 return self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
             if not self._authorised():
                 return self._refuse()
+            if path == "/changes":
+                return self._send(HTTPStatus.OK, {"changes": list_flows(config.flows_root)})
+            if match := CHANGE_PATH.match(path):
+                return self._send_flow(match.group(1))
             if path == "/targets":
                 return self._send(HTTPStatus.OK, list_targets(config))
             if path == "/runs":
@@ -524,8 +547,9 @@ def build_server(
     return server
 
 
-def serve(host: str, port: int, base_url: str) -> int:
-    config = TriggerConfig(base_url=base_url, token=os.environ.get(TOKEN_ENV) or None)
+def serve(host: str, port: int, base_url: str, flows_root: Path | None = None) -> int:
+    config = TriggerConfig(base_url=base_url, token=os.environ.get(TOKEN_ENV) or None,
+                           flows_root=flows_root or REPO_ROOT / "runs")  # fmt: skip
     server = build_server(host, port, config)
     auth = f"token required ({TOKEN_HEADER})" if config.token else "no token (loopback only)"
     shown = f"[{host}]" if ":" in host else host
