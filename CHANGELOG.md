@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Domain Map** (M6-T6, ADR 0037): the graph a change was mapped on, in the browser.
+  Filter by node type and edge confidence; "only what the change reaches" lays the
+  impact out as a tree from the changed elements; clicking a scenario highlights the
+  path the impact mapper recorded to it; clicking a node lists its edges with their
+  confidence and evidence. Elements new in the change are drawn dashed. `ecvt serve`
+  serves it at `/map` (page public, flow data behind the token); a static demo of the
+  eight benchmark changes, predicted without a model, is published in `landing/map/`
+  (`scripts/export_map.py`, `--check`). Cytoscape.js 3.35.0 is vendored and pinned by
+  hash: no build step, no CDN. `ecvt impact --flow-dir` also writes `graph.json`.
 - **Impact report** (a08, M6-T5, ADR 0036): `ecvt report runs/change-<id>/ [--lang tr]
   [--no-model]` writes a change flow's Dev, QA and Business reports (Markdown and
   HTML) and `impact-report.json`. Code decides every list: the scenarios to update,

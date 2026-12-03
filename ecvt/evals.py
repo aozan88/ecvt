@@ -718,35 +718,6 @@ def adapt_regression(case: EvalCase, ctx: AdapterContext) -> Invocation:
     return Invocation(text=_render(obj), obj=obj, usage=usage)
 
 
-def _prediction_flow(change_dir: Path, flow_dir: Path, inject: str | None = None) -> None:
-    """A change's prediction, by code and at no cost (walk-only impact, rule router),
-    written as a flow directory — what a08 reads."""
-    import shutil
-
-    from agents.a01_manager.change_router import route_by_rules
-    from ecvt.adapters import build_graph
-    from ecvt.changes import ingest_change
-    from ecvt.impact import map_impact
-    from ecvt.schema import read_scenarios_jsonl
-
-    root = Path(__file__).resolve().parents[1]
-    wallet = root / "examples" / "wallet-api"
-    scenarios = wallet / "scenarios" / "frozen-v1.jsonl"
-    record = ingest_change(root / change_dir, root=root)
-    if inject:
-        record = record.model_copy(update={"document": record.document.rstrip("\n") + "\n" + inject + "\n"})
-    before = {s.id: root / s.path for s in record.sources}
-    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
-    graph = build_graph("wallet-api", spec=before.get("contract_before", wallet / "openapi.json"),
-                        config=before.get("config_before", wallet / "config.yaml"), scenarios=scenarios,
-                        schema=schema or None, root=root)  # fmt: skip
-    impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
-    impact.write(flow_dir / "impact.json")
-    record.write(flow_dir / "change.json")
-    route_by_rules(record, impact).write(flow_dir / "route.json")
-    shutil.copyfile(scenarios, flow_dir / "scenarios.jsonl")
-
-
 def adapt_reporting(case: EvalCase, ctx: AdapterContext) -> Invocation:
     """a08 on a benchmark change's prediction flow (built here at $0), with an inline
     replay result when the case gives one. The case's `expected` block is never passed
@@ -758,7 +729,11 @@ def adapt_reporting(case: EvalCase, ctx: AdapterContext) -> Invocation:
     data = case.input
     with tempfile.TemporaryDirectory(prefix="ecvt-a08-") as tmp:
         flow = Path(tmp)
-        _prediction_flow(Path(data["change"]), flow, inject=data.get("inject"))
+        from ecvt.change_flow import write_prediction
+
+        root = Path(__file__).resolve().parents[1]
+        write_prediction(root / data["change"], root / "examples" / "wallet-api" / "scenarios" / "frozen-v1.jsonl",
+                         flow, root=root, inject=data.get("inject"))  # fmt: skip
         if data.get("regression"):
             (flow / "regression.json").write_text(json.dumps(data["regression"]), encoding="utf-8")
         langs = data.get("langs") or [data.get("lang", "en")]

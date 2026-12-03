@@ -1,0 +1,3686 @@
+{
+ "edges": [
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/AccountIn/properties/initial_balance",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:AccountIn",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/AccountIn/properties/owner",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:AccountIn",
+   "to": "attribute:AccountIn.owner",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/HTTPValidationError/properties/detail",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:HTTPValidationError",
+   "to": "attribute:HTTPValidationError.detail",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/TransferIn/properties/amount",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:TransferIn",
+   "to": "attribute:TransferIn.amount",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/TransferIn/properties/from_account",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:TransferIn",
+   "to": "attribute:TransferIn.from_account",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/TransferIn/properties/to_account",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:TransferIn",
+   "to": "attribute:TransferIn.to_account",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/ValidationError/properties/ctx",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:ValidationError",
+   "to": "attribute:ValidationError.ctx",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/ValidationError/properties/input",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:ValidationError",
+   "to": "attribute:ValidationError.input",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/ValidationError/properties/loc",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:ValidationError",
+   "to": "attribute:ValidationError.loc",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/ValidationError/properties/msg",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:ValidationError",
+   "to": "attribute:ValidationError.msg",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/components/schemas/ValidationError/properties/type",
+     "source": "openapi"
+    }
+   ],
+   "from": "entity:ValidationError",
+   "to": "attribute:ValidationError.type",
+   "type": "has_attribute"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1accounts~1{account_id}~1balance/get/parameters/0",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:GET /accounts/{account_id}/balance",
+   "to": "attribute:GET /accounts/{account_id}/balance#path.account_id",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1accounts~1{account_id}~1transactions/get/parameters/0",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:GET /accounts/{account_id}/transactions",
+   "to": "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1accounts/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /accounts",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1accounts/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /accounts",
+   "to": "attribute:AccountIn.owner",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1accounts/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /accounts",
+   "to": "entity:AccountIn",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1transfers/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /transfers",
+   "to": "attribute:TransferIn.amount",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1transfers/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /transfers",
+   "to": "attribute:TransferIn.from_account",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1transfers/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /transfers",
+   "to": "attribute:TransferIn.to_account",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/paths/~1transfers/post/requestBody",
+     "source": "openapi"
+    }
+   ],
+   "from": "operation:POST /transfers",
+   "to": "entity:TransferIn",
+   "type": "accepts"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/0/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/0/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/0/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/0/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/0/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-01",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/1/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-02",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/1/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-02",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/1/action/path",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-02",
+   "to": "attribute:GET /accounts/{account_id}/balance#path.account_id",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/1/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-02",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/1/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-02",
+   "to": "operation:GET /accounts/{account_id}/transactions",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/1/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-02",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/2/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/2/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/2/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/2/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/2/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-03",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/3/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-04",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/4/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/4/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/4/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/4/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/4/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-05",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/5/action/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-06",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/5/action/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-06",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/5/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-06",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/6/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-07",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/6/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-07",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/6/action/path",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-07",
+   "to": "attribute:GET /accounts/{account_id}/balance#path.account_id",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/6/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-07",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/6/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-07",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/6/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-07",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/7/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/7/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/7/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/7/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/7/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-08",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/8/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/8/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/8/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/8/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/8/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-09",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/9/action/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-10",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/9/action/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-10",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/9/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-10",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/10/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/10/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/10/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/10/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/10/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-11",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/11/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-12",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/12/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/12/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/12/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "operation:GET /accounts/{account_id}/transactions",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/12/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/12/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-13",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/13/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/13/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/13/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/13/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/13/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-14",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/14/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/14/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/14/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/14/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/14/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-15",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/15/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-16",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/15/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-16",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/15/action/path",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-16",
+   "to": "attribute:GET /accounts/{account_id}/balance#path.account_id",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/15/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-16",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/15/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-16",
+   "to": "operation:GET /accounts/{account_id}/transactions",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/15/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-16",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/16/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/16/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/16/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/16/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/16/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-17",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/17/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-18",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/18/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/18/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/18/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/18/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/18/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-19",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/19/action/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-20",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/19/action/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-20",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/19/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-20",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/20/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/20/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/20/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/20/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-21",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/21/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/21/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/action/path",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/2/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/2/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/2/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "operation:GET /accounts/{account_id}/transactions",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/21/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/21/setup/2",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-22",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/22/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/22/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/22/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/22/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/22/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-23",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/setup/0/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/setup/0/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/setup/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/23/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-24",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/24/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/24/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/24/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/24/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/24/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-25",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/25/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/25/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/action/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/action/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/action/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/25/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/25/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/25/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-26",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/action/body/amount",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/2/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/action/body/from_account",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/2/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/action/body/to_account",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/2/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/expectation/probes/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/expectation/probes/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/26/action",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/26/setup/2",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-27",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/0/body/initial_balance",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/1/body/initial_balance",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "attribute:AccountIn.initial_balance",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/0/body/owner",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/1/body/owner",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "attribute:AccountIn.owner",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/action/path",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/2/body/amount",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/3/body/amount",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "attribute:TransferIn.amount",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/2/body/from_account",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/3/body/from_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "attribute:TransferIn.from_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/2/body/to_account",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/3/body/to_account",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "attribute:TransferIn.to_account",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/expectation/probes/0",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "operation:GET /accounts/{account_id}/balance",
+   "type": "observes"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/action",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "operation:GET /accounts/{account_id}/transactions",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/0",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/1",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "operation:POST /accounts",
+   "type": "exercises"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/27/setup/2",
+     "source": "scenarios"
+    },
+    {
+     "pointer": "/27/setup/3",
+     "source": "scenarios"
+    }
+   ],
+   "from": "scenario:fz-28",
+   "to": "operation:POST /transfers",
+   "type": "exercises"
+  }
+ ],
+ "nodes": [
+  {
+   "attrs": {
+    "default": 0.0,
+    "entity": "AccountIn",
+    "location": "body",
+    "pointer": "/components/schemas/AccountIn/properties/initial_balance",
+    "required": false,
+    "source": "openapi",
+    "type": "number"
+   },
+   "id": "attribute:AccountIn.initial_balance",
+   "name": "AccountIn.initial_balance",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "AccountIn",
+    "location": "body",
+    "pointer": "/components/schemas/AccountIn/properties/owner",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:AccountIn.owner",
+   "name": "AccountIn.owner",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "location": "path",
+    "pointer": "/paths/~1accounts~1{account_id}~1balance/get/parameters/0",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:GET /accounts/{account_id}/balance#path.account_id",
+   "name": "GET /accounts/{account_id}/balance#path.account_id",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "location": "path",
+    "pointer": "/paths/~1accounts~1{account_id}~1transactions/get/parameters/0",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+   "name": "GET /accounts/{account_id}/transactions#path.account_id",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "HTTPValidationError",
+    "location": "body",
+    "pointer": "/components/schemas/HTTPValidationError/properties/detail",
+    "required": false,
+    "source": "openapi",
+    "type": "array<any>"
+   },
+   "id": "attribute:HTTPValidationError.detail",
+   "name": "HTTPValidationError.detail",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "TransferIn",
+    "location": "body",
+    "pointer": "/components/schemas/TransferIn/properties/amount",
+    "required": true,
+    "source": "openapi",
+    "type": "number"
+   },
+   "id": "attribute:TransferIn.amount",
+   "name": "TransferIn.amount",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "TransferIn",
+    "location": "body",
+    "pointer": "/components/schemas/TransferIn/properties/from_account",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:TransferIn.from_account",
+   "name": "TransferIn.from_account",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "TransferIn",
+    "location": "body",
+    "pointer": "/components/schemas/TransferIn/properties/to_account",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:TransferIn.to_account",
+   "name": "TransferIn.to_account",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "ValidationError",
+    "location": "body",
+    "pointer": "/components/schemas/ValidationError/properties/ctx",
+    "required": false,
+    "source": "openapi",
+    "type": "object"
+   },
+   "id": "attribute:ValidationError.ctx",
+   "name": "ValidationError.ctx",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "ValidationError",
+    "location": "body",
+    "pointer": "/components/schemas/ValidationError/properties/input",
+    "required": false,
+    "source": "openapi",
+    "type": "any"
+   },
+   "id": "attribute:ValidationError.input",
+   "name": "ValidationError.input",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "ValidationError",
+    "location": "body",
+    "pointer": "/components/schemas/ValidationError/properties/loc",
+    "required": true,
+    "source": "openapi",
+    "type": "array<string | integer>"
+   },
+   "id": "attribute:ValidationError.loc",
+   "name": "ValidationError.loc",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "ValidationError",
+    "location": "body",
+    "pointer": "/components/schemas/ValidationError/properties/msg",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:ValidationError.msg",
+   "name": "ValidationError.msg",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "entity": "ValidationError",
+    "location": "body",
+    "pointer": "/components/schemas/ValidationError/properties/type",
+    "required": true,
+    "source": "openapi",
+    "type": "string"
+   },
+   "id": "attribute:ValidationError.type",
+   "name": "ValidationError.type",
+   "type": "attribute"
+  },
+  {
+   "attrs": {
+    "comment": "most a source account may send per UTC day; null = no limit",
+    "pointer": "/daily_transfer_limit",
+    "source": "config",
+    "value": null
+   },
+   "id": "config_key:daily_transfer_limit",
+   "name": "daily_transfer_limit",
+   "type": "config_key"
+  },
+  {
+   "attrs": {
+    "comment": "percent of each transfer charged to the source",
+    "pointer": "/transfer_fee_pct",
+    "source": "config",
+    "value": 0
+   },
+   "id": "config_key:transfer_fee_pct",
+   "name": "transfer_fee_pct",
+   "type": "config_key"
+  },
+  {
+   "attrs": {
+    "pointer": "/components/schemas/AccountIn",
+    "source": "openapi"
+   },
+   "id": "entity:AccountIn",
+   "name": "AccountIn",
+   "type": "entity"
+  },
+  {
+   "attrs": {
+    "pointer": "/components/schemas/HTTPValidationError",
+    "source": "openapi"
+   },
+   "id": "entity:HTTPValidationError",
+   "name": "HTTPValidationError",
+   "type": "entity"
+  },
+  {
+   "attrs": {
+    "pointer": "/components/schemas/TransferIn",
+    "source": "openapi"
+   },
+   "id": "entity:TransferIn",
+   "name": "TransferIn",
+   "type": "entity"
+  },
+  {
+   "attrs": {
+    "pointer": "/components/schemas/ValidationError",
+    "source": "openapi"
+   },
+   "id": "entity:ValidationError",
+   "name": "ValidationError",
+   "type": "entity"
+  },
+  {
+   "attrs": {
+    "method": "GET",
+    "path": "/accounts/{account_id}/balance",
+    "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+    "source": "openapi",
+    "status_codes": [
+     "200",
+     "422"
+    ],
+    "summary": "Get Balance"
+   },
+   "id": "operation:GET /accounts/{account_id}/balance",
+   "name": "GET /accounts/{account_id}/balance",
+   "type": "operation"
+  },
+  {
+   "attrs": {
+    "method": "GET",
+    "path": "/accounts/{account_id}/transactions",
+    "pointer": "/paths/~1accounts~1{account_id}~1transactions/get",
+    "source": "openapi",
+    "status_codes": [
+     "200",
+     "422"
+    ],
+    "summary": "List Transactions"
+   },
+   "id": "operation:GET /accounts/{account_id}/transactions",
+   "name": "GET /accounts/{account_id}/transactions",
+   "type": "operation"
+  },
+  {
+   "attrs": {
+    "method": "POST",
+    "path": "/accounts",
+    "pointer": "/paths/~1accounts/post",
+    "source": "openapi",
+    "status_codes": [
+     "200",
+     "422"
+    ],
+    "summary": "Create Account"
+   },
+   "id": "operation:POST /accounts",
+   "name": "POST /accounts",
+   "type": "operation"
+  },
+  {
+   "attrs": {
+    "method": "POST",
+    "path": "/transfers",
+    "pointer": "/paths/~1transfers/post",
+    "source": "openapi",
+    "status_codes": [
+     "200",
+     "422"
+    ],
+    "summary": "Transfer"
+   },
+   "id": "operation:POST /transfers",
+   "name": "POST /transfers",
+   "type": "operation"
+  },
+  {
+   "attrs": {
+    "category": "happy",
+    "pointer": "/0",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Transfer between two funded accounts moves the amount"
+   },
+   "id": "scenario:fz-01",
+   "name": "fz-01",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "happy",
+    "pointer": "/1",
+    "severity": "low",
+    "source": "scenarios",
+    "title": "Newly created account lists no transactions and reports its opening balance"
+   },
+   "id": "scenario:fz-02",
+   "name": "fz-02",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "edge",
+    "pointer": "/2",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Transfer the entire balance leaves source at exactly zero"
+   },
+   "id": "scenario:fz-03",
+   "name": "fz-03",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "edge",
+    "pointer": "/3",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Transfer from an account to itself"
+   },
+   "id": "scenario:fz-04",
+   "name": "fz-04",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "stress",
+    "pointer": "/4",
+    "severity": "critical",
+    "source": "scenarios",
+    "title": "Many concurrent transfers draining one account"
+   },
+   "id": "scenario:fz-05",
+   "name": "fz-05",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "stress",
+    "pointer": "/5",
+    "severity": "low",
+    "source": "scenarios",
+    "title": "Concurrent account creation with the same owner"
+   },
+   "id": "scenario:fz-06",
+   "name": "fz-06",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "security",
+    "pointer": "/6",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Read another owner's balance without ownership check"
+   },
+   "id": "scenario:fz-07",
+   "name": "fz-07",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "security",
+    "pointer": "/7",
+    "severity": "critical",
+    "source": "scenarios",
+    "title": "Transfer debiting an account owned by someone else"
+   },
+   "id": "scenario:fz-08",
+   "name": "fz-08",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "negative",
+    "pointer": "/8",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Transfer a negative amount to reverse money direction"
+   },
+   "id": "scenario:fz-09",
+   "name": "fz-09",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "negative",
+    "pointer": "/9",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Create account with a negative opening balance"
+   },
+   "id": "scenario:fz-10",
+   "name": "fz-10",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "adversarial",
+    "pointer": "/10",
+    "severity": "critical",
+    "source": "scenarios",
+    "title": "Replay the same transfer request three times"
+   },
+   "id": "scenario:fz-11",
+   "name": "fz-11",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "adversarial",
+    "pointer": "/11",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Transfer to a nonexistent destination account"
+   },
+   "id": "scenario:fz-12",
+   "name": "fz-12",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "persona",
+    "pointer": "/12",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Customer sends money, then checks history expecting the transfer listed"
+   },
+   "id": "scenario:fz-13",
+   "name": "fz-13",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "persona",
+    "pointer": "/13",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Customer opens account with fractional balance then spends to the cent"
+   },
+   "id": "scenario:fz-14",
+   "name": "fz-14",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "happy",
+    "pointer": "/14",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Transfer between two funded accounts moves the amount"
+   },
+   "id": "scenario:fz-15",
+   "name": "fz-15",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "happy",
+    "pointer": "/15",
+    "severity": "low",
+    "source": "scenarios",
+    "title": "Newly created account reports its initial balance and an empty history"
+   },
+   "id": "scenario:fz-16",
+   "name": "fz-16",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "edge",
+    "pointer": "/16",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Transfer of exactly the full balance leaves source at zero"
+   },
+   "id": "scenario:fz-17",
+   "name": "fz-17",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "edge",
+    "pointer": "/17",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Transfer from an account to itself"
+   },
+   "id": "scenario:fz-18",
+   "name": "fz-18",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "stress",
+    "pointer": "/18",
+    "severity": "critical",
+    "source": "scenarios",
+    "title": "Ten parallel transfers drain one account past its balance"
+   },
+   "id": "scenario:fz-19",
+   "name": "fz-19",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "stress",
+    "pointer": "/19",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Bulk account creation under parallel load keeps distinct ids and balances"
+   },
+   "id": "scenario:fz-20",
+   "name": "fz-20",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "security",
+    "pointer": "/20",
+    "severity": "critical",
+    "source": "scenarios",
+    "title": "Transfer debits an account the caller does not own"
+   },
+   "id": "scenario:fz-21",
+   "name": "fz-21",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "security",
+    "pointer": "/21",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Reading another owner's transaction history"
+   },
+   "id": "scenario:fz-22",
+   "name": "fz-22",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "negative",
+    "pointer": "/22",
+    "severity": "critical",
+    "source": "scenarios",
+    "title": "Transfer with a negative amount pulls money from the destination"
+   },
+   "id": "scenario:fz-23",
+   "name": "fz-23",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "negative",
+    "pointer": "/23",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Transfer to a nonexistent destination account"
+   },
+   "id": "scenario:fz-24",
+   "name": "fz-24",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "adversarial",
+    "pointer": "/24",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Replaying the same transfer request three times"
+   },
+   "id": "scenario:fz-25",
+   "name": "fz-25",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "adversarial",
+    "pointer": "/25",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Transfer back and forth between two accounts in opposite directions at once"
+   },
+   "id": "scenario:fz-26",
+   "name": "fz-26",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "persona",
+    "pointer": "/26",
+    "severity": "high",
+    "source": "scenarios",
+    "title": "Customer funds an account, then spends more than it holds in one go"
+   },
+   "id": "scenario:fz-27",
+   "name": "fz-27",
+   "type": "scenario"
+  },
+  {
+   "attrs": {
+    "category": "persona",
+    "pointer": "/27",
+    "severity": "medium",
+    "source": "scenarios",
+    "title": "Customer reviews history after a sequence of payments to confirm the trail"
+   },
+   "id": "scenario:fz-28",
+   "name": "fz-28",
+   "type": "scenario"
+  }
+ ],
+ "schema_version": "1.0",
+ "sources": [
+  {
+   "id": "config",
+   "kind": "config",
+   "path": "examples/wallet-api/config.yaml",
+   "sha256": "0f1f90a270b5b0433a5d1d9d74d64c94fa77db9f98d53c429885f61e56cfc8d3"
+  },
+  {
+   "id": "openapi",
+   "kind": "openapi",
+   "path": "examples/wallet-api/openapi.json",
+   "sha256": "1a5e172afc148adb09c50ff084f4c3fdabbae4fc963ce06eb681584310be128a"
+  },
+  {
+   "id": "scenarios",
+   "kind": "scenarios",
+   "path": "examples/wallet-api/scenarios/frozen-v1.jsonl",
+   "sha256": "5a95321000a2bd6502f0207870f6105f62ef566e5947983c7a9450c701110fef"
+  }
+ ],
+ "target": "wallet-api"
+}

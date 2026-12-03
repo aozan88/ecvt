@@ -71,6 +71,12 @@ from ecvt.settings import spend_allowed
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 UI_PAGE = Path(__file__).resolve().parent / "ui.html"
+MAP_PAGE = Path(__file__).resolve().parent / "map.html"  # the Domain Map (M6-T6, ADR 0037)
+VENDOR = Path(__file__).resolve().parent / "vendor"
+VENDOR_FILES = {"/vendor/cytoscape.min.js": "cytoscape.min.js"}
+# The map loads its one script from this server and fetches only from it.
+MAP_CSP = ("default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'unsafe-inline'; "
+           "connect-src 'self'; img-src data:; frame-ancestors 'none'")  # fmt: skip
 DEFAULT_PORT = 8090
 TOKEN_ENV = "ECVT_TRIGGER_TOKEN"
 TOKEN_HEADER = "X-ECVT-Token"
@@ -82,7 +88,7 @@ STATUS_FILE = "status.json"
 HISTORY_LIMIT = 50
 REPORT_PAGES = ("report-business.html", "report-dev.html")
 RUN_ID = r"[0-9a-f]{12}"
-CHANGE_PATH = re.compile(r"^/changes/(change-[A-Za-z0-9][A-Za-z0-9._-]{0,99})$")
+CHANGE_PATH = re.compile(r"^/changes/(change-[A-Za-z0-9][A-Za-z0-9._-]{0,99})(/graph)?$")
 RUN_PATH = re.compile(rf"^/runs/({RUN_ID})(?:/({'|'.join(map(re.escape, REPORT_PAGES))}))?$")
 TERMINAL = {"completed", "failed"}
 #: Kept out of everything the UI reads (ADR 0007); the n8n answer keeps it.
@@ -427,11 +433,16 @@ def make_handler(
             data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self._send_bytes(status, data, "application/json")
 
-        def _send_flow(self, name: str) -> None:
+        def _send_flow(self, name: str, graph: bool = False) -> None:
             root = config.flows_root.resolve()
             flow_dir = (config.flows_root / name).resolve()
             if flow_dir.parent != root or not (flow_dir / "impact.json").is_file():
                 return self._send(HTTPStatus.NOT_FOUND, {"error": f"no change flow {name}"})
+            if graph:  # the graph the walk ran on (M6-T6); older flows have none
+                path = flow_dir / "graph.json"
+                if not path.is_file():
+                    return self._send(HTTPStatus.NOT_FOUND, {"error": f"{name} has no graph.json"})
+                return self._send_bytes(HTTPStatus.OK, path.read_bytes(), "application/json")
             try:
                 return self._send(HTTPStatus.OK, build_flow(flow_dir))
             except (OSError, ValueError, KeyError) as exc:
@@ -454,6 +465,12 @@ def make_handler(
                     {"Content-Security-Policy": "frame-ancestors 'none'",
                      "X-Frame-Options": "DENY"},
                 )  # fmt: skip
+            if path == "/map":
+                return self._send_bytes(HTTPStatus.OK, MAP_PAGE.read_bytes(), "text/html; charset=utf-8",
+                                        {"Content-Security-Policy": MAP_CSP, "X-Frame-Options": "DENY"})  # fmt: skip
+            if path in VENDOR_FILES:
+                return self._send_bytes(HTTPStatus.OK, (VENDOR / VENDOR_FILES[path]).read_bytes(),
+                                        "text/javascript; charset=utf-8")  # fmt: skip
             if path == "/health":
                 return self._send(
                     HTTPStatus.OK,
@@ -469,7 +486,7 @@ def make_handler(
             if path == "/changes":
                 return self._send(HTTPStatus.OK, {"changes": list_flows(config.flows_root)})
             if match := CHANGE_PATH.match(path):
-                return self._send_flow(match.group(1))
+                return self._send_flow(match.group(1), graph=bool(match.group(2)))
             if path == "/targets":
                 return self._send(HTTPStatus.OK, list_targets(config))
             if path == "/runs":

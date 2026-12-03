@@ -1,0 +1,113 @@
+{
+ "change": {
+  "diffed": [
+   "config"
+  ],
+  "id": "c4-daily-limit",
+  "items": 1,
+  "kind": "config",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Operations notice. `daily_transfer_limit` goes from none to 500."
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "The total a source account sends in one UTC day may not exceed 500. A transfer"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "that would take the day's total above 500 is refused with 422 and moves no"
+   },
+   {
+    "flag": null,
+    "n": 4,
+    "text": "money; reaching exactly 500 is allowed. Only accepted transfers count toward the"
+   },
+   {
+    "flag": null,
+    "n": 5,
+    "text": "total. The limit is per source account; what an account receives does not count."
+   }
+  ],
+  "title": "A daily transfer limit of 500 per source account"
+ },
+ "elements": [
+  {
+   "changes": [
+    {
+     "after": 500,
+     "before": null,
+     "change": "value",
+     "pointer": "/daily_transfer_limit",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "config_key:daily_transfer_limit",
+   "kind": "config_key",
+   "label": "daily_transfer_limit",
+   "links": [],
+   "reached": false,
+   "scenarios": []
+  }
+ ],
+ "flow": "change-c4-daily-limit",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [
+  "fz-01",
+  "fz-02",
+  "fz-03",
+  "fz-04",
+  "fz-05",
+  "fz-06",
+  "fz-07",
+  "fz-08",
+  "fz-09",
+  "fz-10",
+  "fz-11",
+  "fz-12",
+  "fz-13",
+  "fz-14",
+  "fz-15",
+  "fz-16",
+  "fz-17",
+  "fz-18",
+  "fz-19",
+  "fz-20",
+  "fz-21",
+  "fz-22",
+  "fz-23",
+  "fz-24",
+  "fz-25",
+  "fz-26",
+  "fz-27",
+  "fz-28"
+ ],
+ "regression": null,
+ "route": {
+  "delta_focus": [],
+  "question": "Which operations does \"A daily transfer limit of 500 per source account\" affect?",
+  "reason": "nothing links config_key:daily_transfer_limit to the scenarios",
+  "route": "ask_human",
+  "router": "rules"
+ },
+ "scenarios": [],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 0,
+  "missed": 0,
+  "new": 0,
+  "quiet": 28,
+  "rerun": 0
+ }
+}

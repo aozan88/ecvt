@@ -1,0 +1,61 @@
+{
+ "changes": [
+  {
+   "change": "c1-idempotency-key",
+   "flow": "change-c1-idempotency-key",
+   "kind": "api",
+   "route": "generate_delta",
+   "title": "POST /transfers accepts an optional idempotency key"
+  },
+  {
+   "change": "c2-history-endpoint",
+   "flow": "change-c2-history-endpoint",
+   "kind": "api",
+   "route": "generate_delta",
+   "title": "Transaction history moves to GET /transactions?account_id="
+  },
+  {
+   "change": "c3-transfer-fee",
+   "flow": "change-c3-transfer-fee",
+   "kind": "config",
+   "route": "ask_human",
+   "title": "A 1.5% transfer fee is switched on"
+  },
+  {
+   "change": "c4-daily-limit",
+   "flow": "change-c4-daily-limit",
+   "kind": "config",
+   "route": "ask_human",
+   "title": "A daily transfer limit of 500 per source account"
+  },
+  {
+   "change": "c5-no-self-transfer",
+   "flow": "change-c5-no-self-transfer",
+   "kind": "business_rule",
+   "route": "ask_human",
+   "title": "Transfers to the same account are refused"
+  },
+  {
+   "change": "c6-owner-and-balance-constraints",
+   "flow": "change-c6-owner-and-balance-constraints",
+   "kind": "schema",
+   "route": "generate_delta",
+   "title": "The store limits owner names to 32 characters and refuses negative balances"
+  },
+  {
+   "change": "c7-transfer-amount-bounds",
+   "flow": "change-c7-transfer-amount-bounds",
+   "kind": "decision",
+   "route": "ask_human",
+   "title": "The decision log was revised after the risk review"
+  },
+  {
+   "change": "c8-history-from-ledger",
+   "flow": "change-c8-history-from-ledger",
+   "kind": "integration",
+   "route": "ask_human",
+   "title": "The transaction history moves to the ledger"
+  }
+ ],
+ "source": "prediction without a model (walk)"
+}

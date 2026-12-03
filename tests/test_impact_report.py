@@ -151,6 +151,7 @@ def test_ecvt_impact_flow_dir_then_ecvt_report(tmp_path, capsys):
         "change.json",
         "route.json",
         "scenarios.jsonl",
+        "graph.json",
     }
     assert main(["report", str(flow), "--no-model", "--lang", "tr"]) == 0
     out = capsys.readouterr().out

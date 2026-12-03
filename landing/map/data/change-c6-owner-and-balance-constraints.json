@@ -1,0 +1,1452 @@
+{
+ "change": {
+  "diffed": [
+   "schema"
+  ],
+  "id": "c6-owner-and-balance-constraints",
+  "items": 2,
+  "kind": "schema",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Migration 0002, wallet store."
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "`accounts.owner` is narrowed from 64 to 32 characters, and `accounts.balance`"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "gets the constraint `balance >= 0`. Every existing row satisfies both."
+   },
+   {
+    "flag": null,
+    "n": 4,
+    "text": "The API answers a request that would break either constraint with 422 and"
+   },
+   {
+    "flag": null,
+    "n": 5,
+    "text": "changes nothing: an account whose owner is longer than 32 characters is not"
+   },
+   {
+    "flag": null,
+    "n": 6,
+    "text": "created, and a request that would leave any account's balance below zero is"
+   },
+   {
+    "flag": null,
+    "n": 7,
+    "text": "refused (a negative initial balance, a transfer larger than the source's"
+   },
+   {
+    "flag": null,
+    "n": 8,
+    "text": "balance). A balance of exactly 0 is allowed."
+   },
+   {
+    "flag": null,
+    "n": 9,
+    "text": "The OpenAPI contract is unchanged."
+   }
+  ],
+  "title": "The store limits owner names to 32 characters and refuses negative balances"
+ },
+ "elements": [
+  {
+   "changes": [
+    {
+     "after": "VARCHAR(32)",
+     "before": "VARCHAR(64)",
+     "change": "type",
+     "pointer": "/tables/accounts/columns/owner",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "attribute:db.accounts.owner",
+   "kind": "attribute",
+   "label": "db.accounts.owner",
+   "links": [],
+   "reached": true,
+   "scenarios": [
+    "fz-01",
+    "fz-02",
+    "fz-03",
+    "fz-04",
+    "fz-05",
+    "fz-06",
+    "fz-07",
+    "fz-08",
+    "fz-09",
+    "fz-10",
+    "fz-11",
+    "fz-12",
+    "fz-13",
+    "fz-14",
+    "fz-15",
+    "fz-16",
+    "fz-17",
+    "fz-18",
+    "fz-19",
+    "fz-20",
+    "fz-21",
+    "fz-22",
+    "fz-23",
+    "fz-24",
+    "fz-25",
+    "fz-26",
+    "fz-27",
+    "fz-28"
+   ]
+  },
+  {
+   "changes": [
+    {
+     "after": {
+      "check": "balance >= 0",
+      "columns": [],
+      "name": "balance_non_negative"
+     },
+     "before": null,
+     "change": "check",
+     "pointer": "/tables/accounts/constraints/balance_non_negative",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "entity:db.accounts",
+   "kind": "entity",
+   "label": "db.accounts",
+   "links": [],
+   "reached": true,
+   "scenarios": [
+    "fz-01",
+    "fz-02",
+    "fz-03",
+    "fz-04",
+    "fz-05",
+    "fz-06",
+    "fz-07",
+    "fz-08",
+    "fz-09",
+    "fz-10",
+    "fz-11",
+    "fz-12",
+    "fz-13",
+    "fz-14",
+    "fz-15",
+    "fz-16",
+    "fz-17",
+    "fz-18",
+    "fz-19",
+    "fz-20",
+    "fz-21",
+    "fz-22",
+    "fz-23",
+    "fz-24",
+    "fz-25",
+    "fz-26",
+    "fz-27",
+    "fz-28"
+   ]
+  }
+ ],
+ "flow": "change-c6-owner-and-balance-constraints",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [],
+ "regression": null,
+ "route": {
+  "delta_focus": [
+   "attribute:db.accounts.owner",
+   "entity:db.accounts"
+  ],
+  "question": null,
+  "reason": "behaviour changes at attribute:db.accounts.owner, entity:db.accounts",
+  "route": "generate_delta",
+  "router": "rules"
+ },
+ "scenarios": [
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-01",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/0/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/0/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-01",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer between two funded accounts moves the amount"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-02",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/1/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-02",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Newly created account lists no transactions and reports its opening balance"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-03",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/2/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/2/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-03",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer the entire balance leaves source at exactly zero"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-04",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/3/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-04",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer from an account to itself"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-05",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/4/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/4/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-05",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Many concurrent transfers draining one account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-06",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/5/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-06",
+     "to": "operation:POST /accounts",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts/post",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:POST /accounts",
+     "to": "entity:db.accounts",
+     "type": "writes"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Concurrent account creation with the same owner"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-07",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/6/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-07",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Read another owner's balance without ownership check"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-08",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/7/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/7/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-08",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer debiting an account owned by someone else"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-09",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/8/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/8/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-09",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer a negative amount to reverse money direction"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-10",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/9/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-10",
+     "to": "operation:POST /accounts",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts/post",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:POST /accounts",
+     "to": "entity:db.accounts",
+     "type": "writes"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Create account with a negative opening balance"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-11",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/10/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/10/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-11",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Replay the same transfer request three times"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-12",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/11/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-12",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer to a nonexistent destination account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-13",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/12/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/12/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-13",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1transactions/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/transactions",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer sends money, then checks history expecting the transfer listed"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-14",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/13/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/13/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-14",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer opens account with fractional balance then spends to the cent"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-15",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/14/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/14/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-15",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer between two funded accounts moves the amount"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-16",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/15/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-16",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Newly created account reports its initial balance and an empty history"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-17",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/16/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/16/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-17",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer of exactly the full balance leaves source at zero"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-18",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/17/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-18",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer from an account to itself"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-19",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/18/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/18/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-19",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Ten parallel transfers drain one account past its balance"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-20",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/19/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-20",
+     "to": "operation:POST /accounts",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts/post",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:POST /accounts",
+     "to": "entity:db.accounts",
+     "type": "writes"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Bulk account creation under parallel load keeps distinct ids and balances"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-21",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/20/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-21",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer debits an account the caller does not own"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-22",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/21/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-22",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Reading another owner's transaction history"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-23",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/22/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/22/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-23",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer with a negative amount pulls money from the destination"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-24",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/23/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-24",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer to a nonexistent destination account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-25",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/24/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/24/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-25",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Replaying the same transfer request three times"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-26",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/25/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/25/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-26",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer back and forth between two accounts in opposite directions at once"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-27",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/26/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/26/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-27",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer funds an account, then spends more than it holds in one go"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:db.accounts.owner",
+    "entity:db.accounts"
+   ],
+   "id": "fz-28",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/27/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-28",
+     "to": "operation:GET /accounts/{account_id}/balance",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/paths/~1accounts~1{account_id}~1balance/get",
+       "source": "openapi"
+      },
+      {
+       "pointer": "/tables/accounts",
+       "source": "schema"
+      }
+     ],
+     "from": "operation:GET /accounts/{account_id}/balance",
+     "to": "entity:db.accounts",
+     "type": "reads"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer reviews history after a sequence of payments to confirm the trail"
+  }
+ ],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 0,
+  "missed": 0,
+  "new": 0,
+  "quiet": 0,
+  "rerun": 28
+ }
+}

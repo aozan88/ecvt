@@ -283,6 +283,7 @@ ul.path li { overflow-wrap: anywhere; }
       <div class="flow-pick">
         <select id="flow-select" aria-label="Change flow"></select>
         <button class="icon-btn" type="button" id="flow-reload">Reload</button>
+        <a id="flow-map" href="/map">Domain Map →</a>
       </div>
       <div id="flow-empty" class="empty">No change flow yet. Run <code>ecvt impact --change &lt;folder&gt; --scenarios &lt;set&gt; --before-url … --after-url …</code>; it writes <code>runs/change-&lt;id&gt;/</code>.</div>
       <p class="error" id="flow-error" hidden></p>
@@ -614,6 +615,7 @@ $("#flow-reload").addEventListener("click", loadFlows);
 
 async function openFlow(name) {
   store.set("ecvt.flow", name);
+  $("#flow-map").setAttribute("href", "/map#" + encodeURIComponent(name));
   flow.view = await json("/changes/" + encodeURIComponent(name));
   flow.sel = null;
   renderFlow();
