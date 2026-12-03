@@ -106,6 +106,7 @@ checks:
   - id: G3-6
     desc: a03 and a06 evals >= 80% pooled over 3 runs; a05 >= 80%
     requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
     # a03 and a06 changed in M3 (a06 now scores through ecvt-eval) and both call a
     # model, so each is judged on three runs (the eval_runner --runs rule from M3
     # Hat A). a05 makes no model call; one run is the measurement. a01 and a02 are

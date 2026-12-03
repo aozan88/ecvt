@@ -11,6 +11,7 @@ Check fields:
   expect_exit            default 0
   expect_stdout          substring that must appear in stdout
   requires_env           env vars that must be set, else SKIP
+  requires_spend         spend settings that must be on (ADR 0031), else SKIP
   timeout                seconds, default 60
 """
 
@@ -32,6 +33,12 @@ def run_check(check: dict) -> tuple[str, str, float]:
     missing = [v for v in check.get("requires_env", []) if not os.environ.get(v)]
     if missing:
         return "SKIP", f"missing env: {', '.join(missing)}", 0.0
+    if check.get("requires_spend"):
+        from ecvt.settings import spend_allowed
+
+        off = [k for k in check["requires_spend"] if not spend_allowed(k)]
+        if off:
+            return "SKIP", f"spend off: {', '.join(f'spend.{k}' for k in off)} (ADR 0031)", 0.0
 
     start = time.monotonic()
     try:

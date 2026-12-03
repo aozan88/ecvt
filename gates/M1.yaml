@@ -64,6 +64,7 @@ checks:
   - id: G1-4
     desc: the three agents' eval pass rate is >= 80%
     requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
     timeout: 900
     cmd: |
       uvicorn app:app --app-dir examples/wallet-api --port 8767 >/dev/null 2>&1 &

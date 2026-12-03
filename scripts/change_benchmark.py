@@ -491,19 +491,27 @@ def report() -> dict[str, Any]:
         summary[arm] = {"runs": len(runs), "failed_changes": sum(len(s["failed"]) for s in scored),
                         "metrics": metrics, "per_run": scored}  # fmt: skip
     _write(OUT / "summary.json", summary)
+    print(table(summary))
+    return summary
+
+
+def table(summary: dict[str, Any]) -> str:
+    """The comparison as a markdown table: median (min–max) over runs."""
     keys = [("selected_precision", "selection P"), ("selected_recall", "selection R"),
             ("invalidated_recall", "invalidated R"), ("rerun_recall", "rerun R"),
             ("new_recall", "new R"), ("bug_cases", "bug cases /5"), ("flagged", "flagged /5"),
             ("cost_usd", "cost $/run")]  # fmt: skip
-    print("| arm | n | " + " | ".join(label for _, label in keys) + " |")
-    print("|---|---|" + "---|" * len(keys))
+    lines = [
+        "| arm | n | " + " | ".join(label for _, label in keys) + " |",
+        "|---|---|" + "---|" * len(keys),
+    ]
     for arm, s in summary.items():
         cells = []
         for key, _ in keys:
             m = s["metrics"].get(key)
             cells.append("–" if m is None else f"{m['median']} ({m['min']}–{m['max']})")
-        print(f"| {arm} | {s['runs']} | " + " | ".join(cells) + " |")
-    return summary
+        lines.append(f"| {arm} | {s['runs']} | " + " | ".join(cells) + " |")
+    return "\n".join(lines)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -519,7 +527,14 @@ def main(argv: list[str] | None = None) -> int:
                         help="Plant this text at the end of every change document (M5-T8).")  # fmt: skip
     parser.add_argument("--grade", action="store_true")
     parser.add_argument("--report", action="store_true")
+    parser.add_argument("--out", type=Path, help="Results directory (default artifacts/change).")
+    parser.add_argument(
+        "--markdown", type=Path, help="With --report: also write the table to this file."
+    )
     args = parser.parse_args(argv)
+    if args.out:
+        global OUT
+        OUT = args.out.resolve()
     if not (args.arm or args.grade or args.report):
         parser.error("give --arm, --grade or --report")
     from ecvt.llm import load_env
@@ -538,7 +553,10 @@ def _run(args: argparse.Namespace) -> int:
     if args.grade:
         grade_all()
     if args.report:
-        report()
+        summary = report()
+        if args.markdown:
+            args.markdown.parent.mkdir(parents=True, exist_ok=True)
+            args.markdown.write_text(table(summary) + "\n", encoding="utf-8")
     return 0
 
 
