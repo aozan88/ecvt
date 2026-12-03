@@ -752,7 +752,8 @@ function renderDetail(key) {
     const e = v.elements.find((x) => x.id === id);
     box.replaceChildren(el("h3", { text: "Element · " + e.id }),
       dl([["kind", e.kind.replace("_", " ")], ["reached by", e.scenarios.join(", ") || "no scenario of the set"]]),
-      ...e.changes.map((c) => el("div", {}, el("div", { class: "meta", text: c.change + " · " + c.pointer }), pre({ before: c.before, after: c.after }))),
+      ...e.changes.map((c) => el("div", {}, el("div", { class: "meta", text: c.change + " · " + c.pointer }), pre({ before: c.before, after: c.after }),
+        c.rationale ? el("p", { text: c.rationale }) : null, c.quote ? el("blockquote", { text: c.quote }) : null)),
       ...e.links.map((l) => el("div", {}, el("div", { class: "meta", text: "inferred " + l.type + " → " + l.to }), el("blockquote", { text: l.quote || "" }))));
     return;
   }

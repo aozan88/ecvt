@@ -1,0 +1,9 @@
+# M6-T2 fixture: a decision change, read from two versions of a decision log.
+id: d1-decision-log-revision
+kind: decision
+title: Decision log revised — self-transfers refused, transfer memo added
+document: |
+  The payments decision log was revised on 2026-12-01 (D-7 revised, D-9 added).
+decision:
+  before: decision-v1.md
+  after: decision-v2.md

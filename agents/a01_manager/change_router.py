@@ -44,7 +44,7 @@ SCHEMA_VERSION = "1.0"
 ROUTE_TOOL = "route_change"
 ROUTES = ("rerun_only", "generate_delta", "ask_human")
 Route = Literal["rerun_only", "generate_delta", "ask_human"]
-BEHAVIOURAL = ("added", "removed", "renamed", "type", "required", "enum", "value", "default",
+BEHAVIOURAL = ("added", "removed", "renamed", "changed", "type", "required", "enum", "value", "default",
                "primary_key", "unique", "reference", "check")  # fmt: skip
 ROUTER_EFFORT = "low"
 

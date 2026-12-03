@@ -132,7 +132,7 @@ def build_flow(flow_dir: Path) -> dict[str, Any]:
     for item in change.get("items", []):
         if item.get("element"):
             element(item["element"])["changes"].append(
-                {k: item.get(k) for k in ("change", "before", "after", "pointer")}
+                {k: item.get(k) for k in ("change", "before", "after", "pointer", "rationale", "quote")}
             )
     for edge in impact.get("inferred_edges", []):
         element(edge["from"])["links"].append({k: edge.get(k) for k in ("to", "type", "quote")})

@@ -544,18 +544,25 @@ def write_graph(args: argparse.Namespace) -> int:
 
 
 def write_change(args: argparse.Namespace) -> int:
-    """`ecvt change`: the typed change record of one change folder, by code."""
+    """`ecvt change`: the typed change record of one change folder — by code, plus one
+    model call for a decision or integration document (M6-T2)."""
     from ecvt.changes import ingest_change
+    from ecvt.llm import StructuredCallError
 
     try:
-        record = ingest_change(args.change_dir, root=Path.cwd())
+        record = ingest_change(args.change_dir, root=Path.cwd(), read_documents=not args.no_model,
+                               model=args.model)  # fmt: skip
         out = record.write(args.out or f"runs/change-{record.id}.json")
+    except StructuredCallError as exc:
+        print(exc.explain("Could not read the change"), file=sys.stderr)
+        return 1
     except (OSError, ValueError, KeyError) as exc:
         print(f"Could not read the change: {exc}", file=sys.stderr)
         return 1
     counts = ", ".join(f"{k}={v}" for k, v in record.counts().items()) or "no items"
     diffed = "+".join(record.diffed) or "document only"
-    print(f"{out}: {record.id} ({record.kind}; {diffed}): {counts}")
+    cost = (record.usage or {}).get("cost_usd")
+    print(f"{out}: {record.id} ({record.kind}; {diffed}): {counts}" + (f"; ${cost}" if cost is not None else ""))
     return 0
 
 
@@ -570,7 +577,8 @@ def write_impact(args: argparse.Namespace) -> int:
 
     try:
         change_dir = Path(args.change)
-        record = ingest_change(change_dir, root=Path.cwd())
+        record = ingest_change(change_dir, root=Path.cwd(), read_documents=not args.no_model,
+                               model=args.model)  # fmt: skip
         spec = _spec_path(args.target)
         before = {s.id: s.path for s in record.sources}
         config = before.get("config_before") or (
@@ -764,6 +772,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     change.add_argument("change_dir", help="A folder with change.yaml.")
     change.add_argument("-o", "--out", help="Where to write it (default: runs/change-<id>.json).")
+    change.add_argument("--no-model", action="store_true",
+                        help="Leave a decision or integration document unread (no call).")  # fmt: skip
+    change.add_argument("--model", default=None, help="For reading a decision or integration document.")
 
     impact = sub.add_parser(
         "impact", help="Map a change to the scenarios it invalidates or re-runs (M5-T4)."

@@ -52,21 +52,23 @@ from ecvt.adapters.sql import (
 from ecvt.graph import Graph, Node, Source, pointer
 
 SCHEMA_VERSION = "1.0"
-ChangeKind = Literal["api", "config", "schema", "business_rule"]
-ItemChange = Literal["added", "removed", "renamed", "type", "required", "enum", "value", "default",
-                     "primary_key", "unique", "reference", "check", "unsupported"]  # fmt: skip
+ChangeKind = Literal["api", "config", "schema", "decision", "integration", "business_rule"]
+ItemChange = Literal["added", "removed", "renamed", "changed", "type", "required", "enum", "value",
+                     "default", "primary_key", "unique", "reference", "check", "unsupported"]  # fmt: skip
 TYPED = ("type", "required", "enum")  # attribute properties ADR 0027 models
 
 
 class ChangeItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["api", "config", "schema"]
+    kind: Literal["api", "config", "schema", "decision", "integration"]
     element: str | None = Field(description="Graph node id; for `unsupported`, the nearest one.")
     change: ItemChange
     before: Any = None
     after: Any = None
     pointer: str = Field(description="JSON Pointer into the after document, or the before one.")
+    rationale: str | None = Field(default=None, description="Rule changes: why it is one (M6-T2).")
+    quote: str | None = Field(default=None, description="Rule changes: the document's words.")
 
 
 class ChangeSource(BaseModel):
@@ -85,9 +87,24 @@ class ChangeRecord(BaseModel):
     kind: ChangeKind
     title: str
     document: str
-    diffed: list[Literal["contract", "config", "schema"]] = Field(default_factory=list)
+    diffed: list[Literal["contract", "config", "schema", "document"]] = Field(default_factory=list)
     sources: list[ChangeSource] = Field(default_factory=list)
     items: list[ChangeItem] = Field(default_factory=list)
+    document_diff: str | None = Field(
+        default=None, description="Decision / integration: the line diff of the document that was read."
+    )
+    suspect: list[dict[str, Any]] = Field(
+        default_factory=list, description="Changed document lines flagged as written to a model (ADR 0030)."
+    )
+    usage: dict[str, Any] | None = Field(default=None, description="The model call that read the document.")
+
+    def evidence_text(self) -> str:
+        """What a quote about this change may come from: the announcement and, for a
+        document that was read, its changed and context lines (diff markers off)."""
+        if not self.document_diff:
+            return self.document
+        lines = [ln[2:] for ln in self.document_diff.splitlines() if not ln.startswith("@@")]
+        return self.document.rstrip("\n") + "\n" + "\n".join(lines)
 
     def counts(self) -> dict[str, int]:
         out: dict[str, int] = {}
@@ -98,7 +115,12 @@ class ChangeRecord(BaseModel):
     def write(self, path: str | Path) -> Path:
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)
-        text = json.dumps(self.model_dump(mode="json"), indent=1, sort_keys=True, ensure_ascii=False)
+        data = self.model_dump(mode="json")
+        for item in data["items"]:  # rule fields only where they mean something
+            for key in ("rationale", "quote"):
+                if item[key] is None:
+                    del item[key]
+        text = json.dumps(data, indent=1, sort_keys=True, ensure_ascii=False)
         path.write_text(text + "\n", encoding="utf-8")
         return path
 
@@ -327,9 +349,58 @@ def _paths(folder: Path, value: Any) -> list[Path]:
 # ------------------------------------------------------------------ a change folder
 
 
-def ingest_change(change_dir: str | Path, *, root: str | Path | None = None) -> ChangeRecord:
+def _read_document(record: ChangeRecord, folder: Path, block: dict[str, Any], root: str | Path | None,
+                   read: bool, client: Any, model: str | None) -> None:  # fmt: skip
+    """A decision or integration document's two versions (M6-T2, ADR 0035). With
+    `read`, one model call states the rule changes; without it the document stays
+    unread, as a business rule's does: one `unsupported` item says how much."""
+    from ecvt.llm import DEFAULT_SUBAGENT_MODEL
+    from ecvt.rule_changes import diff_documents, read_rule_changes
+
+    unknown = set(block) - {"before", "after"}
+    if unknown or "after" not in block:
+        raise ValueError(f"{record.kind}: name `after` (and `before`, unless the document is new)")
+    texts = {}
+    for label in ("before", "after"):
+        if block.get(label):
+            path = folder / block[label]
+            src = Source.of_file(f"document_{label}", "document", path.resolve(), root)
+            record.sources.append(ChangeSource(id=src.id, path=src.path, sha256=src.sha256))
+            texts[label] = path.read_text(encoding="utf-8")
+    if not read:
+        diff = diff_documents(texts.get("before"), texts["after"])
+        n = len(diff.added_lines) + len(diff.removed_lines)
+        if n:
+            record.items.append(_item(record.kind, None, "unsupported", None,
+                                      f"{n} changed line(s) of the {record.kind} document, not read without a model",
+                                      pointer("after")))  # fmt: skip
+        return
+    changes, diff, suspects, result = read_rule_changes(
+        kind=record.kind, announcement=record.document, before=texts.get("before"), after=texts["after"],
+        client=client, model=model or DEFAULT_SUBAGENT_MODEL,
+    )
+    record.diffed.append("document")
+    record.document_diff = diff.text or None
+    record.suspect = [s.as_dict() for s in suspects]
+    record.usage = result.usage.as_dict() if result is not None else None
+    for c in changes:
+        record.items.append(ChangeItem(kind=record.kind, element=f"rule:{c['rule']}", change=c["change"],
+                                       before=c["before"] or None, after=c["after"] or None,
+                                       pointer=c["pointer"], rationale=c["rationale"], quote=c["quote"]))  # fmt: skip
+
+
+def ingest_change(
+    change_dir: str | Path,
+    *,
+    root: str | Path | None = None,
+    read_documents: bool = False,
+    client: Any = None,
+    model: str | None = None,
+) -> ChangeRecord:
     """Read `change.yaml` in `change_dir` and diff what it names. Paths in it are
-    relative to the folder; `root` makes the recorded paths relative."""
+    relative to the folder; `root` makes the recorded paths relative. Everything is
+    code except a decision or integration document, which only `read_documents`
+    reads (one model call, M6-T2)."""
     folder = Path(change_dir)
     data = yaml.safe_load((folder / "change.yaml").read_text(encoding="utf-8")) or {}
     record = ChangeRecord(id=str(data["id"]), kind=data["kind"], title=str(data["title"]),
@@ -358,5 +429,10 @@ def ingest_change(change_dir: str | Path, *, root: str | Path | None = None) -> 
                 record.sources.append(ChangeSource(id=src.id, path=src.path, sha256=src.sha256))
         record.items.extend(diff_schema(files["before"], after=files["after"] or None,
                                         migration=files["migration"] or None))  # fmt: skip
+    for kind in ("decision", "integration"):
+        if data.get(kind):
+            if record.kind != kind:
+                raise ValueError(f"a `{kind}:` block belongs to a change of kind {kind}, not {record.kind}")
+            _read_document(record, folder, data[kind], root, read_documents, client, model)
     record.items.sort(key=lambda i: (i.kind, i.element or "", i.change, i.pointer))
     return record

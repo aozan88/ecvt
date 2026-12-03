@@ -6,6 +6,14 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Decision and integration documents** (M6-T2, ADR 0035): `change.yaml` takes
+  `decision:` or `integration: {before, after}`. Code diffs the two versions line by
+  line; one model call states each rule the change adds, removes or changes, with its
+  before and after, a rationale and a verbatim quote that code checks against the
+  changed lines (not an unchanged line, not a line written to a model). Items are
+  `rule:<slug>`; the impact mapper links them and may quote the document's diff. With
+  `--no-model` the document stays unread, as a business rule's does. The flow view
+  shows each rule's rationale and quote.
 - **Schema changes** (M6-T1, ADR 0033): `ecvt change` reads a DB schema change from
   SQL DDL or Alembic migrations (`ecvt/adapters/sql.py`, no new dependency; Alembic
   files are parsed, never run). `change.yaml` takes `schema: {before, after |
