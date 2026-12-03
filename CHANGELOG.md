@@ -6,6 +6,18 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Canonical Domain Graph** (M5-T2b, ADR 0028): `ecvt graph --target <dir>` writes
+  `graph.json` by code — no model call. Adapters in `ecvt/adapters/`: `APIAdapter`
+  (operations, entities, attributes from an OpenAPI contract), `ConfigAdapter` (one
+  `config_key` per settings leaf, with its value and comment) and `ScenarioAdapter`
+  (which operations and attributes each scenario exercises or observes). Every edge
+  carries its evidence as a JSON Pointer into its source; ids come from the sources, so
+  two builds are byte-identical and before/after graphs compare node by node. The
+  wallet-api graph with the frozen set: 51 nodes, 227 edges.
+- **Scenario traces** (M5-T2): `Scenario.traces` lists the endpoints, entities and fields
+  a scenario depends on, by graph node name. a03 attaches them after generation, by
+  code; the model's output format and the judge's input are unchanged. Older scenario
+  files read as before (no traces).
 - **Change benchmark v1** (M5-T1, ADR 0026): `examples/wallet-api/changes/`, five
   changes — two API (`c1` optional idempotency key, `c2` history endpoint moved), two
   config (`c3` 1.5% fee, `c4` daily limit 500) and one business rule (`c5` self-transfers

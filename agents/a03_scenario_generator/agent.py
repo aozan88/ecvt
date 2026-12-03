@@ -22,6 +22,8 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from ecvt.adapters.api import APIAdapter
+from ecvt.adapters.scenarios import with_traces
 from ecvt.llm import (
     DEFAULT_SUBAGENT_MODEL,
     StructuredCallError,
@@ -242,7 +244,7 @@ def generate_scenario_set(
         spec_title=digest.title,
         # A draft is not a Scenario: the plain branch has no `repeat` or
         # `concurrency` at all, and code fills in 1 and 1 here.
-        scenarios=[s.to_scenario() for s in draft.scenarios],
+        scenarios=with_traces([s.to_scenario() for s in draft.scenarios], APIAdapter(spec_path).index()),
         model=model,
     )
     return scenario_set, result

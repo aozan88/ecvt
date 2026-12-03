@@ -294,6 +294,8 @@ def test_generate_happy_path(tmp_path):
 
     out = sg.write_scenarios_jsonl(tmp_path / "scenarios.jsonl", scenario_set)
     assert len(read_scenarios_jsonl(out)) == 7
+    # Traces are attached by code after generation (M5-T2) and survive the file.
+    assert all(s.traces is not None and s.traces.endpoints for s in read_scenarios_jsonl(out))
 
 
 def test_request_forces_the_tool_and_caches_system():

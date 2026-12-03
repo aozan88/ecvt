@@ -1,0 +1,55 @@
+"""Adapters turn one kind of source into nodes and edges of the domain graph
+(ADR 0028, M5-T2b).
+
+Each adapter reads its source, registers it with its sha256, and adds what the
+source states — nothing inferred, so every edge it writes is `explicit`:
+
+- `APIAdapter` — an OpenAPI 3 contract: operations, entities, their attributes.
+- `ConfigAdapter` — a YAML or JSON settings file: one `config_key` per leaf value.
+- `ScenarioAdapter` — a scenarios.jsonl: which operations and attributes each
+  scenario exercises or observes.
+
+`build_graph` runs them in that order: scenario edges end on contract nodes, so the
+contract goes first. Adapters are generic; anything system-specific belongs in a
+plugin (rule 5).
+"""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Protocol
+
+from ecvt.adapters.api import APIAdapter, OperationIndex
+from ecvt.adapters.config import ConfigAdapter
+from ecvt.adapters.scenarios import ScenarioAdapter
+from ecvt.graph import Graph
+
+__all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "OperationIndex", "ScenarioAdapter", "build_graph"]
+
+
+class Adapter(Protocol):
+    """Adds one source's nodes and edges to a graph."""
+
+    def emit(self, graph: Graph) -> None: ...
+
+
+def build_graph(
+    target: str,
+    *,
+    spec: str | Path,
+    config: str | Path | None = None,
+    scenarios: str | Path | None = None,
+    root: str | Path | None = None,
+) -> Graph:
+    """The graph of one target state. `root` makes source paths relative, so the
+    same inputs give the same file on any machine."""
+    graph = Graph(target=target)
+    api = APIAdapter(spec, root=root)
+    adapters: list[Adapter] = [api]
+    if config is not None:
+        adapters.append(ConfigAdapter(config, root=root))
+    if scenarios is not None:
+        adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
+    for adapter in adapters:
+        adapter.emit(graph)
+    return graph
