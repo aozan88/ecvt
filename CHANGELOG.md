@@ -6,6 +6,14 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Change ingestion** (M5-T3, ADR 0027): `ecvt change <folder>` turns a change's
+  `change.yaml` into a typed record, by code. OpenAPI: operations, entities and
+  attributes added or removed; an attribute's `type`, `required` or `enum` changed.
+  Config: keys added, removed, or with a new value. Each item names a domain-graph node
+  id and a JSON Pointer, so the impact mapper starts from it; any other difference in
+  the documents is an `unsupported` item, never dropped. A business-rule change is its
+  document only. On the benchmark: c1 adds one field, c2 moves one operation, c3 and c4
+  change one value, c5 has no diff.
 - **Canonical Domain Graph** (M5-T2b, ADR 0028): `ecvt graph --target <dir>` writes
   `graph.json` by code — no model call. Adapters in `ecvt/adapters/`: `APIAdapter`
   (operations, entities, attributes from an OpenAPI contract), `ConfigAdapter` (one

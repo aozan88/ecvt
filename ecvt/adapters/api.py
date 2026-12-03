@@ -37,6 +37,16 @@ def _ref_name(node: Any) -> str | None:
     return None
 
 
+def _enum(schema: dict[str, Any]) -> list[Any] | None:
+    """The allowed values, also of a nullable enum (`anyOf: [{enum}, {type: null}]`)."""
+    if isinstance(schema.get("enum"), list):
+        return list(schema["enum"])
+    for option in schema.get("anyOf") or schema.get("oneOf") or []:
+        if isinstance(option, dict) and isinstance(option.get("enum"), list):
+            return list(option["enum"])
+    return None
+
+
 def _segments(path: str) -> list[str]:
     path = path.split("?", 1)[0].split("#", 1)[0]
     return [s for s in path.strip("/").split("/") if s] if path.strip("/") else []
@@ -247,5 +257,5 @@ class APIAdapter:
         return graph.add_node(
             "attribute", name, source=self.source_id, pointer=ptr, type=_type_name(schema),
             constraints=_constraints(schema) or None, default=schema.get("default"),
-            ref=_ref_name(raw), **attrs,
+            enum=_enum(schema), ref=_ref_name(raw), **attrs,
         )  # fmt: skip

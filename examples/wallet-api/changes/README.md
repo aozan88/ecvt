@@ -29,6 +29,9 @@ runs it.
   record), the `contract` or `config` before and after, and how to `run` the system
   after the change.
 - `truth.yaml` — **the answer**, read only by scoring code.
+
+`ecvt change <folder>` diffs what `change.yaml` names into a typed change record
+(M5-T3, ADR 0027): the input the impact mapper starts from.
 - `app.py` (API and rule changes) — the API after the change. Config changes use the
   main `app.py` with the `config.yaml` here (`WALLET_CONFIG=<file>`).
 - `openapi.json` (API changes) — the contract after the change, generated from `app.py`.
