@@ -267,7 +267,7 @@ function renderFilters() {
 
 async function openRun(id, scId, push = true, scroll = false) {
   if (!cache[id]) {
-    try { cache[id] = await (await fetch(`data/runs/${id}.json`)).json(); }
+    try { cache[id] = await (await fetch(`data/run/${id}.json`)).json(); }
     catch (e) { $("detail").replaceChildren(el("div", { class: "err-box", text: `Could not load run ${id}.` })); return; }
   }
   RUN = cache[id];

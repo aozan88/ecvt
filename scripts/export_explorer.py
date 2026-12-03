@@ -153,12 +153,12 @@ def export() -> None:
     runs = _graded_runs()
     if len(runs) != 20:
         raise SystemExit(f"expected the 20 graded chain runs, found {len(runs)}")
-    (OUT / "runs").mkdir(parents=True, exist_ok=True)
+    (OUT / "run").mkdir(parents=True, exist_ok=True)
     heads = []
     for i, run in enumerate(runs, 1):
         head, detail = export_run(i, run)
         heads.append(head)
-        (OUT / "runs" / f"{head['id']}.json").write_text(
+        (OUT / "run" / f"{head['id']}.json").write_text(
             json.dumps(detail, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8"
         )
     caught = [len(h["caught"]) for h in heads]
@@ -197,7 +197,7 @@ def check() -> int:
     index = json.loads((OUT / "index.json").read_text())
     problems = []
     for head in index["runs"]:
-        detail = json.loads((OUT / "runs" / f"{head['id']}.json").read_text())
+        detail = json.loads((OUT / "run" / f"{head['id']}.json").read_text())
         fails = [s for s in detail["scenarios"] if s["verdict"] == "fail"]
         if any(s["grade"] is None for s in fails):
             problems.append(f"{head['id']}: a failing scenario has no grade")
