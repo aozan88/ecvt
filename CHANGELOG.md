@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Schema changes** (M6-T1, ADR 0033): `ecvt change` reads a DB schema change from
+  SQL DDL or Alembic migrations (`ecvt/adapters/sql.py`, no new dependency; Alembic
+  files are parsed, never run). `change.yaml` takes `schema: {before, after |
+  migration}`; items are `added`, `removed`, `renamed`, `type`, `required`,
+  `default`, `primary_key`, `unique`, `reference` and `check` on
+  `entity:db.<table>` / `attribute:db.<table>.<column>`, and every statement the
+  reader does not model (data changes, views, other dialects) is an `unsupported`
+  item with its `file:line`. The same change read from SQL and from Alembic gives
+  the same record. `ecvt graph --schema` adds the tables to the domain graph.
 - **a07 eval set** (14 cases): eleven graded by code (`agents/a07_regression/eval_checks.py`)
   — each diff class, the alarm, prediction × observation, racy flags, a mixed set, no
   model call when nothing changed — and three by the judge on `explain`: an announced

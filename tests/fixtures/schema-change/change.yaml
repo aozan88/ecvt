@@ -1,0 +1,11 @@
+# M6-T1 fixture: a schema change, read from a SQL migration.
+id: s1-transfer-fee-column
+kind: schema
+title: Transfers store a fee and an idempotency key
+document: |
+  Migration 0002. Transfers get a `fee` column (default 0) and an optional
+  `idempotency_key`, unique per source account. `target` is renamed
+  `destination`; amounts may have up to 14 digits.
+schema:
+  before: schema.sql
+  migration: 0002_fee.sql

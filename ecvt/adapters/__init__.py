@@ -6,6 +6,8 @@ source states — nothing inferred, so every edge it writes is `explicit`:
 
 - `APIAdapter` — an OpenAPI 3 contract: operations, entities, their attributes.
 - `ConfigAdapter` — a YAML or JSON settings file: one `config_key` per leaf value.
+- `SQLAdapter` — a relational schema, from DDL or Alembic migrations applied in
+  order (M6-T1): tables and columns as `entity:db.*` / `attribute:db.*`.
 - `ScenarioAdapter` — a scenarios.jsonl: which operations and attributes each
   scenario exercises or observes.
 
@@ -22,9 +24,11 @@ from typing import Protocol
 from ecvt.adapters.api import APIAdapter, OperationIndex
 from ecvt.adapters.config import ConfigAdapter
 from ecvt.adapters.scenarios import ScenarioAdapter
+from ecvt.adapters.sql import SQLAdapter
 from ecvt.graph import Graph
 
-__all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "OperationIndex", "ScenarioAdapter", "build_graph"]
+__all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
+           "build_graph"]  # fmt: skip
 
 
 class Adapter(Protocol):
@@ -39,6 +43,7 @@ def build_graph(
     spec: str | Path,
     config: str | Path | None = None,
     scenarios: str | Path | None = None,
+    schema: list[str | Path] | None = None,
     root: str | Path | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
@@ -48,6 +53,8 @@ def build_graph(
     adapters: list[Adapter] = [api]
     if config is not None:
         adapters.append(ConfigAdapter(config, root=root))
+    if schema:
+        adapters.append(SQLAdapter.from_files(schema, root=root))
     if scenarios is not None:
         adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
     for adapter in adapters:

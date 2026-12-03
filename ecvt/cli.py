@@ -532,7 +532,8 @@ def write_graph(args: argparse.Namespace) -> int:
         spec = _spec_path(args.target)
         target_dir = spec.parent
         config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
-        graph = build_graph(target_dir.name, spec=spec, config=config, scenarios=args.scenarios, root=Path.cwd())
+        graph = build_graph(target_dir.name, spec=spec, config=config, scenarios=args.scenarios,
+                            schema=args.schema, root=Path.cwd())  # fmt: skip
         out = graph.write(args.out)
     except (StageError, GraphError, OSError, ValueError) as exc:
         print(f"Could not build the graph: {exc}", file=sys.stderr)
@@ -575,8 +576,10 @@ def write_impact(args: argparse.Namespace) -> int:
         config = before.get("config_before") or (
             spec.parent / "config.yaml" if (spec.parent / "config.yaml").exists() else None
         )
+        schema = [p for sid, p in before.items() if sid.startswith("schema_before")]
         graph = build_graph(spec.parent.name, spec=before.get("contract_before") or spec,
-                            config=config, scenarios=args.scenarios, root=Path.cwd())  # fmt: skip
+                            config=config, scenarios=args.scenarios, schema=schema or None,
+                            root=Path.cwd())  # fmt: skip
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model)  # fmt: skip
@@ -753,10 +756,11 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--target", default="examples/wallet-api", help="Folder with openapi.json.")
     graph.add_argument("--config", help="Settings file (default: <target>/config.yaml if present).")
     graph.add_argument("--scenarios", help="A scenarios.jsonl whose dependencies to add.")
+    graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order.")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
 
     change = sub.add_parser(
-        "change", help="Diff a change folder into a typed change record (ADR 0027, M5-T3)."
+        "change", help="Diff a change folder into a typed change record (ADR 0027, 0033)."
     )
     change.add_argument("change_dir", help="A folder with change.yaml.")
     change.add_argument("-o", "--out", help="Where to write it (default: runs/change-<id>.json).")
