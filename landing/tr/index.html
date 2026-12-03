@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECVT — Uç Durum Doğrulama Araç Seti</title>
+<meta name="description" content="Bir API'nin spec'ini okuyan, uç durumları yazıp çalıştıran ve neyin bozulduğunu sürüm önerisiyle birlikte söyleyen bir Claude agent ekibi.">
+<link rel="alternate" hreflang="en" href="https://aozan88.github.io/ecvt/">
+<link rel="alternate" hreflang="tr" href="https://aozan88.github.io/ecvt/tr/">
+<style>
+:root {
+  --bg: #fbfbfa; --fg: #17181c; --muted: #5d6068; --line: #e4e4e0; --card: #ffffff;
+  --accent: #2f5bd3; --accent-soft: #e8eefc; --crit: #b42318; --code: #f2f2ef;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #121317; --fg: #ececef; --muted: #a2a5ad; --line: #2a2c33; --card: #191a1f;
+          --accent: #8fa8ff; --accent-soft: #1e2540; --crit: #ff8a7a; --code: #1f2026; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+header.top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 20px 0; }
+.brand { font-weight: 700; letter-spacing: .02em; }
+.brand span { color: var(--muted); font-weight: 500; }
+nav a { margin-left: 18px; color: var(--muted); font-size: .95rem; }
+nav a:first-child { margin-left: 0; }
+.hero { padding: 48px 0 40px; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; margin: 0 0 18px; max-width: 16ch; }
+.hero p.lead { font-size: 1.15rem; color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
+.cta { display: flex; flex-wrap: wrap; gap: 12px; }
+.btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; font-size: .95rem; }
+.btn.primary { background: var(--accent); color: #fff; }
+@media (prefers-color-scheme: dark) { .btn.primary { color: #0b1230; } }
+.btn.ghost { border: 1px solid var(--line); color: var(--fg); background: var(--card); }
+.btn:hover { text-decoration: none; filter: brightness(1.05); }
+section { padding: 44px 0; border-top: 1px solid var(--line); }
+section h2 { font-size: 1.5rem; margin: 0 0 8px; }
+section p.sub { color: var(--muted); margin: 0 0 26px; max-width: 64ch; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.stat b { display: block; font-size: 1.9rem; line-height: 1.2; }
+.stat span { color: var(--muted); font-size: .92rem; }
+.verdict { margin-top: 18px; background: var(--card); border: 1px solid var(--line);
+           border-left: 4px solid var(--crit); border-radius: 10px; padding: 16px 18px; }
+.verdict strong { color: var(--crit); }
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+.step { flex: 1 1 150px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+.step small { display: block; color: var(--muted); font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; }
+.step b { display: block; margin: 2px 0 6px; }
+.step p { margin: 0; font-size: .9rem; color: var(--muted); }
+.arrow { align-self: center; color: var(--muted); font-size: 1.2rem; }
+@media (max-width: 720px) { .arrow { display: none; } }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px; }
+.card h3 { margin: 0 0 6px; font-size: 1.05rem; }
+.card p { margin: 0; color: var(--muted); font-size: .95rem; }
+pre { background: var(--code); border: 1px solid var(--line); border-radius: 10px; padding: 16px;
+      overflow-x: auto; font-size: .88rem; line-height: 1.5; margin: 0; }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+.pill { display: inline-block; background: var(--accent-soft); color: var(--accent); border-radius: 999px;
+        padding: 2px 10px; font-size: .8rem; font-weight: 600; margin-bottom: 14px; }
+.note { color: var(--muted); font-size: .9rem; margin-top: 14px; }
+footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--muted); font-size: .9rem; }
+.lang { margin-left: 18px; font-size: .85rem; font-weight: 600; }
+.lang b { color: var(--fg); }
+.lang a { margin-left: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">ECVT <span>· Uç Durum Doğrulama Araç Seti</span></div>
+    <nav><a href="#how">Nasıl çalışır</a><a href="#start">Hızlı başlangıç</a><a href="https://github.com/aozan88/ecvt">GitHub</a><span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>TR</b></span></nav>
+  </header>
+
+  <div class="hero">
+    <span class="pill">v1.1 · Claude Agent SDK üzerinde</span>
+    <h1>Kullanıcılarınızdan önce neyin bozulduğunu bulun.</h1>
+    <p class="lead">ECVT bir API'nin OpenAPI spec'ini okur; bir test uzmanının aklına gelecek uç
+      durumları yazar (yarış durumları, tekrarlanan istekler, hatalı girdi, erişim kontrolü),
+      bunları canlı sisteme karşı çalıştırır ve neyin bozulduğunu kanıtıyla ve bir sürüm
+      önerisiyle birlikte söyler.</p>
+    <div class="cta">
+      <a class="btn primary" href="../explorer/?lang=tr">20 gerçek koşuyu incele</a>
+      <a class="btn ghost" href="../sample/report-business.html" hreflang="en">Örnek rapor (İngilizce)</a>
+      <a class="btn ghost" href="../sample/report-dev.html" hreflang="en">Geliştirici raporu (İngilizce)</a>
+      <a class="btn ghost" href="#start">Çalıştır</a>
+    </div>
+  </div>
+
+  <section id="results">
+    <h2>İddia değil, ölçüm</h2>
+    <p class="sub">Demo hedef, bilerek on hata yerleştirilmiş küçük bir cüzdan API'si. ECVT hata
+      listesini hiç görmez; koşudan sonra bağımsız bir judge modeli her bulguyu bilinen bir hataya,
+      listede olmayan makul bir soruna ya da yanlış alarma eşler.</p>
+    <div class="stats">
+      <div class="stat"><b>6 / 10</b><span>yakalanan bilinen hata — 20 koşunun medyanı, aralık 4–7</span></div>
+      <div class="stat"><b>237'de 2</b><span>bulgu yanlış alarmdı; 30 koşu ve 420 senaryo üzerinde</span></div>
+      <div class="stat"><b>20–40 sn</b><span>koşu başına: 14 senaryo üretilir, çalıştırılır ve puanlanır</span></div>
+      <div class="stat"><b>~0,01 $</b><span>sabit zincirde koşu başına model maliyeti</span></div>
+    </div>
+    <p class="sub" style="margin-top: 22px">Yalnız <code>curl</code> kullanan, Opus üzerindeki bir Claude
+      Code oturumuna karşı (beş koşu, aynı judge): aynı medyan, maliyetin 1/26'sı ve farklı hatalar.
+      ECVT sahiplik, tekrarlanan istek ve yarış durumu hatalarını neredeyse her koşuda buluyor;
+      Opus oturumu float ve taşma hatalarını. <a href="https://github.com/aozan88/ecvt/blob/main/docs/09-evaluation/baseline.md">Yöntem ve rakamlar (İngilizce) →</a>
+      Medyanın arkasındaki her senaryo, istek ve hüküm: <a href="../explorer/?lang=tr">Koşu Gezgini →</a></p>
+    <div class="verdict"><strong>Sürüme hazır değil</strong> — örnek koşudan: on paralel transfer bir
+      hesabı −500'e düşürdü ve üç kez gönderilen tek bir transfer üç kez uygulandı.
+      <a href="../sample/report-business.html" hreflang="en">Raporun tamamı (İngilizce) →</a></div>
+  </section>
+
+  <section id="how">
+    <h2>Nasıl çalışır</h2>
+    <p class="sub">Her biri tek bir iş yapan beş agent. Sırayı ve durumu kod tutar; model yalnız
+      yargı gereken yerde karar verir.</p>
+    <div class="flow">
+      <div class="step"><small>01 · Manager</small><b>Koşuyu planlar</b><p>İsteği sınıflar, aşamaları seçer, yeniden dener ya da durdurur.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>02 · Domain intel</small><b>Domain'i modeller</b><p>Varlıklar, kurallar ve spec'in açık bıraktığı boşluklar.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>03 · Senaryolar</small><b>Testleri yazar</b><p>Yedi kategori; her biri yazıldığı gibi çalıştırılabilir.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>05 · Execution</small><b>Çalıştırır</b><p>Bir plugin üzerinden; yarışlar ve tekrarlar gerçekten tetiklenir.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>06 · Evaluation</small><b>Puanlar</b><p>Önce deterministik kurallar; yapay zekâ judge'ı yalnız kuralların karar veremediği yerde.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>İçinde ne var</h2>
+    <p class="sub">Domain'den bağımsız bir çekirdek; bir sisteme özgü her şey bir plugin'de durur.</p>
+    <div class="grid">
+      <div class="card"><h3>Plugin'ler</h3><p>Her HTTP API için <code>rest_api</code>; <code>wallet</code> yedi para kuralı ekler — eksi bakiye yok, tekrarlanan bir transfer parayı bir kez taşır, bakiyeler tutar.</p></div>
+      <div class="card"><h3>MCP puanlama sunucusu</h3><p><code>ecvt-eval</code> kural motorunu bir MCP aracı olarak sunar. Evaluation onun üzerinden puanlar; Claude Code ya da herhangi bir MCP istemcisi de puanlayabilir.</p></div>
+      <div class="card"><h3>Koşu izleri</h3><p>Her koşu tek bir OpenTelemetry izi olabilir — aşama, senaryo ve model çağrısı; gecikme, token ve maliyetle — Langfuse ya da herhangi bir OTLP arka ucu için.</p></div>
+      <div class="card"><h3>İki rapor</h3><p>İş: sürüm önerisi ve sade bir dille bulgular. Geliştirici: başarısız kontroller, judge'ın gerekçesi ve istek istek yeniden üretim adımları. Raporlar şimdilik İngilizce.</p></div>
+      <div class="card"><h3>n8n tetikleyicisi</h3><p>Bir webhook koşuyu başlatır ve sonucu döner — CI'dan, bir sohbet komutundan ya da zamanlanmış olarak.</p></div>
+      <div class="card"><h3>Kapılar ve eval'ler</h3><p>Her agent'ın tekrarlı koşularla değerlendirilen bir eval seti var; bir milestone ancak kapısı geçince kapanır.</p></div>
+      <div class="card"><h3>Ground truth dışarıda</h3><p>Hata listesi tek bir yerde okunur — catch rate raporunda — ve hiçbir agent onu görmez.</p></div>
+    </div>
+  </section>
+
+  <section id="start">
+    <h2>Hızlı başlangıç</h2>
+    <p class="sub">Python 3.11+ ve <code>.env</code> içinde bir Anthropic API anahtarı.</p>
+<pre><code>pip install -r requirements.txt
+uvicorn app:app --app-dir examples/wallet-api --port 8000 &amp;   # demo hedef
+
+ecvt run --plugin wallet --report             # üret → çalıştır → puanla → raporlar
+ecvt run --manager --plugin wallet --report   # aynı koşu, Manager'ın planıyla
+ecvt report artifacts                         # bitmiş bir koşu için Dev + Business raporları
+ecvt serve                                    # n8n için HTTP tetikleyici</code></pre>
+    <p class="note">Raporlar koşu klasörüne Markdown ve HTML olarak yazılır.</p>
+  </section>
+
+  <footer>ECVT · Claude Agent SDK üzerinde yapay zekâ kalite mühendisliği · <a href="https://github.com/aozan88/ecvt">github.com/aozan88/ecvt</a></footer>
+</div>
+</body>
+</html>
