@@ -84,6 +84,7 @@ Kapı G4
 - [x] M5-T0 ADR 0026: Change Impact yönü; ADR 0012'ye "statik bug avı için geçerli, değişim etkisi için yeniden değerlendirilecek" notu · #76
 - [x] M5-T1 Değişim benchmark'ı `examples/wallet-api/changes/`: 5 değişiklik (2 API parametre/alan, 2 config eşiği/ücret, 1 iş kuralı kararı); her biri için `change.yaml` + ground truth (`invalidated`, `rerun`, `new`, değişiklikle gelen bug'lar). Etiketler yalnız değişiklik dokümanından çıkar; yoruma açık olan `ambiguous` sınıfına girer ve skora katılmaz, ayrı raporlanır (GT-08 de `ambiguous`; spec değişmez, eski ölçümlerle kıyas korunur) · 28 senaryoluk sabit set `scenarios/frozen-v1.jsonl`; c1–c5: 20 invalidated, 9 rerun, 2 ambiguous, 23 new, değişiklik başına 1 bug · #82
 - [x] M5-T0b Herkese açık koşu gezgini (Pages): gerçek koşuların senaryo → istek → yanıt → hüküm → bilinen hata eşlemesi, maliyet ve n = 20 dağılımı; statik, kütüphanesiz. Flow ve Map görünümleri sonra buraya eklenir · #80
+- [x] M5-T0c Site Türkçe: landing `tr/` sayfası + Run Explorer arayüzü EN/TR (kendi metinlerimiz; kayıtlı koşu içeriği özgün dilinde) · #81
 - [ ] M5-T2 İzlenebilirlik: senaryo şemasına `traces: {endpoints, entities, rules, fields, workflows, integrations}`; a02 DomainModel bu etiketlerin indeksi
 - [ ] M5-T2a ADR 0028 Canonical Domain Graph: `graph.json` (`schema_version`); düğüm tipleri `entity`, `attribute`, `rule`, `operation`, `workflow`, `config_key`, `decision`, `scenario`; her kenarda kanıt (kaynak + pointer) ve güven: `explicit` / `inferred` / `validated` / `unknown`. Graph DB yok: dosya + Python
 - [ ] M5-T2b a02 adapter arayüzü: mevcut OpenAPI çıkarımı → `APIAdapter`; yeni `ConfigAdapter`; ikisi de graph'a düğüm ve kenar yazar
@@ -113,7 +114,7 @@ Kapı G5
 - [ ] M6-T4 IKYS change replay (private tarafta): git geçmişinden gerçek 5–10 değişiklik; o değişikliklerle gelen bug'lar ve düzeltmeler ground truth. Public'e yalnız toplu oranlar
 - [ ] M6-T1a Graphify spike + ADR: `graphifyy[sql]` ile `SQLAdapter`, graph'ı bizim şemaya eşleyen ince katman. Graphify bağımlılık değil: ECVT kendi `graph.json` şemasını tutar, varsayılan yerleşik minimal `SQLAdapter`; Graphify opsiyonel extra `ecvt[graphify]`, kurulu değilse her şey çalışır. Sonuç olumluysa M7'de kod adapter'ı da Graphify
 - [ ] M6-T2a `DocAdapter` (karar, entegrasyon dokümanı) → `inferred` kenarlar
-- [ ] M6-T5 a08 Reporting: etki raporu (Dev: hangi testler; QA: neyi yeniden koş; Business: hangi iş kuralı etkilendi)
+- [ ] M6-T5 a08 Reporting: etki raporu (Dev: hangi testler; QA: neyi yeniden koş; Business: hangi iş kuralı etkilendi); rapor dili parametresi (`--lang tr`): üretilen Business/QA metni hedef dilde; dil değişince seçim ve catch rate değişmez (karar PR'ı, n ≥ 10)
 - [ ] M6-T6 Domain Map: `graph.json`'dan etkileşimli graph (tip / güven filtresi, seçili değişikliğin yolu vurgulu) + "bu değişiklik neyi etkiliyor" akış görünümü; tarayıcı arayüzünde ve GitHub Pages'te statik demo. JS graph kütüphanesi ADR'la seçilir, build adımı yok. (Eski "dashboard" maddesinin yerine; a08 raporu kalır)
 
 Kapı G6
