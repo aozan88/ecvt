@@ -207,3 +207,43 @@ def read_rule_changes(
         line = _line_of(c["quote"], diff.removed_lines if removed else diff.added_lines)
         changes.append({**c, "pointer": pointer("before" if removed else "after", line or 0)})
     return changes, diff, suspects, result
+
+
+def changed_sections(before: str | None, after: str, diff: DocDiff) -> list[dict[str, Any]]:
+    """The sections a diff touches, by code (ADR 0039): an added line
+    belongs to its section in `after`, a removed one to its section in `before`.
+    Each: `{id, change, before, after, pointer}`, where `id` is the section's node
+    name in an impact graph and `before` / `after` its statement in each version."""
+    from ecvt.adapters.docs import section_at, section_id, sections
+
+    secs = {"before": sections(before or "", ""), "after": sections(after, "")}
+    first: dict[str, str] = {}
+    for side, lines in (("after", diff.added_lines), ("before", diff.removed_lines)):
+        for n in sorted(n for n, text in lines.items() if text.strip()):  # a blank line changes no section
+            sec = section_at(secs[side], n)
+            if sec is not None:
+                first.setdefault(section_id(sec.slug), pointer(side, n))
+    out = []
+    for sid, ptr in sorted(first.items()):
+        stated = {
+            side: next((s.statement() for s in secs[side] if section_id(s.slug) == sid), None)
+            for side in secs
+        }
+        change = "changed" if stated["before"] is not None and stated["after"] is not None else (
+            "added" if stated["after"] is not None else "removed")  # fmt: skip
+        out.append({"id": sid, "change": change, "before": stated["before"], "after": stated["after"],
+                    "pointer": ptr})  # fmt: skip
+    return out
+
+
+def section_of(ptr: str, before: str | None, after: str) -> str | None:
+    """The section name of a `/after/<n>` or `/before/<n>` pointer, if any."""
+    from ecvt.adapters.docs import section_at, section_id, sections
+
+    m = re.match(r"^/(before|after)/(\d+)$", ptr or "")
+    if not m:
+        return None
+    sec = section_at(
+        sections((after if m.group(1) == "after" else before) or "", ""), int(m.group(2))
+    )
+    return section_id(sec.slug) if sec is not None else None

@@ -1,6 +1,6 @@
 # ADR 0032 — An institution's system is private by default; IKYS ownership is not decided
 
-**Status:** Proposed
+**Status:** Proposed · for IKYS, superseded by ADR 0038 (the owner's own system)
 **Date:** 2026-12-03
 **Context:** M6-T0 asked who owns IKYS, so that M6-T4 (replaying its real changes)
 would know what may be public. On 2026-12-03 the owner deferred that decision: M6 does

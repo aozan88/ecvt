@@ -6,6 +6,9 @@
 # history, as its action or as a probe, is rerun: none states the order or the fields.
 change: c8-history-from-ledger
 scenario_set: scenarios/frozen-v1.jsonl
+# The sections whose change changes a rule (ADR 0039 names: `document#<heading slug>`),
+# as the comment above states; grades the rules the model reads (rule P / R).
+rule_sections: [document#transaction-history]
 invalidated: []
 rerun:
   - {id: fz-02, reason: "Probes the account's transaction list, which now comes from the ledger with new fields."}

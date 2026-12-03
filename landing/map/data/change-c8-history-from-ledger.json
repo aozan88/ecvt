@@ -1,6 +1,8 @@
 {
  "change": {
-  "diffed": [],
+  "diffed": [
+   "document"
+  ],
   "id": "c8-history-from-ledger",
   "items": 1,
   "kind": "integration",
@@ -25,13 +27,28 @@
  },
  "elements": [
   {
-   "changes": [],
-   "id": "rule:c8-history-from-ledger",
+   "changes": [
+    {
+     "after": "`GET /accounts/{account_id}/transactions` is answered from the ledger.",
+     "before": "`GET /accounts/{account_id}/transactions` is answered from the wallet's own records.",
+     "change": "changed",
+     "pointer": "/after/12",
+     "quote": null,
+     "rationale": "its lines changed; read by code, not by a model"
+    }
+   ],
+   "id": "rule:document#transaction-history",
    "kind": "rule",
-   "label": "c8-history-from-ledger",
+   "label": "document · transaction-history",
    "links": [],
-   "reached": false,
-   "scenarios": []
+   "reached": true,
+   "scenarios": [
+    "fz-02",
+    "fz-13",
+    "fz-16",
+    "fz-22",
+    "fz-28"
+   ]
   }
  ],
  "flow": "change-c8-history-from-ledger",
@@ -43,7 +60,6 @@
  },
  "quiet": [
   "fz-01",
-  "fz-02",
   "fz-03",
   "fz-04",
   "fz-05",
@@ -54,39 +70,252 @@
   "fz-10",
   "fz-11",
   "fz-12",
-  "fz-13",
   "fz-14",
   "fz-15",
-  "fz-16",
   "fz-17",
   "fz-18",
   "fz-19",
   "fz-20",
   "fz-21",
-  "fz-22",
   "fz-23",
   "fz-24",
   "fz-25",
   "fz-26",
-  "fz-27",
-  "fz-28"
+  "fz-27"
  ],
  "regression": null,
  "route": {
-  "delta_focus": [],
-  "question": "Which operations does \"The transaction history moves to the ledger\" affect?",
-  "reason": "nothing links rule:c8-history-from-ledger to the scenarios",
-  "route": "ask_human",
+  "delta_focus": [
+   "rule:document#transaction-history"
+  ],
+  "question": null,
+  "reason": "behaviour changes at rule:document#transaction-history",
+  "route": "generate_delta",
   "router": "rules"
  },
- "scenarios": [],
+ "scenarios": [
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#transaction-history"
+   ],
+   "id": "fz-02",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/1/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-02",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/14",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/12",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#transaction-history",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Newly created account lists no transactions and reports its opening balance"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#transaction-history"
+   ],
+   "id": "fz-13",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/12/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/12/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-13",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/14",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/12",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#transaction-history",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer sends money, then checks history expecting the transfer listed"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#transaction-history"
+   ],
+   "id": "fz-16",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/15/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-16",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/14",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/12",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#transaction-history",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Newly created account reports its initial balance and an empty history"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#transaction-history"
+   ],
+   "id": "fz-22",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/21/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-22",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/14",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/12",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#transaction-history",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Reading another owner's transaction history"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#transaction-history"
+   ],
+   "id": "fz-28",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/27/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-28",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/14",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/12",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#transaction-history",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer reviews history after a sequence of payments to confirm the trail"
+  }
+ ],
  "schema_version": "1.0",
  "totals": {
   "ambiguous": 0,
   "invalidated": 0,
   "missed": 0,
   "new": 0,
-  "quiet": 28,
-  "rerun": 0
+  "quiet": 23,
+  "rerun": 5
  }
 }

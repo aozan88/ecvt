@@ -6,6 +6,9 @@
 # 0.2 and 150.
 change: c7-transfer-amount-bounds
 scenario_set: scenarios/frozen-v1.jsonl
+# The sections whose change changes a rule (ADR 0039 names: `document#<heading slug>`),
+# as the comment above states; grades the rules the model reads (rule P / R).
+rule_sections: [document#d-2-transfer-amounts]
 invalidated: []
 rerun:
   - {id: fz-09, reason: "Sends amount -50 and expects 422/400; D-2 now requires 422."}

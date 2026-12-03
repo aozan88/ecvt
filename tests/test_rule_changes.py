@@ -125,11 +125,27 @@ def test_change_folder_reads_the_document_with_the_model():
     assert "whatever the amount" in record.evidence_text() and "+ " not in record.evidence_text()
 
 
-def test_without_the_model_the_document_stays_unread_like_a_business_rule():
+def test_without_the_model_each_changed_section_is_an_item_read_by_code():
+    """ADR 0039: no rule is stated, but each section a changed line falls
+    in is an item, named as the impact graph names it. A blank line changes nothing."""
     record = ingest_change(FIX, root=ROOT)
-    assert record.diffed == [] and record.document_diff is None
-    assert [(i.change, i.element) for i in record.items] == [("unsupported", None)]
-    assert "14 changed line(s)" in record.items[0].after
+    assert record.diffed == ["document"] and record.document_diff is None and record.usage is None
+    assert [(i.element, i.change, i.pointer) for i in record.items] == [
+        ("rule:document#d-7-self-transfers", "changed", "/after/5"),
+        ("rule:document#d-9-transfer-memo", "added", "/after/17"),
+    ]
+    d7 = record.items[0]
+    assert "accepted and processed" in d7.before and "refused with 422" in d7.after
+    assert d7.quote is None and "not by a model" in d7.rationale
+
+
+def test_with_the_model_each_rule_carries_the_section_of_its_quote():
+    record = ingest_change(
+        FIX, root=ROOT, read_documents=True, client=FakeClient([_rules(SELF, MEMO)])
+    )
+    sections = {i.element: i.section for i in record.items}
+    assert sections == {"rule:self-transfer-refused": "rule:document#d-7-self-transfers",
+                        "rule:memo-max-140": "rule:document#d-9-transfer-memo"}  # fmt: skip
 
 
 def test_written_record_keeps_rule_fields_only_on_rule_items(tmp_path):
@@ -196,3 +212,48 @@ def test_a_flagged_document_goes_to_a_person(tmp_path):
     assert record.suspect
     im = map_impact(record, _graph(), SCENARIOS, use_model=False)
     assert im.suspect and route_by_rules(record, im).route == "ask_human"
+
+
+# ------------------------------------------------------------------ the bridge (ADR 0039)
+
+C8 = ROOT / "examples" / "wallet-api" / "changes" / "c8-history-from-ledger"
+
+
+def _c8_graph(record):
+    from ecvt.adapters import graph_before
+
+    wallet = ROOT / "examples" / "wallet-api"
+    return graph_before(record, spec=wallet / "openapi.json", scenarios=wallet / "scenarios" / "frozen-v1.jsonl",
+                        root=ROOT)  # fmt: skip
+
+
+def test_the_impact_graph_holds_both_versions_of_the_document_under_one_name():
+    record = ingest_change(C8, root=ROOT)
+    graph = _c8_graph(record)
+    assert {"document_before", "document_after"} <= set(graph.sources)
+    rule = "rule:document#transaction-history"
+    assert rule in graph.nodes and "decision:document#transaction-history" in graph.nodes
+    targets = {e.target for e in graph.edges_from(rule) if e.type == "constrains"}
+    assert "operation:GET /accounts/{account_id}/transactions" in targets
+    assert all(e.confidence == "inferred" for e in graph.edges_from(rule))
+
+
+def test_a_model_rule_is_walked_from_its_section_and_keeps_its_own_name():
+    """Even when the link step links nothing, the rule reaches what its section names;
+    the scenarios record the model's rule, not the section."""
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl
+
+    record = ingest_change(C8, root=ROOT)
+    section = record.items[0].element
+    item = record.items[0].model_copy(
+        update={"element": "rule:history-from-ledger", "section": section}
+    )
+    record = record.model_copy(update={"items": [item]})
+    scenarios = read_scenarios_jsonl(
+        ROOT / "examples" / "wallet-api" / "scenarios" / "frozen-v1.jsonl"
+    )
+    im = map_impact(record, _c8_graph(record), scenarios, use_model=False)
+    assert sorted(im.ids("rerun")) == ["fz-02", "fz-13", "fz-16", "fz-22", "fz-28"]
+    assert {e for s in im.scenarios for e in s.elements} == {"rule:history-from-ledger"}
+    assert im.unreached == []

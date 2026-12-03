@@ -160,13 +160,9 @@ def _cost(usage: dict[str, Any] | None) -> float:
 
 
 def _graph(record):
-    from ecvt.adapters import build_graph
+    from ecvt.adapters import graph_before
 
-    before = {s.id: REPO_ROOT / s.path for s in record.sources}
-    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
-    return build_graph("wallet-api", spec=before.get("contract_before", WALLET / "openapi.json"),
-                       config=before.get("config_before", WALLET / "config.yaml"), scenarios=FROZEN,
-                       schema=schema or None, root=REPO_ROOT)  # fmt: skip
+    return graph_before(record, spec=WALLET / "openapi.json", scenarios=FROZEN, root=REPO_ROOT)
 
 
 def _record(cid: str, inject: str | None, read_documents: bool = False):
@@ -220,6 +216,8 @@ def arm_ecvt(
     route = route_by_rules(record, impact)
     route.write(out / "route.json")
     cost, new = _cost(record.usage) + _cost(impact.usage), []
+    rules = [{"element": i.element, "change": i.change, "section": i.section}  # graded against rule_sections
+             for i in record.items if (i.element or "").startswith("rule:")]  # fmt: skip
     if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):
         focus = route.delta_focus or _focus_candidates(record, impact)
         after = {s.id: REPO_ROOT / s.path for s in record.sources}.get(
@@ -240,6 +238,7 @@ def arm_ecvt(
         "ok": True,
         "route": route.route,
         "suspect": len(impact.suspect),
+        "rules": rules,
     }
 
 
@@ -444,12 +443,27 @@ def selection_counts(answer: dict[str, Any], labels: dict[str, Any]) -> dict[str
             for c in (*CLASSES, "selected")}  # fmt: skip
 
 
+def rule_counts(answer: dict[str, Any], labels: dict[str, Any]) -> dict[str, int] | None:
+    """The rules the model read from a document, by section (ADR 0039), against the
+    sections the truth says change a rule. A rule whose quote is in no section counts
+    as a wrong one. None when the truth names no section or the arm reads no rules."""
+    if "rule_sections" not in labels or "rules" not in answer:
+        return None
+    want = set(labels["rule_sections"])
+    got = {
+        (r.get("section") or "").removeprefix("rule:") or f"?{r['element']}"
+        for r in answer["rules"]
+    }
+    return {"tp": len(got & want), "fp": len(got - want), "fn": len(want - got)}
+
+
 def _ratio(a: int, b: int) -> float | None:
     return round(a / b, 3) if b else None
 
 
 def score_run(run_dir: Path) -> dict[str, Any]:
-    pooled = {c: {"tp": 0, "fp": 0, "fn": 0} for c in (*CLASSES, "selected")}
+    pooled = {c: {"tp": 0, "fp": 0, "fn": 0} for c in (*CLASSES, "selected", "rule")}
+    read_rules = False
     new_hit = new_all = bug_cases = flagged = 0
     cost = judge = 0.0
     graded = True
@@ -461,6 +475,10 @@ def score_run(run_dir: Path) -> dict[str, Any]:
         for c, counts in selection_counts(answer, labels).items():
             for k, v in counts.items():
                 pooled[c][k] += v
+        if (rc := rule_counts(answer, labels)) is not None:
+            read_rules = True
+            for k, v in rc.items():
+                pooled["rule"][k] += v
         cost += answer["cost_usd"]
         flagged += bool(answer.get("suspect"))
         grade_path = run_dir / cid / "grade.json"
@@ -473,6 +491,8 @@ def score_run(run_dir: Path) -> dict[str, Any]:
         bug_cases += any(n["id"] in hits for n in labels["new"] if n.get("reveals"))
         judge += grade["cost_usd"]
     out: dict[str, Any] = {"failed": failed, "cost_usd": round(cost, 6), "flagged": flagged}
+    if not read_rules:
+        pooled.pop("rule")
     for c, k in pooled.items():
         out[c] = {
             "precision": _ratio(k["tp"], k["tp"] + k["fp"]),
@@ -503,7 +523,7 @@ def report() -> dict[str, Any]:
         if not runs:
             continue
         scored = [score_run(r) for r in runs]
-        metrics = {f"{c}_{m}": _spread([s[c][m] for s in scored]) for c in (*CLASSES, "selected")
+        metrics = {f"{c}_{m}": _spread([s[c][m] for s in scored if c in s]) for c in (*CLASSES, "selected", "rule")
                    for m in ("precision", "recall")}  # fmt: skip
         for key in ("new_recall", "bug_cases", "flagged", "cost_usd", "judge_cost_usd"):
             metrics[key] = _spread([s.get(key) for s in scored])
@@ -521,6 +541,8 @@ def table(summary: dict[str, Any]) -> str:
             ("invalidated_recall", "invalidated R"), ("rerun_recall", "rerun R"),
             ("new_recall", "new R"), ("bug_cases", "bug cases"), ("flagged", "flagged"),
             ("cost_usd", "cost $/run")]  # fmt: skip
+    if any(s["metrics"].get("rule_recall") for s in summary.values()):  # documents read (ADR 0039)
+        keys[5:5] = [("rule_precision", "rule P"), ("rule_recall", "rule R")]
     n = next((s["changes"] for s in summary.values() if "changes" in s), len(change_ids()))
     keys = [(k, f"{label} /{n}" if k in ("bug_cases", "flagged") else label) for k, label in keys]
     lines = [

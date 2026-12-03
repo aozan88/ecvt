@@ -172,10 +172,12 @@ def test_benchmark_offline_run(tmp_path, capsys):
 
 def test_benchmark_offline_run_on_set_v2(tmp_path, capsys):
     """M6-T3: the three new kinds route offline; the decision and integration
-    documents are unread without a model, so the rule router asks a person."""
+    documents are read by code into sections (ADR 0039): the walk reaches
+    scenarios from them, and the rule router asks for new cases, as their truth does."""
     bench = _bench()
     assert bench.main(["--runs", "1", "--no-model", "--set", "v2", "--label", "t", "--out-dir", str(tmp_path)]) == 0
     routes = {p.name: json.loads(p.read_text())["route"] for p in (tmp_path / "t" / "run-01").glob("route-*.json")}
     assert routes["route-rules-c6-owner-and-balance-constraints.json"] == "generate_delta"
-    assert routes["route-rules-c7-transfer-amount-bounds.json"] == "ask_human"
+    assert routes["route-rules-c7-transfer-amount-bounds.json"] == "generate_delta"
+    assert routes["route-rules-c8-history-from-ledger.json"] == "generate_delta"
     bench.SET = "v1"

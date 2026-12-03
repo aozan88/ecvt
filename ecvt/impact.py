@@ -472,20 +472,23 @@ def map_impact(
 
     decisions: dict[str, _Decision] = {}
     # A rule change is the model's to interpret: no contract rule applies to it.
-    starts: list[tuple[ChangeItem | None, str]] = [
-        (None if (i.element or "").startswith("rule:") else i, s) for i in record.items for s in _starts(i, graph)
-    ]
-    starts += [(None, f) for f in froms if f.startswith("rule:") and f in graph.nodes]
-    unique: list[tuple[ChangeItem | None, str]] = []
-    for item, start in starts:  # a rule may come from an item and from the link step
-        if item is None and (None, start) in unique:
+    # (item, where the walk starts, the changed element it stands for)
+    starts: list[tuple[ChangeItem | None, str, str]] = []
+    for i in record.items:
+        rule = (i.element or "").startswith("rule:")
+        starts += [(None if rule else i, s, i.element) for s in _starts(i, graph)]
+        if i.section and i.section != i.element and i.section in graph.nodes:  # ADR 0039
+            starts.append((None, i.section, i.element))
+    starts += [(None, f, f) for f in froms if f.startswith("rule:") and f in graph.nodes]
+    unique: list[tuple[ChangeItem | None, str, str]] = []
+    for item, start, element in starts:  # a rule may come from an item and from the link step
+        if item is None and any(u[0] is None and u[1:] == (start, element) for u in unique):
             continue
-        unique.append((item, start))
+        unique.append((item, start, element))
     starts = unique
     starts.sort(key=lambda x: (_START_ORDER.get(x[1].split(":", 1)[0], 9), x[1]))  # operations first
     reached: set[str] = set()
-    for item, start in starts:
-        element = item.element if item else start
+    for item, start, element in starts:
         for nid, path in graph.dependents([start]).items():
             sid = nid.split(":", 1)[1]
             if not nid.startswith("scenario:") or sid not in by_id:

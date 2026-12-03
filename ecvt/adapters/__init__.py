@@ -28,13 +28,13 @@ from typing import Protocol
 
 from ecvt.adapters.api import APIAdapter, OperationIndex
 from ecvt.adapters.config import ConfigAdapter
-from ecvt.adapters.docs import DocAdapter
+from ecvt.adapters.docs import CHANGE_DOC, DocAdapter
 from ecvt.adapters.scenarios import ScenarioAdapter
 from ecvt.adapters.sql import SQLAdapter, link_operations
 from ecvt.graph import Graph
 
 __all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
-           "build_graph"]  # fmt: skip
+           "build_graph", "graph_before"]  # fmt: skip
 
 
 class Adapter(Protocol):
@@ -52,10 +52,13 @@ def build_graph(
     schema: list[str | Path] | None = None,
     docs: list[str | Path] | None = None,
     integration_docs: list[str | Path] | None = None,
+    change_documents: list[tuple[str, str | Path, str]] | None = None,
     root: str | Path | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
-    same inputs give the same file on any machine."""
+    same inputs give the same file on any machine. `change_documents` are the two
+    versions of a changed decision or integration document, `(kind, path, source id)`,
+    read under one name so a section is one node (ADR 0039)."""
     graph = Graph(target=target)
     api = APIAdapter(spec, root=root)
     adapters: list[Adapter] = [api]
@@ -65,6 +68,8 @@ def build_graph(
         adapters.append(SQLAdapter.from_files(schema, root=root))
     for kind, paths in (("decision", docs), ("integration", integration_docs)):
         adapters += [DocAdapter(p, kind=kind, root=root, index=api.index()) for p in paths or []]
+    adapters += [DocAdapter(p, kind=kind, root=root, index=api.index(), name=CHANGE_DOC, source_id=sid)
+                 for kind, p, sid in change_documents or []]  # fmt: skip
     if scenarios is not None:
         adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
     for adapter in adapters:
@@ -72,3 +77,22 @@ def build_graph(
     if schema:
         link_operations(graph)
     return graph
+
+
+def graph_before(record, *, spec: str | Path, scenarios: str | Path | None = None,
+                 root: str | Path | None = None) -> Graph:  # fmt: skip
+    """The graph a change is mapped on: the system before it (contract, settings,
+    schema of the `*_before` sources, else the target's own `spec` and the
+    `config.yaml` beside it), the scenarios, and a changed document's sections."""
+    base = Path(root) if root is not None else Path.cwd()
+    src = {s.id: base / s.path for s in record.sources}
+    spec = Path(spec)
+    config = src.get("config_before") or (
+        spec.parent / "config.yaml" if (spec.parent / "config.yaml").exists() else None
+    )
+    schema = [p for sid, p in sorted(src.items()) if sid.startswith("schema_before")]
+    documents = [
+        (record.kind, src[sid], sid) for sid in ("document_before", "document_after") if sid in src
+    ]
+    return build_graph(spec.parent.name, spec=src.get("contract_before", spec), config=config, scenarios=scenarios,
+                       schema=schema or None, change_documents=documents or None, root=base)  # fmt: skip

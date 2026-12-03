@@ -69,6 +69,8 @@ class ChangeItem(BaseModel):
     pointer: str = Field(description="JSON Pointer into the after document, or the before one.")
     rationale: str | None = Field(default=None, description="Rule changes: why it is one (M6-T2).")
     quote: str | None = Field(default=None, description="Rule changes: the document's words.")
+    section: str | None = Field(default=None, description="Rule changes: the document section's `rule` node "
+                                "(ADR 0039), where the walk also starts.")  # fmt: skip
 
 
 class ChangeSource(BaseModel):
@@ -355,7 +357,7 @@ def _read_document(record: ChangeRecord, folder: Path, block: dict[str, Any], ro
     `read`, one model call states the rule changes; without it the document stays
     unread, as a business rule's does: one `unsupported` item says how much."""
     from ecvt.llm import DEFAULT_SUBAGENT_MODEL
-    from ecvt.rule_changes import diff_documents, read_rule_changes
+    from ecvt.rule_changes import changed_sections, diff_documents, read_rule_changes, section_of
 
     unknown = set(block) - {"before", "after"}
     if unknown or "after" not in block:
@@ -367,13 +369,15 @@ def _read_document(record: ChangeRecord, folder: Path, block: dict[str, Any], ro
             src = Source.of_file(f"document_{label}", "document", path.resolve(), root)
             record.sources.append(ChangeSource(id=src.id, path=src.path, sha256=src.sha256))
             texts[label] = path.read_text(encoding="utf-8")
-    if not read:
+    if not read:  # by code: each changed section, unread (ADR 0039)
         diff = diff_documents(texts.get("before"), texts["after"])
-        n = len(diff.added_lines) + len(diff.removed_lines)
-        if n:
-            record.items.append(_item(record.kind, None, "unsupported", None,
-                                      f"{n} changed line(s) of the {record.kind} document, not read without a model",
-                                      pointer("after")))  # fmt: skip
+        found = changed_sections(texts.get("before"), texts["after"], diff)
+        if found:
+            record.diffed.append("document")  # by line, into sections; document_diff stays for a read
+        for sec in found:
+            record.items.append(ChangeItem(kind=record.kind, element=f"rule:{sec['id']}", change=sec["change"],
+                                           before=sec["before"], after=sec["after"], pointer=sec["pointer"],
+                                           rationale="its lines changed; read by code, not by a model"))  # fmt: skip
         return
     changes, diff, suspects, result = read_rule_changes(
         kind=record.kind, announcement=record.document, before=texts.get("before"), after=texts["after"],
@@ -386,7 +390,9 @@ def _read_document(record: ChangeRecord, folder: Path, block: dict[str, Any], ro
     for c in changes:
         record.items.append(ChangeItem(kind=record.kind, element=f"rule:{c['rule']}", change=c["change"],
                                        before=c["before"] or None, after=c["after"] or None,
-                                       pointer=c["pointer"], rationale=c["rationale"], quote=c["quote"]))  # fmt: skip
+                                       pointer=c["pointer"], rationale=c["rationale"], quote=c["quote"],
+                                       section=(s := section_of(c["pointer"], texts.get("before"), texts["after"]))
+                                       and f"rule:{s}"))  # fmt: skip
 
 
 def ingest_change(
