@@ -71,6 +71,9 @@ The same check runs in the gate: `python scripts/gate_check.py M3 --only G3-11`.
 
 - **n8n exits with "address '::' is not available"** — no IPv6 in the
   container host: set `N8N_LISTEN_ADDRESS=0.0.0.0`.
+- **403 "runs are off on this server"** — paid runs are switched off by default
+  (ADR 0031): set `spend: {page_runs: true}` in `ecvt-settings.local.yaml`, or
+  `ECVT_ALLOW_PAGE_RUNS=1` for `ecvt serve`.
 - **401 through n8n** — the token was not passed into the container; check
   `docker compose exec n8n printenv ECVT_TRIGGER_TOKEN`.
 - **`ECONNREFUSED host.docker.internal:8090`** — `ecvt serve` is not running, or

@@ -42,6 +42,7 @@ from typing import Any
 import httpx
 
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredCallError, Usage, load_env, structured_call
+from ecvt.settings import gate
 
 PASS_THRESHOLD = 0.80
 MIN_CASES = 10
@@ -1052,6 +1053,8 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     wants_model = not args.skip_judge
+    if wants_model and not gate("measurement", "a live eval run (generation and the judge)"):
+        return 2
     if wants_model and not os.environ.get("ANTHROPIC_API_KEY"):
         print(
             "ANTHROPIC_API_KEY is not set. Scenario generation and the llm-judge "

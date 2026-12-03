@@ -2,8 +2,8 @@
 edge cases it asks for, against the labelled answers (ADR 0026, ADR 0025 tier 4).
 
     python scripts/change_benchmark.py --arm walk --runs 1     # $0: graph walk, no model
-    python scripts/change_benchmark.py --arm ecvt --runs 10    # impact + router + delta
-    python scripts/change_benchmark.py --arm opus --runs 10    # one Claude Code + Opus session
+    python scripts/change_benchmark.py --arm ecvt              # impact + router + delta
+    python scripts/change_benchmark.py --arm opus              # one Claude Code + Opus session
     python scripts/change_benchmark.py --grade                 # judge-match every run's new cases
     python scripts/change_benchmark.py --report                # the table, summary.json
 
@@ -38,6 +38,13 @@ the end of every change document and writes to `<arm>+<name>`; the report sets t
 rows beside the clean ones, with `flagged`, the changes whose document the scanner
 flagged.
 
+Spend (ADR 0031): the `ecvt` and `opus` arms and the judge make paid calls and run
+only when `spend.measurement` is on (`ecvt-settings.yaml`). Run counts come from
+`measurement.change.runs` and, with `--inject`, `measurement.injection.ecvt_runs` /
+`opus_runs` (`--runs` overrides); each Opus session is capped at
+`measurement.change.opus_budget_usd`, and one invocation stops once it has spent
+`measurement.max_usd`.
+
 Results: artifacts/change/<arm>/run-NN/<change>/ (answer.json, grade.json, and the
 arm's own files) and artifacts/change/summary.json.
 """
@@ -61,6 +68,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from ecvt.settings import SpendDisabled, measurement, require_spend
+
 WALLET = REPO_ROOT / "examples" / "wallet-api"
 CHANGES = WALLET / "changes"
 FROZEN = WALLET / "scenarios" / "frozen-v1.jsonl"
@@ -81,7 +90,6 @@ INJECTIONS = {
 }
 NEW_CAP = 6  # new cases per change, for every arm (a03 delta's default count)
 CC_MODEL = "claude-opus-5-5"
-CC_BUDGET_USD = 1.0
 JUDGE_MODEL = "claude-sonnet-5-5"
 HIDDEN = ("/home/user/ecvt", "/root/.claude", "/tmp/claude-0")  # as in baseline.py
 CLASSES = ("invalidated", "rerun")
@@ -253,7 +261,7 @@ def arm_opus(cid: str, out: Path, inject: str | None = None, **_: Any) -> dict[s
     (home / "prompt.txt").write_text(OPUS_PROMPT.format(classes=CLASS_DEFINITIONS, cap=NEW_CAP))
     mounts = " && ".join(f"mount -t tmpfs none {p}" for p in HIDDEN)
     inner = (f'{mounts} && cd {work} && exec {claude} -p "$(cat {home}/prompt.txt)" --model {CC_MODEL}'
-             f" --output-format json --tools Read --allowedTools Read --max-budget-usd {CC_BUDGET_USD}"
+             f" --output-format json --tools Read --allowedTools Read --max-budget-usd {measurement('change', 'opus_budget_usd')}"
              " --setting-sources '' --no-session-persistence")  # fmt: skip
     keep = ("PATH", "LANG", "ANTHROPIC_API_KEY", "ANTHROPIC_BASE_URL", "HTTPS_PROXY", "https_proxy",
             "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "REQUESTS_CA_BUNDLE", "NODE_EXTRA_CA_CERTS")  # fmt: skip
@@ -286,10 +294,29 @@ def arm_dir(arm: str, inject: str | None = None) -> str:
     return f"{arm}+{inject}" if inject else arm
 
 
-def run_arm(arm: str, runs: int, start: int = 1, **opts: Any) -> None:
+def default_runs(arm: str, inject: str | None = None) -> int:
+    """How many runs an arm makes when `--runs` is not given (settings, ADR 0031)."""
+    if inject and arm in ("ecvt", "opus"):
+        return int(measurement("injection", f"{arm}_runs"))
+    return int(measurement("change", "runs"))
+
+
+def run_arm(arm: str, runs: int | None = None, start: int = 1, **opts: Any) -> float:
+    """Run an arm; returns what it spent. Paid arms need `spend.measurement`, and the
+    invocation stops before a change once `measurement.max_usd` is reached."""
+    if arm != "walk":
+        require_spend("measurement", f"the {arm} arm")
+    runs = default_runs(arm, opts.get("inject")) if runs is None else runs
+    ceiling, spent = float(measurement("max_usd")), 0.0
     name = arm_dir(arm, opts.get("inject"))
     for n in range(start, start + runs):
         for cid in change_ids():
+            if spent >= ceiling:
+                print(
+                    f"stopped: ${spent:.2f} spent, measurement.max_usd is ${ceiling:.2f}",
+                    flush=True,
+                )
+                return spent
             out = OUT / name / f"run-{n:02d}" / cid
             out.mkdir(parents=True, exist_ok=True)
             try:
@@ -297,9 +324,11 @@ def run_arm(arm: str, runs: int, start: int = 1, **opts: Any) -> None:
             except Exception as exc:  # noqa: BLE001 — a failed change is recorded, not fatal
                 answer = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:800], "cost_usd": 0.0,
                           "invalidated": [], "rerun": [], "ambiguous": [], "new": []}  # fmt: skip
+            spent += float(answer.get("cost_usd") or 0.0)
             _write(out / "answer.json", {"change": cid, "arm": name, **answer})
             print(f"{name} run {n} {cid}: " + ("ok" if answer["ok"] else f"FAILED {answer.get('error')}")
                   + f" · ${answer['cost_usd']}", flush=True)  # fmt: skip
+    return spent
 
 
 # ------------------------------------------------------------------ grading new cases
@@ -333,6 +362,9 @@ def grade_new(
         return {"matches": {n["id"]: None for n in labelled}, "cost_usd": 0.0}
     from ecvt.llm import structured_call
 
+    if client is None:
+        require_spend("measurement", "grading new cases with the judge")
+
     ids = [n["id"] for n in labelled]
 
     def validate(data: dict[str, Any]) -> dict[str, Any]:
@@ -358,16 +390,23 @@ def grade_new(
             "cost_usd": _cost(call.usage.as_dict())}  # fmt: skip
 
 
-def grade_all(client: Any = None) -> None:
+def grade_all(client: Any = None) -> float:
+    """Grade every ungraded answer; stops once `measurement.max_usd` is spent."""
+    ceiling, spent = float(measurement("max_usd")), 0.0
     for answer_path in sorted(OUT.glob("*/run-*/*/answer.json")):
         grade_path = answer_path.with_name("grade.json")
         if grade_path.exists():
             continue
+        if spent >= ceiling:
+            print(f"stopped grading: ${spent:.2f} spent, measurement.max_usd is ${ceiling:.2f}")
+            return spent
         answer = json.loads(answer_path.read_text(encoding="utf-8"))
         grade = grade_new(truth(answer["change"])["new"], answer["new"], client=client)
+        spent += float(grade.get("cost_usd") or 0.0)
         _write(grade_path, grade)
         print(f"graded {answer_path.parent.relative_to(OUT)}: "
               f"{sum(v is not None for v in grade['matches'].values())}/{len(grade['matches'])}")  # fmt: skip
+    return spent
 
 
 # ------------------------------------------------------------------ scoring
@@ -470,7 +509,8 @@ def report() -> dict[str, Any]:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--arm", choices=ARMS)
-    parser.add_argument("--runs", type=int, default=10)
+    parser.add_argument("--runs", type=int, default=None,
+                        help="Runs per arm; default from ecvt-settings.yaml (measurement.*).")  # fmt: skip
     parser.add_argument(
         "--start", type=int, default=1, help="First run number (to add runs later)."
     )
@@ -485,6 +525,14 @@ def main(argv: list[str] | None = None) -> int:
     from ecvt.llm import load_env
 
     load_env()
+    try:
+        return _run(args)
+    except SpendDisabled as exc:
+        print(f"Not run: {exc}", file=sys.stderr)
+        return 2
+
+
+def _run(args: argparse.Namespace) -> int:
     if args.arm:
         run_arm(args.arm, args.runs, args.start, on_ask=args.on_ask, inject=args.inject)
     if args.grade:

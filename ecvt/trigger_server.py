@@ -22,6 +22,9 @@ answer — the n8n workflow uses it, so its webhook still replies with the resul
 
 Every run spends API budget and drives a target, so the service is narrow:
 
+- runs are off unless `spend.page_runs` allows them (`ecvt-settings.yaml`, ADR 0031):
+  POST /runs answers 403 and the page says the server is read-only;
+
 - loopback only unless a token is configured (`ECVT_TRIGGER_TOKEN`, sent as
   `X-ECVT-Token`); it refuses to listen elsewhere without one. With a token,
   everything but `/` and `/health` needs it — the page itself holds no data;
@@ -64,6 +67,7 @@ from urllib.parse import parse_qs, urlsplit
 from ecvt import __version__
 from ecvt.change_flow import build_flow, list_flows
 from ecvt.execution import DEFAULT_BASE_URL
+from ecvt.settings import spend_allowed
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 UI_PAGE = Path(__file__).resolve().parent / "ui.html"
@@ -100,6 +104,12 @@ class TriggerConfig:
     flows_root: Path = REPO_ROOT / "runs"
     token: str | None = None
     timeout_s: int = RUN_TIMEOUT_S
+    page_runs: bool | None = None
+    """May POST /runs start a paid run? None: `spend.page_runs` (ADR 0031), read on
+    every request, so turning it off needs no restart."""
+
+    def runs_allowed(self) -> bool:
+        return self.page_runs if self.page_runs is not None else spend_allowed("page_runs")
 
 
 @dataclass(frozen=True)
@@ -447,7 +457,8 @@ def make_handler(
             if path == "/health":
                 return self._send(
                     HTTPStatus.OK,
-                    {"status": "ok", "busy": store.busy.locked(), "auth": config.token is not None},
+                    {"status": "ok", "busy": store.busy.locked(), "auth": config.token is not None,
+                     "runs": config.runs_allowed()},
                 )
             if path not in ("/targets", "/runs", "/changes") and not (
                 RUN_PATH.match(path) or CHANGE_PATH.match(path)
@@ -484,6 +495,10 @@ def make_handler(
                 return self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
             if not self._authorised():
                 return self._refuse()
+            if not config.runs_allowed():
+                return self._send(HTTPStatus.FORBIDDEN, {"error": (
+                    "runs are off on this server: it is read-only (spend.page_runs in "
+                    "ecvt-settings.yaml). History, reports and change flows stay readable.")})
             wait = parse_qs(parts.query).get("wait", ["false"])[-1].lower() in ("true", "1")
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -552,6 +567,7 @@ def serve(host: str, port: int, base_url: str, flows_root: Path | None = None) -
                            flows_root=flows_root or REPO_ROOT / "runs")  # fmt: skip
     server = build_server(host, port, config)
     auth = f"token required ({TOKEN_HEADER})" if config.token else "no token (loopback only)"
+    auth += " · runs " + ("ON (spend.page_runs)" if config.runs_allowed() else "off: read-only")
     shown = f"[{host}]" if ":" in host else host
     print(f"ecvt serve on http://{shown}:{port}/ → target base URL {base_url} · {auth}", flush=True)
     try:

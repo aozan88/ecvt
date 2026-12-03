@@ -865,6 +865,7 @@ def test_one_run_keeps_the_original_report(tmp_path, monkeypatch, capsys):
     path = _three_case_dataset(tmp_path)
     _scripted_runs(monkeypatch, [{"steady": True, "wobbly": True, "broken": True}])
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    monkeypatch.setenv("ECVT_ALLOW_MEASUREMENT", "1")
     assert evals.main([str(path)]) == 0
     out = capsys.readouterr().out
     assert "pooled" not in out and "over 1 runs" not in out

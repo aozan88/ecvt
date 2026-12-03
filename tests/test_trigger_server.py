@@ -33,7 +33,7 @@ def server(tmp_path):
         return state["runner"](request, config, out_dir)
 
     state["out_root"] = tmp_path / "triggered"
-    config = ts.TriggerConfig(token="s3cret", out_root=state["out_root"])
+    config = ts.TriggerConfig(token="s3cret", out_root=state["out_root"], page_runs=True)
     httpd = ts.build_server("127.0.0.1", 0, config, runner)
     thread = threading.Thread(target=httpd.serve_forever, args=(0.05,), daemon=True)
     thread.start()
@@ -86,7 +86,7 @@ def _idle(url, timeout=5.0):
 
 def test_health(server):
     url, _, _ = server
-    assert _call(f"{url}/health") == (200, {"status": "ok", "busy": False, "auth": True})
+    assert _call(f"{url}/health") == (200, {"status": "ok", "busy": False, "auth": True, "runs": True})
 
 
 def test_a_valid_request_runs_once_with_parsed_fields(server):

@@ -49,3 +49,6 @@ runs/
 
 # Schemathesis example database (M4-T6 baseline runs)
 .schemathesis/
+
+# Spend settings for one machine (ADR 0031)
+ecvt-settings.local.yaml

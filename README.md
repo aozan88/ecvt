@@ -42,6 +42,8 @@ view draws a change flow (`ecvt impact … --before-url … --after-url …`, in
 `runs/change-<id>/`) left to right: the change, the elements it touches, the
 scenarios (`invalidated` / `rerun` / `new`) and what the replay saw; click any box
 for its evidence and reason.
+Runs from the page are off unless `spend.page_runs` is on in `ecvt-settings.yaml`
+(the same file gates the measurement scripts): a public page spends nothing.
 Without installing anything: the [Run Explorer](https://aozan88.github.io/ecvt/explorer/)
 shows the twenty graded runs behind the figures below, request by request.
 

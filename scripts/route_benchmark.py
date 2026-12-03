@@ -40,6 +40,7 @@ from ecvt.changes import ingest_change
 from ecvt.impact import map_impact
 from ecvt.llm import load_env
 from ecvt.schema import read_scenarios_jsonl
+from ecvt.settings import gate
 
 WALLET = REPO_ROOT / "examples" / "wallet-api"
 CHANGES = WALLET / "changes"
@@ -117,6 +118,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out-dir", default=str(REPO_ROOT / "artifacts" / "route"))
     args = parser.parse_args(argv)
     load_env()
+    if not args.no_model and not gate("measurement", "the router benchmark with a model"):
+        return 2
     routers = ["rules"] if args.no_model else [r.strip() for r in args.routers.split(",") if r.strip()]
     base = Path(args.out_dir) / args.label
     runs = []

@@ -6,6 +6,13 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Spend settings** (ADR 0031): `ecvt-settings.yaml` (committed defaults), a
+  gitignored `ecvt-settings.local.yaml`, and `ECVT_ALLOW_PAGE_RUNS` /
+  `ECVT_ALLOW_MEASUREMENT`. Both switches are off by default: `ecvt serve` refuses
+  `POST /runs` (403) and its page shows a read-only server; the measurement scripts
+  and live evals refuse their paid parts while the free ones still run. Run counts
+  per arm (Opus injection: 2 in development), the Opus session cap and a per-invocation
+  ceiling (`max_usd`) are settings, not constants.
 - **Change Impact Flow view** (M5-T9): `ecvt serve` has a *Change impact* tab that
   draws one change flow (`runs/change-<id>/`, written by `ecvt impact … --before-url
   … --after-url …`) left to right — the change, the domain elements it touches, the

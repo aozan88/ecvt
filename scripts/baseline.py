@@ -387,6 +387,7 @@ def grade_ecvt_dirs(label: str, dirs: list[Path]) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     from ecvt.llm import load_env
+    from ecvt.settings import gate
 
     load_env()
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -398,6 +399,8 @@ def main(argv: list[str] | None = None) -> int:
                    help="Judge-grade finished ECVT run directories (with --label).")
     p.add_argument("--label", default="ecvt")
     args = p.parse_args(argv)
+    if (args.regrade or args.arm or args.grade) and not gate("measurement", "the baseline benchmark"):
+        return 2
     if args.regrade:
         grade_ecvt_dirs(args.label, [Path(d).resolve() for d in args.regrade])
         return 0
