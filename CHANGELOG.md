@@ -23,6 +23,10 @@ All notable changes to ECVT are documented here. Format based on
   `--report --markdown FILE`.
 
 ### Changed
+- ADR 0032 (Proposed, M6-T0): with IKYS ownership deferred, any system an
+  institution runs is private by default — nothing specific to it enters this
+  repository, `plugins/ikys/` stays a stub, and its change replay (M6-T4) waits for a
+  private side that reports aggregate rates only.
 - Gate checks that run a paid measurement script carry `requires_spend: [measurement]`
   (G1-4, G2-4, G3-6, G4-1…3, and G5's): with spend off they SKIP instead of failing.
 - ADRs 0024, 0027, 0028, 0029 and 0030 are Accepted.
