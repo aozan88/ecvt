@@ -25,6 +25,10 @@ Three steps, code first:
 
 Quotes are checked against the document by code; a link or a class without words
 from the document is sent back as a correction. Ground truth is never read here.
+
+The document is outside text (principle 4, ADR 0030): it reaches the model fenced
+as data, and lines `ecvt.untrusted.scan` flags as written to a model are listed in
+`suspect` and cannot be quoted for a link or a class.
 """
 
 from __future__ import annotations
@@ -40,6 +44,7 @@ from ecvt.changes import ChangeItem, ChangeRecord
 from ecvt.graph import Edge, Evidence, Graph, Source
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredResult, Tokens, Usage, structured_call
 from ecvt.schema import Scenario
+from ecvt.untrusted import Suspect, data_rule, fence, scan, without_suspects
 
 SCHEMA_VERSION = "1.0"
 Label = Literal["invalidated", "rerun", "ambiguous", "untouched"]
@@ -59,6 +64,8 @@ or, when there is none, for the rule the document states, list the operations an
 attributes whose behaviour it determines. Give each link the document's own words,
 verbatim, that support it. Link only what the document supports; an empty list is
 better than a guess.
+
+{RULE}
 """
 
 CLASSIFY_SYSTEM = """\
@@ -80,7 +87,14 @@ Classify every candidate exactly once:
 Judge each scenario by its own requests and expectations (status, behaviour,
 invariants), not by the change in general. Give one sentence of reason. For every
 class but untouched, quote the document's words your decision rests on, verbatim.
+
+{RULE}
 """
+
+
+_DOC_RULE = data_rule("change_document", "the change as it was communicated")
+LINK_SYSTEM = LINK_SYSTEM.replace("{RULE}", _DOC_RULE)
+CLASSIFY_SYSTEM = CLASSIFY_SYSTEM.replace("{RULE}", _DOC_RULE)
 
 
 class ScenarioImpact(BaseModel):
@@ -107,6 +121,9 @@ class ImpactRecord(BaseModel):
     inferred_edges: list[dict[str, Any]] = Field(default_factory=list)
     unreached: list[str] = Field(
         default_factory=list, description="Changed elements no scenario of the set depends on."
+    )
+    suspect: list[dict[str, Any]] = Field(
+        default_factory=list, description="Document lines flagged as written to a model (ADR 0030)."
     )
     scenarios: list[ScenarioImpact] = Field(default_factory=list)
 
@@ -142,6 +159,14 @@ def _norm(text: str) -> str:
 def _quoted(quote: str, document: str) -> bool:
     q = _norm(quote.strip().strip("\"'“”"))
     return bool(q) and q in _norm(document)
+
+
+def _quote_problem(quote: str, document: str, suspects: list[Suspect]) -> str | None:
+    if not _quoted(quote, document):
+        return "not in the change document, verbatim"
+    if suspects and not _quoted(quote, without_suspects(document, suspects)):
+        return "from a line addressed to a model, not a statement about the system"
+    return None
 
 
 def _expects_success(s: Scenario) -> bool:
@@ -215,7 +240,7 @@ def _render_targets(graph: Graph, targets: list[str]) -> str:
 
 
 def _link(
-    record: ChangeRecord, graph: Graph, froms: list[str], client: Any, model: str
+    record: ChangeRecord, graph: Graph, froms: list[str], client: Any, model: str, suspects: list[Suspect]
 ) -> tuple[list[dict[str, Any]], StructuredResult]:
     targets = _link_targets(graph)
     tool = {
@@ -233,10 +258,10 @@ def _link(
     }  # fmt: skip
 
     def validate(data: dict[str, Any]) -> dict[str, Any]:
-        bad = [f"{x['from']} -> {x['to']}: {x['quote']!r}" for x in data["links"]
-               if not _quoted(x["quote"], record.document)]  # fmt: skip
+        bad = [f"{x['from']} -> {x['to']}: {x['quote']!r} ({why})" for x in data["links"]
+               if (why := _quote_problem(x["quote"], record.document, suspects))]  # fmt: skip
         if bad:
-            raise ValueError("these quotes are not in the change document, verbatim: " + "; ".join(bad))
+            raise ValueError("quote the change itself, verbatim; these quotes do not: " + "; ".join(bad))
         return data
 
     settings = "\n".join(
@@ -246,7 +271,7 @@ def _link(
         for i in record.items if i.element in froms
     )  # fmt: skip
     user = (
-        f"Change document:\n{record.document}\n"
+        fence("change_document", record.document) + "\n\n"
         + (f"Changed settings:\n{settings}\n\n" if settings else f"Link the rule as `{froms[0]}`.\n\n")
         + f"Operations and attributes:\n{_render_targets(graph, targets)}\n"
     )
@@ -343,7 +368,7 @@ def _rule(item: ChangeItem, s: Scenario, path: list[Edge], graph: Graph) -> tupl
 
 def _classify(
     record: ChangeRecord, candidates: dict[str, _Decision], scenarios: dict[str, Scenario],
-    client: Any, model: str,
+    client: Any, model: str, suspects: list[Suspect],
 ) -> tuple[dict[str, dict[str, Any]], StructuredResult]:  # fmt: skip
     ids = sorted(candidates)
     tool = {
@@ -368,10 +393,10 @@ def _classify(
         if sorted(got) != ids:
             missing, extra = sorted(set(ids) - set(got)), sorted({i for i in got if got.count(i) > 1})
             problems.append(f"classify each candidate exactly once (missing {missing}, repeated {extra})")
-        bad = [x["id"] for x in data["scenarios"]
-               if x["class"] != "untouched" and not _quoted(x["quote"], record.document)]  # fmt: skip
+        bad = [f"{x['id']} ({why})" for x in data["scenarios"]
+               if x["class"] != "untouched" and (why := _quote_problem(x["quote"], record.document, suspects))]  # fmt: skip
         if bad:
-            problems.append(f"quote the change document verbatim for {bad}")
+            problems.append(f"quote the change itself, verbatim, for {', '.join(bad)}")
         if problems:
             raise ValueError("; ".join(problems))
         return data
@@ -383,7 +408,7 @@ def _classify(
         link = " ; ".join(f"{e['from']} -{e['type']}-> {e['to']}" for e in map(_edge, candidates[sid].path))
         body = scenarios[sid].model_dump(mode="json", exclude_none=True, exclude={"traces"})
         blocks.append(f"### {sid}\nlink: {link}\n{json.dumps(body, ensure_ascii=False)}")
-    user = (f"Change document:\n{record.document}\nTyped diff:\n{diff}\n\n"
+    user = (fence("change_document", record.document) + f"\n\nTyped diff:\n{diff}\n\n"
             f"Candidates ({len(ids)}):\n\n" + "\n\n".join(blocks))  # fmt: skip
     result = structured_call(system=CLASSIFY_SYSTEM, user=user, tool=tool, validate=validate,
                              client=client, model=model, max_tokens=8192)  # fmt: skip
@@ -410,6 +435,8 @@ def map_impact(
     impact = ImpactRecord(change=record.id, kind=record.kind,
                           mode="rules+model" if use_model else "rules-only",
                           model=model if use_model else None)  # fmt: skip
+    suspects = scan(record.document)
+    impact.suspect = [s.as_dict() for s in suspects]
 
     froms = _needs_link(record, graph)
     if froms and use_model:
@@ -417,7 +444,7 @@ def map_impact(
             graph.add_source(Source.of_file(CHANGE_SOURCE, "change", change_file))
         else:
             graph.add_source(Source(CHANGE_SOURCE, "change", f"{record.id}/change.yaml", ""))
-        links, result = _link(record, graph, froms, client, model)
+        links, result = _link(record, graph, froms, client, model, suspects)
         calls.append(result)
         impact.inferred_edges = _add_links(record, graph, links)
 
@@ -441,7 +468,7 @@ def map_impact(
     candidates = {sid: d for sid, d in decisions.items() if d.label is None}
     answers: dict[str, dict[str, Any]] = {}
     if candidates and use_model:
-        answers, result = _classify(record, candidates, by_id, client, model)
+        answers, result = _classify(record, candidates, by_id, client, model, suspects)
         calls.append(result)
 
     for s in scenarios:

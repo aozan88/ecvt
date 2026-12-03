@@ -14,7 +14,8 @@ already have would turn a second opinion into an echo; kept independent, the
 two dimensions disagree when the case is genuinely unclear, which is the
 signal worth having.
 
-`ground_truth.yaml` never reaches the judge (ADR 0007).
+`ground_truth.yaml` never reaches the judge (ADR 0007). The run it reads holds the
+target's own responses: fenced as data, never instructions (principle 4, ADR 0030).
 
 CLI:
     python -m agents.a06_evaluation.agent \
@@ -50,6 +51,7 @@ from ecvt.scoring import (
     summarize,
     write_scores_jsonl,
 )
+from ecvt.untrusted import fence
 
 AGENT_DIR = Path(__file__).resolve().parent
 AGENT_NAME = "evaluation"
@@ -225,9 +227,9 @@ def build_observation(scenario: Scenario, record: ExecutionRecord) -> str:
         },
     }
     return (
-        "Judge this single test run.\n\n<run>\n"
-        + json.dumps(payload, indent=2, ensure_ascii=False)
-        + f"\n</run>\n\nCall {TOOL_NAME} with your judgement."
+        "Judge this single test run.\n\n"
+        + fence("run", json.dumps(payload, indent=2, ensure_ascii=False))
+        + f"\n\nCall {TOOL_NAME} with your judgement."
     )
 
 

@@ -38,6 +38,9 @@ from ecvt.impact import ImpactRecord
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredResult, structured_call
 from ecvt.openapi_reader import read_openapi
 from ecvt.schema import Scenario, ScenarioSet, ScenarioSetDraft, from_wire
+from ecvt.untrusted import data_rule, fence
+
+DOC_RULE = data_rule("change_document", "the change as it was communicated")
 
 DEFAULT_DELTA_COUNT = 6
 MIN_DELTA_COUNT = 1
@@ -105,10 +108,10 @@ def build_delta_prompt(
         f"Target system: {target}\n\n"
         "The system has just changed. Below is its API surface after the change, the "
         "change as it was communicated, and what the existing test set already covers. "
-        "There is no bug list.\n\n"
+        "There is no bug list. " + DOC_RULE + "\n\n"
         f"<api_surface>\n{digest.render()}\n</api_surface>\n\n"
-        f"<change title=\"{record.title}\" kind=\"{record.kind}\">\n{record.document}\n"
-        f"Typed diff:\n{diff}\n</change>\n\n"
+        + fence("change_document", record.document, title=record.title, kind=record.kind) + "\n\n"
+        f"<typed_diff>\n{diff}\n</typed_diff>\n\n"
         f"<focus>\n{_render_focus(focus, record, impact, contract)}\n</focus>\n\n"
         "<existing_coverage>\nStill valid and already touching the focus — do not repeat them:\n"
         + ("\n".join(covered) or "(none)")

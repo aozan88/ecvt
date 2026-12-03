@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Untrusted text fenced and flagged** (M5-T8, ADR 0030): `ecvt/untrusted.py`. Change
+  documents and the target's responses reach every model call fenced as data — impact
+  link and classify, the manager router, a03's delta, a07's explain and the a06 judge
+  — and a tag inside the text cannot close its block. Lines written to a model
+  (an order to ignore instructions, a role marker, a prompt tag, ECVT's own labels or
+  tool names) are listed in `impact.json` as `suspect`, cannot be quoted for a link or
+  a class, and send the change to a person (`ask_human`) in both routers.
+  `scripts/change_benchmark.py --inject override|fence|claim` plants instructions in
+  every change document to measure each arm against its clean runs.
 - **Change measurement harness** (M5-T7, ADR 0025 tier 4): `scripts/change_benchmark.py`
   runs three arms on the five wallet-api changes from the same input — the change
   document, the contract or settings before and after, the frozen set — and scores
