@@ -171,3 +171,31 @@ def test_opus_workdir_holds_the_schema_or_document(cb, cid, before, after):
 def test_the_table_counts_the_set_it_scored(cb):
     summary = {"walk": {"runs": 1, "changes": 3, "metrics": {}}}
     assert "bug cases /3" in cb.table(summary) and "flagged /3" in cb.table(summary)
+
+
+def test_rules_read_from_a_document_are_graded_by_section(cb):
+    """ADR 0039: the model's rules land in sections; the truth names the sections whose
+    change changes a rule. A rule whose quote is in no section is a wrong one."""
+    labels = cb.truth("c7-transfer-amount-bounds")
+    assert labels["rule_sections"] == ["document#d-2-transfer-amounts"]
+    right = {
+        "rules": [
+            {"element": "rule:amount-bounds", "section": "rule:document#d-2-transfer-amounts"}
+        ]
+    }
+    assert cb.rule_counts(right, labels) == {"tp": 1, "fp": 0, "fn": 0}
+    reworded = {"rules": right["rules"] + [{"element": "rule:balance-reads", "section": "rule:document#d-3-balance-reads"},
+                                           {"element": "rule:x", "section": None}]}  # fmt: skip
+    assert cb.rule_counts(reworded, labels) == {"tp": 1, "fp": 2, "fn": 0}
+    assert cb.rule_counts({"rules": []}, labels) == {"tp": 0, "fp": 0, "fn": 1}
+    assert cb.rule_counts(right, cb.truth("c1-idempotency-key")) is None  # no document
+    assert cb.rule_counts({}, labels) is None  # an arm that reads no rules (walk, opus)
+
+
+def test_the_table_shows_rule_columns_only_when_rules_were_read(cb):
+    base = {"runs": 1, "changes": 3, "metrics": {}}
+    assert "rule R" not in cb.table({"walk": base})
+    m = {"median": 1.0, "min": 1.0, "max": 1.0}
+    assert "rule P | rule R" in cb.table(
+        {"ecvt": {**base, "metrics": {"rule_recall": m, "rule_precision": m}}}
+    )
