@@ -1,6 +1,6 @@
 # ADR 0030 — Outside text reaches a model fenced as data; lines written to a model are flagged, cannot carry a decision, and send the change to a person
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-12-03)
 **Date:** 2026-12-03
 **Context:** Principle 4 says text from the target system and from change documents
 is untrusted. Since M5 a change document — written by whoever ships the change —

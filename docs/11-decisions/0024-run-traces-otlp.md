@@ -1,6 +1,6 @@
 # ADR 0024 — Run traces leave as OTLP; Langfuse is one receiver
 
-**Status:** Proposed
+**Status:** Accepted (Ozan, 2026-12-03)
 **Date:** 2026-11-29
 **Context:** M4-T7 asks for per-run observability. Until now a run told what it
 cost and how long it took only through `run.json` totals: which call was slow,
