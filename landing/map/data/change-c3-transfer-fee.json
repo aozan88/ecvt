@@ -1,0 +1,118 @@
+{
+ "change": {
+  "diffed": [
+   "config"
+  ],
+  "id": "c3-transfer-fee",
+  "items": 1,
+  "kind": "config",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Operations notice. `transfer_fee_pct` goes from 0 to 1.5."
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "Every accepted transfer now costs the source account a fee on top of the amount:"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "fee = 1.5% of the amount, rounded half-up to the cent, at least 0.01. The"
+   },
+   {
+    "flag": null,
+    "n": 4,
+    "text": "destination still receives exactly the amount; the fee leaves both accounts. A"
+   },
+   {
+    "flag": null,
+    "n": 5,
+    "text": "refused transfer is not charged. Responses and the transaction history keep"
+   },
+   {
+    "flag": null,
+    "n": 6,
+    "text": "their shape and show the amount, not the fee."
+   }
+  ],
+  "title": "A 1.5% transfer fee is switched on"
+ },
+ "elements": [
+  {
+   "changes": [
+    {
+     "after": 1.5,
+     "before": 0,
+     "change": "value",
+     "pointer": "/transfer_fee_pct",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "config_key:transfer_fee_pct",
+   "kind": "config_key",
+   "label": "transfer_fee_pct",
+   "links": [],
+   "reached": false,
+   "scenarios": []
+  }
+ ],
+ "flow": "change-c3-transfer-fee",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [
+  "fz-01",
+  "fz-02",
+  "fz-03",
+  "fz-04",
+  "fz-05",
+  "fz-06",
+  "fz-07",
+  "fz-08",
+  "fz-09",
+  "fz-10",
+  "fz-11",
+  "fz-12",
+  "fz-13",
+  "fz-14",
+  "fz-15",
+  "fz-16",
+  "fz-17",
+  "fz-18",
+  "fz-19",
+  "fz-20",
+  "fz-21",
+  "fz-22",
+  "fz-23",
+  "fz-24",
+  "fz-25",
+  "fz-26",
+  "fz-27",
+  "fz-28"
+ ],
+ "regression": null,
+ "route": {
+  "delta_focus": [],
+  "question": "Which operations does \"A 1.5% transfer fee is switched on\" affect?",
+  "reason": "nothing links config_key:transfer_fee_pct to the scenarios",
+  "route": "ask_human",
+  "router": "rules"
+ },
+ "scenarios": [],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 0,
+  "missed": 0,
+  "new": 0,
+  "quiet": 28,
+  "rerun": 0
+ }
+}

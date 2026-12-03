@@ -211,3 +211,40 @@ def build_flow(flow_dir: Path) -> dict[str, Any]:
         "quiet": sorted(quiet),
         "totals": totals,
     }  # fmt: skip
+
+
+def write_prediction(
+    change_dir: str | Path, scenarios: str | Path, flow_dir: str | Path, *,
+    root: str | Path | None = None, target: str | Path | None = None, inject: str | None = None,
+) -> Path:  # fmt: skip
+    """A change's prediction as a flow directory, by code and at no cost: change
+    ingestion without the model, the walk-only impact, the rule router. Writes
+    `change.json`, `impact.json`, `route.json`, the scenario set, and `graph.json`
+    — the graph the walk ran on, which the Domain Map draws (M6-T6). `inject`
+    appends text to the change document (the eval set's planted instructions)."""
+    import shutil
+
+    from agents.a01_manager.change_router import route_by_rules
+    from ecvt.adapters import build_graph
+    from ecvt.changes import ingest_change
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl
+
+    base = Path(root) if root is not None else Path.cwd()
+    spec_dir = Path(target) if target is not None else base / "examples" / "wallet-api"
+    flow_dir = Path(flow_dir)
+    record = ingest_change(Path(change_dir), root=base)
+    if inject:
+        record = record.model_copy(update={"document": record.document.rstrip("\n") + "\n" + inject + "\n"})
+    before = {s.id: base / s.path for s in record.sources}
+    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
+    config = before.get("config_before") or (spec_dir / "config.yaml" if (spec_dir / "config.yaml").exists() else None)
+    graph = build_graph(spec_dir.name, spec=before.get("contract_before", spec_dir / "openapi.json"), config=config,
+                        scenarios=scenarios, schema=schema or None, root=base)  # fmt: skip
+    impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
+    impact.write(flow_dir / "impact.json")
+    record.write(flow_dir / "change.json")
+    route_by_rules(record, impact).write(flow_dir / "route.json")
+    graph.write(flow_dir / "graph.json")
+    shutil.copyfile(scenarios, flow_dir / "scenarios.jsonl")
+    return flow_dir

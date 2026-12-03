@@ -1,0 +1,343 @@
+{
+ "change": {
+  "diffed": [
+   "contract"
+  ],
+  "id": "c2-history-endpoint",
+  "items": 4,
+  "kind": "api",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Release note, Wallet API."
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "GET /accounts/{account_id}/transactions is removed. An account's history is read"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "from GET /transactions?account_id={account_id}. The `account_id` query parameter"
+   },
+   {
+    "flag": null,
+    "n": 4,
+    "text": "is required; a request without it is refused with 422. An account_id that does"
+   },
+   {
+    "flag": null,
+    "n": 5,
+    "text": "not exist is answered with 404. The entries keep their shape: from, to, amount."
+   }
+  ],
+  "title": "Transaction history moves to GET /transactions?account_id="
+ },
+ "elements": [
+  {
+   "changes": [
+    {
+     "after": null,
+     "before": {
+      "location": "path",
+      "required": true,
+      "type": "string"
+     },
+     "change": "removed",
+     "pointer": "/paths/~1accounts~1{account_id}~1transactions/get/parameters/0",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+   "kind": "attribute",
+   "label": "GET /accounts/{account_id}/transactions · path.account_id",
+   "links": [],
+   "reached": true,
+   "scenarios": [
+    "fz-02",
+    "fz-13",
+    "fz-16",
+    "fz-22",
+    "fz-28"
+   ]
+  },
+  {
+   "changes": [
+    {
+     "after": null,
+     "before": {
+      "method": "GET",
+      "path": "/accounts/{account_id}/transactions",
+      "status_codes": [
+       "200",
+       "422"
+      ],
+      "summary": "List Transactions"
+     },
+     "change": "removed",
+     "pointer": "/paths/~1accounts~1{account_id}~1transactions/get",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "operation:GET /accounts/{account_id}/transactions",
+   "kind": "operation",
+   "label": "GET /accounts/{account_id}/transactions",
+   "links": [],
+   "reached": true,
+   "scenarios": [
+    "fz-02",
+    "fz-13",
+    "fz-16",
+    "fz-22",
+    "fz-28"
+   ]
+  },
+  {
+   "changes": [
+    {
+     "after": {
+      "location": "query",
+      "required": true,
+      "type": "string"
+     },
+     "before": null,
+     "change": "added",
+     "pointer": "/paths/~1transactions/get/parameters/0",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "attribute:GET /transactions#query.account_id",
+   "kind": "attribute",
+   "label": "GET /transactions · query.account_id",
+   "links": [],
+   "reached": false,
+   "scenarios": []
+  },
+  {
+   "changes": [
+    {
+     "after": {
+      "method": "GET",
+      "path": "/transactions",
+      "status_codes": [
+       "200",
+       "422"
+      ],
+      "summary": "List Transactions"
+     },
+     "before": null,
+     "change": "added",
+     "pointer": "/paths/~1transactions/get",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "operation:GET /transactions",
+   "kind": "operation",
+   "label": "GET /transactions",
+   "links": [],
+   "reached": false,
+   "scenarios": []
+  }
+ ],
+ "flow": "change-c2-history-endpoint",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [
+  "fz-01",
+  "fz-03",
+  "fz-04",
+  "fz-05",
+  "fz-06",
+  "fz-07",
+  "fz-08",
+  "fz-09",
+  "fz-10",
+  "fz-11",
+  "fz-12",
+  "fz-14",
+  "fz-15",
+  "fz-17",
+  "fz-18",
+  "fz-19",
+  "fz-20",
+  "fz-21",
+  "fz-23",
+  "fz-24",
+  "fz-25",
+  "fz-26",
+  "fz-27"
+ ],
+ "regression": null,
+ "route": {
+  "delta_focus": [
+   "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+   "attribute:GET /transactions#query.account_id",
+   "operation:GET /accounts/{account_id}/transactions",
+   "operation:GET /transactions"
+  ],
+  "question": null,
+  "reason": "5 scenario(s) no longer hold",
+  "route": "generate_delta",
+  "router": "rules"
+ },
+ "scenarios": [
+  {
+   "decided_by": "rule",
+   "elements": [
+    "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+    "operation:GET /accounts/{account_id}/transactions"
+   ],
+   "id": "fz-02",
+   "label": "invalidated",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/1/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-02",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    }
+   ],
+   "quote": null,
+   "reason": "it observes `GET /accounts/{account_id}/transactions`, which the change removes",
+   "title": "Newly created account lists no transactions and reports its opening balance"
+  },
+  {
+   "decided_by": "rule",
+   "elements": [
+    "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+    "operation:GET /accounts/{account_id}/transactions"
+   ],
+   "id": "fz-13",
+   "label": "invalidated",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/12/expectation/probes/0",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/12/expectation/probes/1",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-13",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    }
+   ],
+   "quote": null,
+   "reason": "it observes `GET /accounts/{account_id}/transactions`, which the change removes",
+   "title": "Customer sends money, then checks history expecting the transfer listed"
+  },
+  {
+   "decided_by": "rule",
+   "elements": [
+    "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+    "operation:GET /accounts/{account_id}/transactions"
+   ],
+   "id": "fz-16",
+   "label": "invalidated",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/15/expectation/probes/0",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-16",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "observes"
+    }
+   ],
+   "quote": null,
+   "reason": "it observes `GET /accounts/{account_id}/transactions`, which the change removes",
+   "title": "Newly created account reports its initial balance and an empty history"
+  },
+  {
+   "decided_by": "rule",
+   "elements": [
+    "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+    "operation:GET /accounts/{account_id}/transactions"
+   ],
+   "id": "fz-22",
+   "label": "invalidated",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/21/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-22",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it sends a request to `GET /accounts/{account_id}/transactions`, which the change removes",
+   "title": "Reading another owner's transaction history"
+  },
+  {
+   "decided_by": "rule",
+   "elements": [
+    "attribute:GET /accounts/{account_id}/transactions#path.account_id",
+    "operation:GET /accounts/{account_id}/transactions"
+   ],
+   "id": "fz-28",
+   "label": "invalidated",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/27/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-28",
+     "to": "operation:GET /accounts/{account_id}/transactions",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it sends a request to `GET /accounts/{account_id}/transactions`, which the change removes",
+   "title": "Customer reviews history after a sequence of payments to confirm the trail"
+  }
+ ],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 5,
+  "missed": 0,
+  "new": 0,
+  "quiet": 23,
+  "rerun": 0
+ }
+}

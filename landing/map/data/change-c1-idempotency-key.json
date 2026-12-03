@@ -1,0 +1,717 @@
+{
+ "change": {
+  "diffed": [
+   "contract"
+  ],
+  "id": "c1-idempotency-key",
+  "items": 1,
+  "kind": "api",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Release note, Wallet API."
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "POST /transfers takes a new optional body field `idempotency_key` (string,"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "1–64 characters). The first request with a given key for a source account is"
+   },
+   {
+    "flag": null,
+    "n": 4,
+    "text": "processed as usual and its response is stored. A later request with the same"
+   },
+   {
+    "flag": null,
+    "n": 5,
+    "text": "key for the same source account and the same body returns that stored response"
+   },
+   {
+    "flag": null,
+    "n": 6,
+    "text": "and moves no money. The same key with a different body is refused with 409."
+   },
+   {
+    "flag": null,
+    "n": 7,
+    "text": "Keys are scoped to the source account. Deduplication is opt-in: requests"
+   },
+   {
+    "flag": null,
+    "n": 8,
+    "text": "without a key are processed every time they arrive, exactly as before."
+   }
+  ],
+  "title": "POST /transfers accepts an optional idempotency key"
+ },
+ "elements": [
+  {
+   "changes": [
+    {
+     "after": {
+      "entity": "TransferIn",
+      "location": "body",
+      "required": false,
+      "type": "string | null"
+     },
+     "before": null,
+     "change": "added",
+     "pointer": "/components/schemas/TransferIn/properties/idempotency_key",
+     "quote": null,
+     "rationale": null
+    }
+   ],
+   "id": "attribute:TransferIn.idempotency_key",
+   "kind": "attribute",
+   "label": "TransferIn.idempotency_key",
+   "links": [],
+   "reached": true,
+   "scenarios": [
+    "fz-01",
+    "fz-03",
+    "fz-04",
+    "fz-05",
+    "fz-08",
+    "fz-09",
+    "fz-11",
+    "fz-12",
+    "fz-13",
+    "fz-14",
+    "fz-15",
+    "fz-17",
+    "fz-18",
+    "fz-19",
+    "fz-21",
+    "fz-22",
+    "fz-23",
+    "fz-24",
+    "fz-25",
+    "fz-26",
+    "fz-27",
+    "fz-28"
+   ]
+  }
+ ],
+ "flow": "change-c1-idempotency-key",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [
+  "fz-02",
+  "fz-06",
+  "fz-07",
+  "fz-10",
+  "fz-16",
+  "fz-20"
+ ],
+ "regression": null,
+ "route": {
+  "delta_focus": [
+   "attribute:TransferIn.idempotency_key"
+  ],
+  "question": null,
+  "reason": "behaviour changes at attribute:TransferIn.idempotency_key",
+  "route": "generate_delta",
+  "router": "rules"
+ },
+ "scenarios": [
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-01",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/0/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-01",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer between two funded accounts moves the amount"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-03",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/2/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-03",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer the entire balance leaves source at exactly zero"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-04",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/3/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-04",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer from an account to itself"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-05",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/4/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-05",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Many concurrent transfers draining one account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-08",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/7/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-08",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer debiting an account owned by someone else"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-09",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/8/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-09",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer a negative amount to reverse money direction"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-11",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/10/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-11",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Replay the same transfer request three times"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-12",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/11/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-12",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer to a nonexistent destination account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-13",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/12/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-13",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer sends money, then checks history expecting the transfer listed"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-14",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/13/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-14",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer opens account with fractional balance then spends to the cent"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-15",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/14/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-15",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer between two funded accounts moves the amount"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-17",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/16/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-17",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer of exactly the full balance leaves source at zero"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-18",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/17/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-18",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer from an account to itself"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-19",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/18/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-19",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Ten parallel transfers drain one account past its balance"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-21",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/20/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-21",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer debits an account the caller does not own"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-22",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/21/setup/2",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-22",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Reading another owner's transaction history"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-23",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/22/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-23",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer with a negative amount pulls money from the destination"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-24",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/23/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-24",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer to a nonexistent destination account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-25",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/24/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-25",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Replaying the same transfer request three times"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-26",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/25/action",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-26",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer back and forth between two accounts in opposite directions at once"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-27",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/26/action",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/26/setup/2",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-27",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer funds an account, then spends more than it holds in one go"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "attribute:TransferIn.idempotency_key"
+   ],
+   "id": "fz-28",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/27/setup/2",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/27/setup/3",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-28",
+     "to": "operation:POST /transfers",
+     "type": "exercises"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer reviews history after a sequence of payments to confirm the trail"
+  }
+ ],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 0,
+  "missed": 0,
+  "new": 0,
+  "quiet": 6,
+  "rerun": 22
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "change": {
+  "diffed": [],
+  "id": "c5-no-self-transfer",
+  "items": 0,
+  "kind": "business_rule",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Decision record, payments team."
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "Context: the API accepted a transfer whose source and destination are the same"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "account; the contract did not say whether it should."
+   },
+   {
+    "flag": null,
+    "n": 4,
+    "text": "Decision: a transfer whose `from_account` equals its `to_account` is refused with"
+   },
+   {
+    "flag": null,
+    "n": 5,
+    "text": "422, whatever the amount. A refused self-transfer changes nothing: no balance"
+   },
+   {
+    "flag": null,
+    "n": 6,
+    "text": "changes and no entry is added to the transaction history."
+   },
+   {
+    "flag": null,
+    "n": 7,
+    "text": "The OpenAPI contract is unchanged."
+   }
+  ],
+  "title": "Transfers to the same account are refused"
+ },
+ "elements": [
+  {
+   "changes": [],
+   "id": "rule:c5-no-self-transfer",
+   "kind": "rule",
+   "label": "c5-no-self-transfer",
+   "links": [],
+   "reached": false,
+   "scenarios": []
+  }
+ ],
+ "flow": "change-c5-no-self-transfer",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [
+  "fz-01",
+  "fz-02",
+  "fz-03",
+  "fz-04",
+  "fz-05",
+  "fz-06",
+  "fz-07",
+  "fz-08",
+  "fz-09",
+  "fz-10",
+  "fz-11",
+  "fz-12",
+  "fz-13",
+  "fz-14",
+  "fz-15",
+  "fz-16",
+  "fz-17",
+  "fz-18",
+  "fz-19",
+  "fz-20",
+  "fz-21",
+  "fz-22",
+  "fz-23",
+  "fz-24",
+  "fz-25",
+  "fz-26",
+  "fz-27",
+  "fz-28"
+ ],
+ "regression": null,
+ "route": {
+  "delta_focus": [],
+  "question": "Which operations does \"Transfers to the same account are refused\" affect?",
+  "reason": "nothing links rule:c5-no-self-transfer to the scenarios",
+  "route": "ask_human",
+  "router": "rules"
+ },
+ "scenarios": [],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 0,
+  "missed": 0,
+  "new": 0,
+  "quiet": 28,
+  "rerun": 0
+ }
+}

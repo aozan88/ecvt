@@ -601,6 +601,8 @@ def write_impact(args: argparse.Namespace) -> int:
         counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
         cost = (impact.usage or {}).get("cost_usd")
         print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
+        if into_flow:
+            graph.write(flow_dir / "graph.json")  # what the walk ran on, inferred links included (M6-T6)
         if flow:
             return _change_flow(args, record, impact, flow_dir)
         if into_flow:
@@ -624,8 +626,8 @@ def _replay(args: argparse.Namespace, scenarios: str | Path, base_url: str, out_
 
 def _prediction_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: Path) -> int:
     """`ecvt impact … --flow-dir` without URLs (M6-T5): the prediction as a flow — the
-    change, the route and the scenario set beside the impact, nothing replayed — so
-    the flow view and `ecvt report <flow>` can read it."""
+    change, the route, the scenario set and the graph beside the impact, nothing
+    replayed — so the flow view, the Domain Map and `ecvt report <flow>` can read it."""
     import shutil
 
     from agents.a01_manager.change_router import route_change

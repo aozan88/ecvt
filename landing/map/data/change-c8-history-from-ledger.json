@@ -1,0 +1,92 @@
+{
+ "change": {
+  "diffed": [],
+  "id": "c8-history-from-ledger",
+  "items": 1,
+  "kind": "integration",
+  "lines": [
+   {
+    "flag": null,
+    "n": 1,
+    "text": "Integration notice: from this release the transaction history comes from the"
+   },
+   {
+    "flag": null,
+    "n": 2,
+    "text": "ledger. The integration document is updated. The OpenAPI contract is unchanged"
+   },
+   {
+    "flag": null,
+    "n": 3,
+    "text": "(the history's response has no declared schema)."
+   }
+  ],
+  "title": "The transaction history moves to the ledger"
+ },
+ "elements": [
+  {
+   "changes": [],
+   "id": "rule:c8-history-from-ledger",
+   "kind": "rule",
+   "label": "c8-history-from-ledger",
+   "links": [],
+   "reached": false,
+   "scenarios": []
+  }
+ ],
+ "flow": "change-c8-history-from-ledger",
+ "impact": {
+  "cost_usd": null,
+  "mode": "rules-only",
+  "model": null,
+  "suspect": []
+ },
+ "quiet": [
+  "fz-01",
+  "fz-02",
+  "fz-03",
+  "fz-04",
+  "fz-05",
+  "fz-06",
+  "fz-07",
+  "fz-08",
+  "fz-09",
+  "fz-10",
+  "fz-11",
+  "fz-12",
+  "fz-13",
+  "fz-14",
+  "fz-15",
+  "fz-16",
+  "fz-17",
+  "fz-18",
+  "fz-19",
+  "fz-20",
+  "fz-21",
+  "fz-22",
+  "fz-23",
+  "fz-24",
+  "fz-25",
+  "fz-26",
+  "fz-27",
+  "fz-28"
+ ],
+ "regression": null,
+ "route": {
+  "delta_focus": [],
+  "question": "Which operations does \"The transaction history moves to the ledger\" affect?",
+  "reason": "nothing links rule:c8-history-from-ledger to the scenarios",
+  "route": "ask_human",
+  "router": "rules"
+ },
+ "scenarios": [],
+ "schema_version": "1.0",
+ "totals": {
+  "ambiguous": 0,
+  "invalidated": 0,
+  "missed": 0,
+  "new": 0,
+  "quiet": 28,
+  "rerun": 0
+ }
+}
