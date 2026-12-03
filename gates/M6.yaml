@@ -1,0 +1,118 @@
+# Gate G6 — M6 Change Impact v2 → v1.3.0 (ROADMAP.md)
+# Run: python scripts/gate_check.py M6 --format plain -v      (one check: --only G6-3)
+#
+# Five change kinds: api, config (v1), schema, decision, integration (v2). The
+# benchmark's business_rule change (c5) runs too. Paid checks carry
+# `requires_spend: [measurement]` (ADR 0031) and SKIP with spend off.
+# G6-2 waits for the private side (ADR 0032): it SKIPs until ECVT_PRIVATE_REPLAY
+# points at the aggregate rates that side wrote, so the gate stays INCOMPLETE.
+# G6-3b needs the private terms (ECVT_PRIVATE_TERMS in .env; never in the repo).
+gate: G6
+milestone: M6
+checks:
+  # --- G6 item 1: `ecvt impact` works on all five change kinds
+  - id: G6-1a
+    desc: "`ecvt impact --no-model` completes on all eight benchmark changes, five kinds; the walk reaches scenarios for api and schema ($0; config, decision and integration links come from the model, G6-1b)"
+    timeout: 300
+    cmd: |
+      out=$(mktemp -d); trap 'rm -rf $out' EXIT
+      for c in examples/wallet-api/changes/c[1-8]-*/; do   # sets v1 + v2 (changes/benchmark.yaml)
+        ecvt impact --change "$c" --scenarios examples/wallet-api/scenarios/frozen-v1.jsonl \
+          --no-model -o "$out/$(basename "$c").json" >/dev/null || exit 1
+      done
+      python -c "
+      import json, pathlib
+      done = [json.loads(p.read_text()) for p in pathlib.Path('$out').glob('*.json')]
+      assert len(done) == 8, f'{len(done)}/8 impacts written'
+      kinds = {d['kind'] for d in done}
+      assert kinds >= {'api', 'config', 'schema', 'decision', 'integration'}, kinds
+      reached = {d['kind'] for d in done if any(s['label'] != 'untouched' for s in d['scenarios'])}
+      assert reached >= {'api', 'schema'}, f'the walk reaches only {sorted(reached)}'
+      print(f'IMPACT 8/8 · kinds {len(kinds)} · walk reaches {sorted(reached)}')
+      "
+    expect_stdout: IMPACT 8/8
+
+  - id: G6-1b
+    desc: with the model, every change of every kind completes, and each of the five kinds selects at least one scenario in every run
+    requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
+    timeout: 5400
+    cmd: |
+      rm -rf artifacts/change-gate-v2
+      python scripts/change_benchmark.py --set all --out artifacts/change-gate-v2 --arm ecvt >/dev/null
+      python -c "
+      import json, pathlib, yaml
+      root = pathlib.Path('examples/wallet-api/changes')
+      kinds = {p.parent.name: yaml.safe_load(p.read_text())['kind'] for p in root.glob('*/change.yaml')}
+      runs = sorted(pathlib.Path('artifacts/change-gate-v2/ecvt').glob('run-*'))
+      bad, quiet = [], []
+      for run in runs:
+          selected = set()
+          for c, kind in kinds.items():
+              a = json.loads((run / c / 'answer.json').read_text())
+              mode = json.loads((run / c / 'impact.json').read_text())['mode'] if a['ok'] else None
+              if not a['ok'] or mode != 'rules+model':
+                  bad.append(f'{run.name}/{c}')
+              elif a['invalidated'] or a['rerun'] or a['ambiguous']:
+                  selected.add(kind)
+          quiet += [f'{run.name}/{k}' for k in ('api', 'config', 'schema', 'decision', 'integration') if k not in selected]
+      assert runs and not bad, f'not completed: {bad or \"no runs\"}'
+      assert not quiet, f'a kind selected nothing: {quiet}'
+      print(f'IMPACT WORKS {len(runs)} runs x {len(kinds)} changes, five kinds')
+      "
+    expect_stdout: IMPACT WORKS
+
+  # --- G6 item 2: IKYS change replay rates (private side, ADR 0032)
+  - id: G6-2
+    desc: the private change replay reports aggregate rates only (n >= 5 changes, selection P / R, no example)
+    requires_env: [ECVT_PRIVATE_REPLAY]
+    cmd: |
+      python -c "
+      import json, os
+      r = json.load(open(os.environ['ECVT_PRIVATE_REPLAY']))
+      assert set(r) <= {'n_changes', 'runs', 'selected_precision', 'selected_recall', 'catch_rate', 'cost_usd'}, \
+          f'only aggregate rates may leave the private side: {sorted(set(r))}'
+      assert r['n_changes'] >= 5 and r['selected_recall'] is not None and r['selected_precision'] is not None
+      print(f'RATES REPORTED n={r[\"n_changes\"]} · R {r[\"selected_recall\"]} · P {r[\"selected_precision\"]}')
+      "
+    expect_stdout: RATES REPORTED
+
+  # --- G6 item 3: no personal data, institution data or institution code
+  - id: G6-3a
+    desc: "leak check: the tracked tree (landing/ reports and Domain Map included) holds no personal data, internal host, marking, foreign copyright or grown private plugin"
+    timeout: 120
+    cmd: python scripts/privacy_check.py --path runs 2>&1 | tail -1
+    expect_stdout: PRIVACY CLEAN
+
+  - id: G6-3b
+    desc: the same check with the private terms (institution, people, hosts) set outside the repository
+    requires_env: [ECVT_PRIVATE_TERMS]
+    timeout: 120
+    cmd: |
+      out=$(python scripts/privacy_check.py --path runs)
+      case "$out" in *" 0 private term"*) echo "no private term read"; exit 1;; esac
+      echo "$out" | tail -1
+    expect_stdout: PRIVACY CLEAN
+
+  - id: G6-4
+    desc: the published Domain Map is what the code exports now
+    timeout: 300
+    cmd: python scripts/export_map.py --check && echo MAP CURRENT
+    expect_stdout: MAP CURRENT
+
+  - id: G6-5
+    desc: pytest green
+    timeout: 600
+    cmd: python -m pytest -q 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- G6 item 4: release
+  - id: G6-6
+    desc: CHANGELOG has a 1.3.0 section
+    cmd: grep -E "^## \[1\.3\.0\]" CHANGELOG.md
+    expect_stdout: "[1.3.0]"
+
+  - id: G6-7
+    desc: tag v1.3.0 exists on the remote
+    cmd: git ls-remote --tags origin "refs/tags/v1.3.0"
+    expect_stdout: refs/tags/v1.3.0

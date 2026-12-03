@@ -6,6 +6,19 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Gate G6** (`gates/M6.yaml`): `ecvt impact` on all eight benchmark changes and five
+  kinds (free: walk; paid: with the model, every kind selects a scenario in every run),
+  the private change replay's aggregate rates (waits, ADR 0032), the leak check, the
+  Domain Map being current, pytest, the 1.3.0 release.
+- **Leak check** (`scripts/privacy_check.py`, gate G6, ADR 0032): every tracked file,
+  `landing/`'s published reports and Domain Map included, plus any folder given with
+  `--path`. Finds e-mail addresses outside documentation domains, Turkish ID numbers
+  (checksum), TR IBANs (mod-97), mobile numbers, card numbers (Luhn), private IPs,
+  internal hosts, classification markings, foreign copyright lines and an institution
+  plugin grown past its stub. Private terms (institution, people, hosts) come from
+  `ECVT_PRIVATE_TERMS` (`.env`, a CI secret), are matched in contents and file paths,
+  and are reported by number, never by text. Exceptions live in `gates/privacy.yaml`,
+  each with its reason. Runs in CI.
 - **Domain Map** (M6-T6, ADR 0037): the graph a change was mapped on, in the browser.
   Filter by node type and edge confidence; "only what the change reaches" lays the
   impact out as a tree from the changed elements; clicking a scenario highlights the
