@@ -327,7 +327,7 @@ const STEP_NAMES = {
 };
 const CHAIN = ["generate", "execute", "evaluate", "report"];
 const MANAGER = ["intent", "domain_intel", "scenario_gen", "execution", "evaluation", "report"];
-const state = { auth: false, busy: false, selected: null, poll: null, tick: null, job: null, report: "business" };
+const state = { auth: false, busy: false, runs: true, selected: null, poll: null, tick: null, job: null, report: "business" };
 
 // --- theme -----------------------------------------------------------------
 const THEMES = ["auto", "light", "dark"];
@@ -409,8 +409,9 @@ function syncForm() {
   $("#cost-hint").textContent = manager
     ? "Manager: intent → plan → domain model → 3 stages, about 10× the chain (~$0.10)."
     : "Fixed chain: generate → execute → evaluate, about $0.01 per run.";
-  $("#run-btn").disabled = state.busy;
-  $("#run-btn").textContent = state.busy ? "A run is in progress…" : "Run";
+  $("#run-btn").disabled = state.busy || !state.runs;
+  $("#run-btn").textContent = !state.runs ? "Runs are off on this server" : state.busy ? "A run is in progress…" : "Run";
+  if (!state.runs) $("#cost-hint").textContent = "This server is read-only: starting a run would spend its owner's API budget, so it is switched off (spend.page_runs). Past runs, reports and change flows stay open.";
 }
 $("#manager").addEventListener("change", syncForm);
 $("#target").addEventListener("change", pickPlugin);
@@ -552,10 +553,10 @@ async function refreshHistory() {
 async function refreshHealth() {
   try {
     const h = await (await fetch("/health")).json();
-    state.auth = h.auth; state.busy = h.busy;
+    state.auth = h.auth; state.busy = h.busy; state.runs = h.runs !== false;
     const pill = $("#health");
     pill.className = "pill " + (h.busy ? "info" : "ok");
-    pill.textContent = h.busy ? "running" : "ready";
+    pill.textContent = h.busy ? "running" : h.runs === false ? "read-only" : "ready";
     $("#token-btn").hidden = !h.auth;
   } catch {
     $("#health").className = "pill bad"; $("#health").textContent = "offline";

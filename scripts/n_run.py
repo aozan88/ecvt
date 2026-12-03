@@ -31,6 +31,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from ecvt import cli
 from ecvt.reporting import build_report
+from ecvt.settings import gate
 
 
 def _run_dir(out_dir: Path, manager: bool) -> Path | None:
@@ -51,6 +52,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--scenario-model", help="a03's model for every run; the judge is unchanged.")
     p.add_argument("--base-url", help="Where the target runs (default: ecvt run's own).")
     args = p.parse_args(argv)
+    if not gate("measurement", "n_run (each run calls the model)"):
+        return 2
 
     baseline = Path(args.target) / "ground_truth.yaml"
     root = REPO_ROOT / "artifacts" / "nrun" / args.label

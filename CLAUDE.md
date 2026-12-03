@@ -28,6 +28,8 @@ an AI Quality Engineering Platform built with Claude Agent SDK + n8n.
 - `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` — agent evals (≥ 80%)
 - `python scripts/n_run.py --runs 3 --label <name> [--manager]` — catch rate min/median/max
 - `python scripts/gate_check.py M2 --format plain -v` — milestone gate
+- Paid runs are off by default (ADR 0031): measurements and the page's runs need
+  `spend.*` on in `ecvt-settings.local.yaml` or `ECVT_ALLOW_MEASUREMENT=1`.
 - Slash commands: `/test` (offline checks), `/review` (branch vs. ECVT rules),
   `/adr`, `/daily`, `/retro`
 

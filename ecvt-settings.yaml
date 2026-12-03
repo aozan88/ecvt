@@ -1,0 +1,22 @@
+# ECVT spend settings (ADR 0031). Committed defaults: nothing that costs the owner
+# money starts unless a setting allows it. Override on one machine in
+# ecvt-settings.local.yaml (gitignored), or with ECVT_ALLOW_PAGE_RUNS /
+# ECVT_ALLOW_MEASUREMENT=1.
+
+spend:
+  # POST /runs from the browser page or n8n may start a paid run. Off: the server
+  # is read-only (run history, reports, change flows).
+  page_runs: false
+  # Measurement scripts may make paid calls (benchmarks, grading, live evals).
+  # Off: only their free parts run (walk arm, offline evals).
+  measurement: false
+
+measurement:
+  # One invocation of a measurement script stops before it spends more than this.
+  max_usd: 20.0
+  change:            # scripts/change_benchmark.py, clean runs (M5-T7)
+    runs: 10         # per arm (ADR 0025: n >= 10 for a comparison)
+    opus_budget_usd: 1.0   # cap of each Claude Code + Opus session
+  injection:         # scripts/change_benchmark.py --inject (M5-T8)
+    ecvt_runs: 10
+    opus_runs: 2     # development; 3 when the measurement goes live

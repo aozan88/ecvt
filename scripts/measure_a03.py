@@ -32,6 +32,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredCallError, load_env
+from ecvt.settings import gate
 
 ARMS = ("spec-only", "with-domain-model")
 DEFAULT_SPEC = "examples/wallet-api/openapi.json"
@@ -152,6 +153,8 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     load_env()
+    if not gate("measurement", "measure_a03"):
+        return 2
     print(f"=== {args.label} · {args.arm} · {args.model} · {args.runs} runs", flush=True)
     summary = measure(args.runs, args.arm, args.model, args.spec, args.target, args.domain_model)
 
