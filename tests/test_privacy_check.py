@@ -46,7 +46,7 @@ def _rules(text, terms=()):
         ("tel " + "05" + "32 123 45 67", "phone"),
         ("card " + _card(), "card"),
         ("db at 10." + "20.30.40", "private_ip"),
-        ("host api." + "kurum.internal", "internal_host"),
+        ("host api.kurum." + "internal", "internal_host"),
         ("HİZMETE" + " ÖZEL belge", "marking"),
         ("Copyright" + " (c) 2019 Kurum A.Ş.", "copyright"),
     ],
@@ -101,7 +101,7 @@ def test_an_institution_plugin_stays_a_stub(tmp_path):
 def test_scan_reads_a_folder_outside_git_and_honours_the_allow_list(tmp_path):
     (tmp_path / "LICENSE").write_text("Copyright" + " (c) 2026 someone\n")
     (tmp_path / "report.md").write_text("owner: " + "ayse" + "@" + "kurum.com.tr\n")
-    (tmp_path / "blob.bin").write_bytes(b"\0" + b"05321234567")
+    (tmp_path / "blob.bin").write_bytes(b"\0" + b"0532" + b"1234567")
     found, read = pc.scan(
         list(tmp_path.iterdir()), tmp_path, config={**CONFIG, "private_plugins": {}}, terms=[]
     )

@@ -31,3 +31,5 @@ allow:
   - {path: LICENSE, rule: copyright, why: the project's own MIT licence}
   - {path: ecvt/vendor/LICENSE-cytoscape.txt, rule: copyright, why: vendored library licence (ADR 0037)}
   - {path: landing/map/vendor/LICENSE-cytoscape.txt, rule: copyright, why: its published copy}
+  - {path: scripts/privacy_check.py, rule: marking, why: the check's own list of markings}
+  - {path: scripts/privacy_check.py, rule: copyright, why: the check's own rule text}
