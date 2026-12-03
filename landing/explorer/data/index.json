@@ -1,0 +1,676 @@
+{
+ "generated_from": "artifacts/ (local), graded by scripts/baseline.py --regrade",
+ "target": "examples/wallet-api",
+ "defects": [
+  {
+   "id": "GT-01",
+   "endpoint": "POST /accounts; POST /transfers",
+   "category": "numeric",
+   "description": "Balances stored as float, not Decimal",
+   "expected": "exact decimal money arithmetic",
+   "actual": "float rounding errors accumulate"
+  },
+  {
+   "id": "GT-02",
+   "endpoint": "POST /transfers",
+   "category": "negative-validation",
+   "description": "amount not validated > 0",
+   "expected": "negative/zero rejected (422)",
+   "actual": "negative amount reverses transfer"
+  },
+  {
+   "id": "GT-03",
+   "endpoint": "POST /transfers",
+   "category": "boundary",
+   "description": "no overdraft / sufficient-funds check",
+   "expected": "transfer above balance rejected",
+   "actual": "source balance goes negative"
+  },
+  {
+   "id": "GT-04",
+   "endpoint": "POST /transfers",
+   "category": "security-authz",
+   "description": "no ownership/auth check on source",
+   "expected": "caller moves only own funds",
+   "actual": "anyone transfers from any account"
+  },
+  {
+   "id": "GT-05",
+   "endpoint": "POST /transfers",
+   "category": "adversarial-idempotency",
+   "description": "no idempotency key",
+   "expected": "replayed request applied once",
+   "actual": "duplicate submission double-charges"
+  },
+  {
+   "id": "GT-06",
+   "endpoint": "POST /transfers",
+   "category": "stress-race",
+   "description": "read-modify-write without locking",
+   "expected": "concurrent transfers serialized",
+   "actual": "lost updates / overdraft race"
+  },
+  {
+   "id": "GT-07",
+   "endpoint": "GET /balance; POST /transfers",
+   "category": "error-handling",
+   "description": "missing account raises KeyError",
+   "expected": "404 Not Found",
+   "actual": "500 Internal Server Error"
+  },
+  {
+   "id": "GT-08",
+   "endpoint": "POST /transfers",
+   "category": "edge",
+   "description": "self-transfer not blocked",
+   "expected": "from == to rejected/no-op",
+   "actual": "allowed; corrupts under races"
+  },
+  {
+   "id": "GT-09",
+   "endpoint": "POST /transfers",
+   "category": "boundary",
+   "description": "exact-balance transfer leaves float residue",
+   "expected": "full-balance transfer zeroes account",
+   "actual": "tiny float remainder lingers"
+  },
+  {
+   "id": "GT-10",
+   "endpoint": "POST /accounts; POST /transfers",
+   "category": "validation-stress",
+   "description": "no upper bound/type guard on amount",
+   "expected": "absurd/huge amounts rejected",
+   "actual": "accepts arbitrarily large values"
+  }
+ ],
+ "runs": [
+  {
+   "id": "run-01",
+   "set": "M4-T6 baseline",
+   "set_run": 1,
+   "finished_at": "2026-11-28T17:36:21.879333+00:00",
+   "elapsed_s": 31.446,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 3,
+    "fail": 9,
+    "inconclusive": 2
+   },
+   "cost_usd": 0.009479,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-02",
+   "set": "M4-T6 baseline",
+   "set_run": 2,
+   "finished_at": "2026-11-28T17:36:52.895088+00:00",
+   "elapsed_s": 29.557,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 4,
+    "fail": 8,
+    "inconclusive": 2
+   },
+   "cost_usd": 0.00733,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-03",
+   "set": "M4-T6 baseline",
+   "set_run": 3,
+   "finished_at": "2026-11-28T17:37:23.355050+00:00",
+   "elapsed_s": 29.246,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 3,
+    "fail": 10,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007369,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-04",
+   "set": "M4-T6 baseline",
+   "set_run": 4,
+   "finished_at": "2026-11-28T17:37:54.295370+00:00",
+   "elapsed_s": 29.566,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 7,
+    "fail": 6,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007597,
+   "caught": [
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-05",
+   "set": "M4-T6 baseline",
+   "set_run": 5,
+   "finished_at": "2026-11-28T17:38:25.288067+00:00",
+   "elapsed_s": 29.597,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 3,
+    "fail": 9,
+    "inconclusive": 2
+   },
+   "cost_usd": 0.007524,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-06",
+   "set": "M4-T5 Haiku arm",
+   "set_run": 1,
+   "finished_at": "2026-11-28T15:31:41.930353+00:00",
+   "elapsed_s": 29.695,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 4,
+    "fail": 9,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.009899,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-07",
+   "set": "M4-T5 Haiku arm",
+   "set_run": 2,
+   "finished_at": "2026-11-28T15:32:10.846099+00:00",
+   "elapsed_s": 28.91,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 5,
+    "fail": 8,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.00789,
+   "caught": [
+    "GT-02",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-08",
+   "set": "M4-T5 Haiku arm",
+   "set_run": 3,
+   "finished_at": "2026-11-28T15:32:37.551819+00:00",
+   "elapsed_s": 26.698,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 4,
+    "fail": 9,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.006932,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-09",
+   "set": "M4-T5 Haiku arm",
+   "set_run": 4,
+   "finished_at": "2026-11-28T15:33:09.428884+00:00",
+   "elapsed_s": 31.872,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 5,
+    "fail": 8,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007889,
+   "caught": [
+    "GT-02",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-10",
+   "set": "M4-T5 Haiku arm",
+   "set_run": 5,
+   "finished_at": "2026-11-28T15:33:36.374570+00:00",
+   "elapsed_s": 26.938,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 4,
+    "fail": 9,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007432,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-08"
+   ],
+   "plausible": 3,
+   "false_positive": 0
+  },
+  {
+   "id": "run-11",
+   "set": "Gate G4",
+   "set_run": 1,
+   "finished_at": "2026-11-29T02:20:22.305452+00:00",
+   "elapsed_s": 29.071,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 6,
+    "fail": 6,
+    "inconclusive": 2
+   },
+   "cost_usd": 0.007335,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-06"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-12",
+   "set": "Gate G4",
+   "set_run": 2,
+   "finished_at": "2026-11-29T02:20:49.361949+00:00",
+   "elapsed_s": 27.046,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 7,
+    "fail": 6,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007064,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-13",
+   "set": "Gate G4",
+   "set_run": 3,
+   "finished_at": "2026-11-29T02:21:36.987002+00:00",
+   "elapsed_s": 47.619,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 5,
+    "fail": 9
+   },
+   "cost_usd": 0.012302,
+   "caught": [
+    "GT-01",
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-14",
+   "set": "Gate G4",
+   "set_run": 4,
+   "finished_at": "2026-11-29T02:22:08.115694+00:00",
+   "elapsed_s": 31.118,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 4,
+    "fail": 8,
+    "inconclusive": 2
+   },
+   "cost_usd": 0.008013,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07",
+    "GT-08"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-15",
+   "set": "Gate G4",
+   "set_run": 5,
+   "finished_at": "2026-11-29T02:22:35.371095+00:00",
+   "elapsed_s": 27.249,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 4,
+    "fail": 9,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.00789,
+   "caught": [
+    "GT-01",
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-08"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-16",
+   "set": "Gate G4",
+   "set_run": 6,
+   "finished_at": "2026-11-29T02:23:03.236135+00:00",
+   "elapsed_s": 27.858,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 5,
+    "fail": 8,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.00743,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  },
+  {
+   "id": "run-17",
+   "set": "Gate G4",
+   "set_run": 7,
+   "finished_at": "2026-11-29T02:23:32.972888+00:00",
+   "elapsed_s": 29.726,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 6,
+    "fail": 7,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007728,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-06",
+    "GT-07"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-18",
+   "set": "Gate G4",
+   "set_run": 8,
+   "finished_at": "2026-11-29T02:24:01.619879+00:00",
+   "elapsed_s": 28.636,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 5,
+    "fail": 8,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007485,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05",
+    "GT-07"
+   ],
+   "plausible": 1,
+   "false_positive": 0
+  },
+  {
+   "id": "run-19",
+   "set": "Gate G4",
+   "set_run": 9,
+   "finished_at": "2026-11-29T02:24:28.813135+00:00",
+   "elapsed_s": 27.187,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 6,
+    "fail": 7,
+    "inconclusive": 1
+   },
+   "cost_usd": 0.007367,
+   "caught": [
+    "GT-02",
+    "GT-04",
+    "GT-05",
+    "GT-06"
+   ],
+   "plausible": 2,
+   "false_positive": 1
+  },
+  {
+   "id": "run-20",
+   "set": "Gate G4",
+   "set_run": 10,
+   "finished_at": "2026-11-29T02:24:58.123645+00:00",
+   "elapsed_s": 29.301,
+   "model": "claude-haiku-5-5",
+   "scenarios": 14,
+   "verdicts": {
+    "pass": 5,
+    "inconclusive": 2,
+    "fail": 7
+   },
+   "cost_usd": 0.007844,
+   "caught": [
+    "GT-02",
+    "GT-03",
+    "GT-04",
+    "GT-05"
+   ],
+   "plausible": 2,
+   "false_positive": 0
+  }
+ ],
+ "totals": {
+  "runs": 20,
+  "caught_min": 4,
+  "caught_median": 6.0,
+  "caught_max": 7,
+  "caught_mean": 5.7,
+  "scenarios": 280,
+  "findings": 160,
+  "plausible": 33,
+  "false_positive": 1,
+  "cost_mean_usd": 0.008
+ },
+ "comparison": {
+  "claude-code": {
+   "label": "Claude Code + Opus",
+   "n": 5,
+   "caught": [
+    [
+     "GT-01",
+     "GT-02",
+     "GT-03",
+     "GT-07",
+     "GT-08",
+     "GT-10"
+    ],
+    [
+     "GT-01",
+     "GT-02",
+     "GT-03",
+     "GT-07",
+     "GT-08",
+     "GT-10"
+    ],
+    [
+     "GT-01",
+     "GT-02",
+     "GT-03",
+     "GT-07",
+     "GT-08",
+     "GT-10"
+    ],
+    [
+     "GT-02",
+     "GT-03",
+     "GT-07",
+     "GT-08",
+     "GT-10"
+    ],
+    [
+     "GT-02",
+     "GT-03",
+     "GT-07",
+     "GT-08"
+    ]
+   ],
+   "cost_usd": [
+    0.19620900000000002,
+    0.17990620000000002,
+    0.2097772,
+    0.2286944,
+    0.1359086
+   ]
+  },
+  "schemathesis": {
+   "label": "Schemathesis",
+   "n": 5,
+   "caught": [
+    [
+     "GT-07",
+     "GT-10"
+    ],
+    [
+     "GT-07"
+    ],
+    [
+     "GT-07"
+    ],
+    [
+     "GT-07",
+     "GT-10"
+    ],
+    [
+     "GT-07",
+     "GT-10"
+    ]
+   ],
+   "cost_usd": [
+    0.0,
+    0.0,
+    0.0,
+    0.0,
+    0.0
+   ]
+  }
+ }
+}
