@@ -580,17 +580,91 @@ def write_impact(args: argparse.Namespace) -> int:
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model)  # fmt: skip
-        out = impact.write(args.out or f"runs/impact-{record.id}.json")
+        flow = bool(args.before_url or args.after_url)
+        if flow and not (args.before_url and args.after_url):
+            raise ValueError("--before-url and --after-url go together")
+        flow_dir = Path(args.flow_dir or f"runs/change-{record.id}")
+        out = impact.write(args.out or (flow_dir / "impact.json" if flow else f"runs/impact-{record.id}.json"))
+        counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
+        cost = (impact.usage or {}).get("cost_usd")
+        print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
+        if flow:
+            return _change_flow(args, record, impact, flow_dir)
     except StructuredCallError as exc:
         print(exc.explain("Could not map the impact"), file=sys.stderr)
         return 1
     except (StageError, GraphError, OSError, ValueError, KeyError) as exc:
         print(f"Could not map the impact: {exc}", file=sys.stderr)
         return 1
-    counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
-    cost = (impact.usage or {}).get("cost_usd")
-    print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
     return 0
+
+
+def _replay(args: argparse.Namespace, scenarios: str | Path, base_url: str, out_dir: Path) -> None:
+    """One `ecvt run` of an existing set against one version; rules only unless --judge."""
+    argv = ["run", "--target", args.target, "--scenarios", str(scenarios), "--base-url", base_url,
+            "--out-dir", str(out_dir), "--model", args.model, *([] if args.judge else ["--no-judge"])]  # fmt: skip
+    if run_chain(build_parser().parse_args(argv)) != 0:
+        raise StageError(f"the replay against {base_url} did not finish")
+
+
+def _change_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: Path) -> int:
+    """`ecvt impact ... --before-url --after-url` (M5-T6): change → impact → route →
+    replay the set on both versions → a07's diff, and the delta if asked for."""
+    from agents.a01_manager.change_router import route_change
+    from agents.a07_regression.agent import diff_runs, explain
+
+    record.write(flow_dir / "change.json")
+    decision = route_change(record, impact, router=args.router)
+    decision.write(flow_dir / "route.json")
+    print(f"route: {decision.route} ({decision.router}): {decision.reason}")
+    _replay(args, args.scenarios, args.before_url, flow_dir / "before")
+    _replay(args, args.scenarios, args.after_url, flow_dir / "after")
+    report = diff_runs(flow_dir / "before", flow_dir / "after",
+                       impact=impact.model_dump(mode="json"), change=record.id)  # fmt: skip
+    if args.explain:
+        report = explain(report, document=record.document, model=args.model)
+    report.write(flow_dir / "regression.json")
+    counts = ", ".join(f"{k}={v}" for k, v in report.counts.items())
+    print(f"regression: {counts}" + ("; ALARM: something newly fails" if report.alarm else ""))
+    if args.delta and decision.route == "generate_delta":
+        from agents.a03_scenario_generator.delta import generate_delta
+        from ecvt.schema import read_scenarios_jsonl
+
+        after_spec = {s.id: s.path for s in record.sources}.get("contract_after") or _spec_path(args.target)
+        delta, _ = generate_delta(spec_path=after_spec, target=args.target, record=record, impact=impact,
+                                  existing=read_scenarios_jsonl(args.scenarios), focus=decision.delta_focus,
+                                  model=args.model)  # fmt: skip
+        delta_path = write_scenarios_jsonl(flow_dir / "delta.jsonl", delta)
+        _replay(args, delta_path, args.after_url, flow_dir / "delta")
+        print(f"delta: {len(delta.scenarios)} new scenarios → {flow_dir / 'delta'}/")
+    print(f"→ {flow_dir}/")
+    return 0
+
+
+def write_regression(args: argparse.Namespace) -> int:
+    """`ecvt regression`: a07's diff of two replays of one scenario set."""
+    from agents.a07_regression.agent import diff_runs, explain
+    from ecvt.llm import StructuredCallError
+
+    try:
+        impact = json.loads(Path(args.impact).read_text(encoding="utf-8")) if args.impact else None
+        report = diff_runs(args.before, args.after, impact=impact)
+        if args.explain:
+            if not args.change:
+                raise ValueError("--explain needs --change: the document is what explains")
+            from ecvt.changes import ingest_change
+
+            report = explain(report, document=ingest_change(args.change).document, model=args.model)
+        out = report.write(args.out or Path(args.after) / "regression.json")
+    except StructuredCallError as exc:
+        print(exc.explain("Could not explain the regression"), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"Could not compare the runs: {exc}", file=sys.stderr)
+        return 1
+    counts = ", ".join(f"{k}={v}" for k, v in report.counts.items())
+    print(f"{out}: {counts}" + ("; ALARM: something newly fails" if report.alarm else ""))
+    return 2 if report.alarm and args.fail_on_alarm else 0
 
 
 def write_route(args: argparse.Namespace) -> int:
@@ -696,6 +770,28 @@ def build_parser() -> argparse.ArgumentParser:
     )
     impact.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For the link and interpret calls.")
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
+    flow = impact.add_argument_group(
+        "whole flow (M5-T6)", "with both URLs: route, replay the set on both versions, a07's diff"
+    )
+    flow.add_argument("--before-url", help="Where the system before the change runs.")
+    flow.add_argument("--after-url", help="Where the system after the change runs.")
+    flow.add_argument("--router", choices=("rules", "manager"), default="rules")
+    flow.add_argument("--judge", action="store_true", help="Grade the replays with the judge too.")
+    flow.add_argument("--explain", action="store_true", help="a07 explains the changes (one call).")
+    flow.add_argument("--delta", action="store_true", help="Generate and run the delta if routed so.")
+    flow.add_argument("--flow-dir", help="Where everything goes (default: runs/change-<id>/).")
+
+    regression = sub.add_parser(
+        "regression", help="Diff two replays of one scenario set, per scenario (a07, M5-T6)."
+    )
+    regression.add_argument("--before", required=True, help="Run directory before the change.")
+    regression.add_argument("--after", required=True, help="Run directory after the change.")
+    regression.add_argument("--impact", help="impact.json, to compare prediction with observation.")
+    regression.add_argument("--change", help="The change folder (needed for --explain).")
+    regression.add_argument("--explain", action="store_true", help="One model call: why it changed.")
+    regression.add_argument("--fail-on-alarm", action="store_true", help="Exit 2 if anything newly fails.")
+    regression.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
+    regression.add_argument("-o", "--out", help="Default: <after>/regression.json.")
 
     route = sub.add_parser(
         "route", help="Route a change: rerun_only, generate_delta or ask_human (M5-T4a)."
@@ -831,6 +927,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "delta":
         return write_delta(args)
+
+    if args.command == "regression":
+        return write_regression(args)
 
     if args.command != "run":
         parser.print_help()

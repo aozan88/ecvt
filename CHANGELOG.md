@@ -6,6 +6,16 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Regression agent a07** (M5-T6, ADR 0017): `ecvt regression --before <run> --after <run>`
+  compares two replays of one frozen scenario set per scenario — verdict, the action's
+  status codes and the probes' responses (run ids neutralised) — and alarms when
+  something newly fails. Given an impact answer it sets each prediction against what
+  was observed; `--explain` adds one model call that says why the changes happened.
+  `ecvt impact --change … --scenarios … --before-url … --after-url …` now runs the
+  whole flow: change → impact → route → replay on both versions → a07's diff
+  (`--delta` also generates and runs the delta). Rules-only smoke run: on c2 the
+  prediction matched the observation for all 28 scenarios; on c3 the walk-only impact
+  predicted nothing while the replay saw 18 scenarios respond differently.
 - **Delta generation** (M5-T5): `ecvt delta` asks a03 for new edge cases for one
   change only — given the API after the change, the change document and typed diff,
   the router's focus elements, and what the existing set already covers or no longer

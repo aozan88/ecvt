@@ -1,7 +1,20 @@
 {
-  "_comment": "DRAFT schema stub for regression. Iterate in Project 07.",
-  "regression_output": {
+  "_comment": "Generated shape of agent.build_explain_tool(); ids are the changed scenarios of one report.",
+  "regression_explanation": {
     "type": "object",
-    "properties": {}
+    "additionalProperties": false,
+    "required": ["summary", "scenarios"],
+    "properties": {
+      "summary": {"type": "string"},
+      "scenarios": {
+        "type": "array",
+        "items": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["id", "why"],
+          "properties": {"id": {"type": "string"}, "why": {"type": "string"}}
+        }
+      }
+    }
   }
 }
