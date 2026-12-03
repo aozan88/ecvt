@@ -9,7 +9,10 @@ tool — and writes one item per changed graph element:
 | `api`    | `added` / `removed`                | operation, entity or attribute       |
 | `api`    | `type` / `required` / `enum`       | attribute (schema field or parameter)|
 | `config` | `added` / `removed` / `value`      | config key                           |
-| either   | `unsupported`                      | nearest enclosing element, if any    |
+| `schema` | `added` / `removed` / `renamed`    | table (entity) or column (attribute) |
+| `schema` | `type` / `required` / `default`    | column                               |
+| `schema` | `primary_key` / `unique` / `reference` / `check` | column, or the table if the constraint spans several |
+| any      | `unsupported`                      | nearest enclosing element, if any    |
 
 `element` is a node id of the domain graph (ADR 0028), so the impact mapper (M5-T4)
 starts its walk from it. Both sides are read through the same adapters that build
@@ -17,13 +20,16 @@ the graph, so the diff and the graph cannot disagree on names.
 
 Nothing is dropped silently: every difference between the two documents that no
 typed item explains — a summary, a response code, a constraint, a default — becomes
-an `unsupported` item with its JSON Pointer. A change with neither contract nor
-settings (a business rule) gets no items; its document is all there is, and reading
+an `unsupported` item with its JSON Pointer. A schema change (M6-T1, ADR 0033) is
+read from DDL or Alembic migrations by `ecvt.adapters.sql`; a statement it does not
+model is an `unsupported` item with the statement's text. A change with no contract,
+settings or schema (a business rule) gets no items; its document is all there is, and reading
 it is the model's part of M5-T4.
 """
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any, Literal
@@ -33,18 +39,29 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ecvt.adapters.api import APIAdapter
 from ecvt.adapters.config import ConfigAdapter
+from ecvt.adapters.sql import (
+    CONSTRAINT_CHANGE,
+    Constraint,
+    Schema,
+    Table,
+    attribute_id,
+    build_schema,
+    column_attrs,
+    entity_id,
+)
 from ecvt.graph import Graph, Node, Source, pointer
 
 SCHEMA_VERSION = "1.0"
-ChangeKind = Literal["api", "config", "business_rule"]
-ItemChange = Literal["added", "removed", "type", "required", "enum", "value", "unsupported"]
+ChangeKind = Literal["api", "config", "schema", "business_rule"]
+ItemChange = Literal["added", "removed", "renamed", "type", "required", "enum", "value", "default",
+                     "primary_key", "unique", "reference", "check", "unsupported"]  # fmt: skip
 TYPED = ("type", "required", "enum")  # attribute properties ADR 0027 models
 
 
 class ChangeItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["api", "config"]
+    kind: Literal["api", "config", "schema"]
     element: str | None = Field(description="Graph node id; for `unsupported`, the nearest one.")
     change: ItemChange
     before: Any = None
@@ -55,7 +72,7 @@ class ChangeItem(BaseModel):
 class ChangeSource(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    id: str  # contract_before | contract_after | config_before | config_after
+    id: str  # contract_|config_ before/after; schema_before|after|migration[_N]
     path: str
     sha256: str
 
@@ -68,7 +85,7 @@ class ChangeRecord(BaseModel):
     kind: ChangeKind
     title: str
     document: str
-    diffed: list[Literal["contract", "config"]] = Field(default_factory=list)
+    diffed: list[Literal["contract", "config", "schema"]] = Field(default_factory=list)
     sources: list[ChangeSource] = Field(default_factory=list)
     items: list[ChangeItem] = Field(default_factory=list)
 
@@ -212,6 +229,101 @@ def diff_config(before: str | Path, after: str | Path) -> list[ChangeItem]:
     return items
 
 
+def _column_shape(table: Table, name: str) -> dict[str, Any]:
+    return {k: v for k, v in column_attrs(table, table.columns[name]).items() if v not in (None, False)}
+
+
+def _constraint_items(bt: Table, at: Table, renamed: dict[str, str], new_cols: set[str],
+                      gone_cols: set[str]) -> list[ChangeItem]:  # fmt: skip
+    """Constraints added or removed, compared in the before table's column names
+    (which also name the element). One on a single added or removed column is part
+    of that column's item."""
+
+    def in_before_names(c: Constraint) -> Constraint:
+        return Constraint(c.kind, tuple(renamed.get(x, x) for x in c.columns), c.detail, c.name)
+
+    before = {c.key(): c for c in bt.constraints}
+    after = {in_before_names(c).key(): c for c in at.constraints}
+    items = []
+    for key in sorted(set(before) ^ set(after)):
+        b, a = before.get(key), after.get(key)
+        con, table = (a, at) if a is not None else (b, bt)
+        if len(con.columns) == 1 and con.columns[0] in (new_cols if a is not None else gone_cols):
+            continue
+        cols = in_before_names(con).columns if a is not None else con.columns
+        element = attribute_id(bt.name, cols[0]) if len(cols) == 1 else entity_id(bt.name)
+        ptr = pointer("tables", table.name, "constraints", con.name or f"{con.kind}({','.join(con.columns)})")
+        items.append(_item("schema", element, CONSTRAINT_CHANGE[con.kind], b and b.shape(), a and a.shape(), ptr))
+    return items
+
+
+def _table_items(bt: Table | None, at: Table | None) -> list[ChangeItem]:
+    if bt is None or at is None:
+        t = at or bt
+        change = "added" if bt is None else "removed"
+        shape = {"columns": sorted(t.columns)}
+        items = [_item("schema", entity_id(t.name), change, None if bt is None else shape,
+                       shape if bt is None else None, pointer("tables", t.name))]  # fmt: skip
+        for name in sorted(t.columns):
+            s = _column_shape(t, name)
+            items.append(_item("schema", attribute_id(t.name, name), change, None if bt is None else s,
+                               s if bt is None else None, pointer("tables", t.name, "columns", name)))  # fmt: skip
+        return items
+    items = []
+    if at.name != bt.name:
+        items.append(_item("schema", entity_id(bt.name), "renamed", bt.name, at.name, pointer("tables", at.name)))
+    by_origin = {(c.origin or c.name): c for c in at.columns.values()}
+    renamed = {c.name: c.origin for c in at.columns.values() if c.origin and c.origin != c.name}
+    new_cols = {c.name for o, c in by_origin.items() if o not in bt.columns}
+    gone_cols = {n for n in bt.columns if n not in by_origin}
+    for origin in sorted(set(bt.columns) | set(by_origin)):
+        bc, ac = bt.columns.get(origin), by_origin.get(origin)
+        if bc is None or ac is None:
+            t, name = (at, ac.name) if bc is None else (bt, bc.name)
+            change = "added" if bc is None else "removed"
+            s = _column_shape(t, name)
+            items.append(_item("schema", attribute_id(t.name, name), change, None if bc is None else s,
+                               s if bc is None else None, pointer("tables", t.name, "columns", name)))  # fmt: skip
+            continue
+        element, ptr = attribute_id(bt.name, bc.name), pointer("tables", at.name, "columns", ac.name)
+        if ac.name != bc.name:
+            items.append(_item("schema", element, "renamed", bc.name, ac.name, ptr))
+        b_attrs, a_attrs = column_attrs(bt, bc), column_attrs(at, ac)
+        for prop in ("type", "required", "default"):
+            if b_attrs[prop] != a_attrs[prop]:
+                items.append(_item("schema", element, prop, b_attrs[prop], a_attrs[prop], ptr))
+    return items + _constraint_items(bt, at, renamed, new_cols, gone_cols)
+
+
+def diff_schema(before: list[Path], *, after: list[Path] | None = None,
+                migration: list[Path] | None = None) -> list[ChangeItem]:  # fmt: skip
+    """Typed items for two schema states. The before state is `before` applied in
+    order; the after state is either `after` (a snapshot, read the same way) or
+    `migration` applied to the before state, which is the only way a rename is
+    seen as one rather than as a removal and an addition. An item on something
+    that existed before names it as it was (the node the impact walk starts from);
+    an added one, as it is now."""
+    if (after is None) == (migration is None):
+        raise ValueError("a schema change names either `after` or `migration`")
+    old: Schema = build_schema(before).baseline()
+    new = build_schema(migration, start=copy.deepcopy(old)) if migration else build_schema(after)
+    new_by_origin = {(t.origin or t.name): t for t in new.tables.values()}
+    items: list[ChangeItem] = []
+    for origin in sorted(set(old.tables) | set(new_by_origin)):
+        items += _table_items(old.tables.get(origin), new_by_origin.get(origin))
+    seen = {u.text for u in old.unsupported}
+    known = set(old.tables) | set(new.tables)
+    for u in new.unsupported:
+        if u.text not in seen:
+            element = entity_id(u.table) if u.table in known else None
+            items.append(_item("schema", element, "unsupported", None, u.text, pointer("statements", u.at)))
+    return items
+
+
+def _paths(folder: Path, value: Any) -> list[Path]:
+    return [folder / p for p in ([value] if isinstance(value, str) else list(value or []))]
+
+
 # ------------------------------------------------------------------ a change folder
 
 
@@ -232,5 +344,19 @@ def ingest_change(change_dir: str | Path, *, root: str | Path | None = None) -> 
             src = Source.of_file(f"{side}_{label}", side, path.resolve(), root)
             record.sources.append(ChangeSource(id=src.id, path=src.path, sha256=src.sha256))
         record.items.extend(differ(before, after))
+    if data.get("schema"):
+        block = data["schema"]
+        unknown = set(block) - {"before", "after", "migration"}
+        if unknown:
+            raise ValueError(f"schema: unknown key(s) {sorted(unknown)}; use before + after or migration")
+        files = {k: _paths(folder, block.get(k)) for k in ("before", "after", "migration")}
+        record.diffed.append("schema")
+        for label, paths in files.items():
+            for i, path in enumerate(paths):
+                sid = f"schema_{label}" + (f"_{i + 1}" if len(paths) > 1 else "")
+                src = Source.of_file(sid, "schema", path.resolve(), root)
+                record.sources.append(ChangeSource(id=src.id, path=src.path, sha256=src.sha256))
+        record.items.extend(diff_schema(files["before"], after=files["after"] or None,
+                                        migration=files["migration"] or None))  # fmt: skip
     record.items.sort(key=lambda i: (i.kind, i.element or "", i.change, i.pointer))
     return record
