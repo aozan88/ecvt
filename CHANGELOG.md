@@ -6,6 +6,14 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Change measurement harness** (M5-T7, ADR 0025 tier 4): `scripts/change_benchmark.py`
+  runs three arms on the five wallet-api changes from the same input — the change
+  document, the contract or settings before and after, the frozen set — and scores
+  them against the labels: `walk` (impact without a model, $0), `ecvt` (impact with
+  the model, rule router, a03 delta) and `opus` (one isolated Claude Code + Opus
+  session, Read only, $1 cap). Selection precision/recall per class by code; recall of
+  the labelled new edge cases by one judge for every arm; cost per run; min / median /
+  max over runs. Walk arm (deterministic): selection P 0.26 / R 0.24, no new cases.
 - **Regression agent a07** (M5-T6, ADR 0017): `ecvt regression --before <run> --after <run>`
   compares two replays of one frozen scenario set per scenario — verdict, the action's
   status codes and the probes' responses (run ids neutralised) — and alarms when

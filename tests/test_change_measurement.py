@@ -1,0 +1,112 @@
+"""M5-T7 measurement harness (scripts/change_benchmark.py): scoring by code, the judge
+step faked, the walk arm live at $0, and the Opus arm's input free of the answers."""
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+import yaml
+
+from tests.test_scenario_generator import FakeClient, FakeToolUse
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+@pytest.fixture(scope="module")
+def cb():
+    spec = importlib.util.spec_from_file_location(
+        "change_benchmark", ROOT / "scripts" / "change_benchmark.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_selection_counts_leave_labelled_ambiguous_out(cb):
+    labels = {
+        "invalidated": [{"id": "a"}, {"id": "b"}],
+        "rerun": [{"id": "c"}],
+        "ambiguous": [{"id": "z"}],
+    }
+    answer = {"invalidated": ["a", "z"], "rerun": ["b", "d"]}
+    counts = cb.selection_counts(answer, labels)
+    assert counts["invalidated"] == {"tp": 1, "fp": 0, "fn": 1}
+    assert counts["rerun"] == {"tp": 0, "fp": 2, "fn": 1}
+    # b counted as selected even though its class is wrong; z is in neither side
+    assert counts["selected"] == {"tp": 2, "fp": 1, "fn": 1}
+
+
+def _match(pairs):
+    return FakeToolUse(name="match_cases", input={"matches": [
+        {"id": i, "reason": "r", "candidate": c} for i, c in pairs]})  # fmt: skip
+
+
+def test_grade_new_corrects_a_case_matched_twice(cb):
+    labelled = [
+        {"id": "n1", "element": "e", "description": "d1"},
+        {"id": "n2", "element": "e", "description": "d2"},
+    ]
+    proposed = [{"title": "t0", "description": "x"}, {"title": "t1", "description": "y"}]
+    client = FakeClient([_match([("n1", 0), ("n2", 0)]), _match([("n1", 0), ("n2", -1)])])
+    grade = cb.grade_new(labelled, proposed, client=client)
+    assert grade["matches"] == {"n1": 0, "n2": None}
+    assert len(client.messages.calls) == 2
+
+
+def test_grade_new_makes_no_call_when_nothing_was_proposed(cb):
+    grade = cb.grade_new(
+        [{"id": "n1", "element": "e", "description": "d"}], [], client=FakeClient([])
+    )
+    assert grade == {"matches": {"n1": None}, "cost_usd": 0.0}
+
+
+def test_a_perfect_answer_scores_one(cb, tmp_path):
+    for cid in cb.change_ids():
+        t = cb.truth(cid)
+        answer = {
+            k: [x["id"] for x in t.get(k) or []] for k in ("invalidated", "rerun", "ambiguous")
+        }
+        cb._write(
+            tmp_path / cid / "answer.json", {**answer, "new": t["new"], "ok": True, "cost_usd": 0.5}
+        )
+        cb._write(tmp_path / cid / "grade.json", {"matches": {n["id"]: i for i, n in enumerate(t["new"])},
+                                                  "cost_usd": 0.01})  # fmt: skip
+    s = cb.score_run(tmp_path)
+    assert s["selected"]["precision"] == s["selected"]["recall"] == 1.0
+    assert s["invalidated"]["recall"] == s["rerun"]["recall"] == 1.0
+    assert s["new_recall"] == 1.0 and s["bug_cases"] == 5 and s["cost_usd"] == 2.5
+
+
+def test_walk_arm_at_no_cost(cb, tmp_path):
+    answer = cb.arm_walk("c2-history-endpoint", tmp_path)
+    assert answer["invalidated"] == ["fz-02", "fz-13", "fz-16", "fz-22", "fz-28"]
+    assert answer["new"] == [] and answer["cost_usd"] == 0.0
+    assert (tmp_path / "impact.json").exists()
+
+
+@pytest.mark.parametrize("cid", ["c1-idempotency-key", "c3-transfer-fee", "c5-no-self-transfer"])
+def test_opus_workdir_holds_only_the_change_input(cb, cid):
+    work = cb._opus_workdir(cid)
+    try:
+        files = sorted(str(p.relative_to(work)) for p in work.rglob("*") if p.is_file())
+        assert "change.md" in files and "scenarios.jsonl" in files
+        assert not any(f.endswith(("truth.yaml", ".py", "change.yaml")) for f in files)
+        data = yaml.safe_load(
+            (ROOT / "examples/wallet-api/changes" / cid / "change.yaml").read_text()
+        )
+        assert data["document"].strip() in (work / "change.md").read_text()
+        for side in ("contract", "config"):
+            if data.get(side):
+                assert {f.split("/")[0] for f in files} >= {"before", "after"}
+    finally:
+        import shutil
+
+        shutil.rmtree(work)
+
+
+def test_json_object_takes_the_answer_after_prose(cb):
+    text = 'Here it is.\n{"invalidated": ["fz-01"], "rerun": [], "ambiguous": [], "new": []}'
+    assert cb._json_object(text)["invalidated"] == ["fz-01"]
+    assert cb._json_object("no json") is None
+    assert json.loads(json.dumps(cb.judge_tool(["n1"], 3)))["strict"] is True
