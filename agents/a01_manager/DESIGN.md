@@ -126,3 +126,17 @@ def run(stage_input: dict) -> dict
 ## 8. Doğrulananlar (bu oturumda, LLM'siz)
 
 State makinesi stub runner'larla test edildi: sıra dışı çağrı bloklanıyor, sahte `completed` reddediliyor, retryable hata tam 2 deneme sonra bloklanıyor, upstream artefakt yolları doğru aktarılıyor, `finalize_guard` yarım kalan run'ı kapatıyor, hook main thread ve yanlış subagent'ı reddediyor, üretilen state'ler şemaya uyuyor. `tools.json`, state şeması ve prompt örnekleri JSON Schema ile doğrulandı.
+
+## 9. Change router (M5-T4a)
+
+Değişiklik kaydı + impact cevabı → `rerun_only` / `generate_delta` / `ask_human`
+(`change_router.py`, `ecvt route`). İki router, aynı çıktı (`route.json`):
+
+| Router | Karar | Not |
+|---|---|---|
+| `rules` (varsayılan) | kod: `ambiguous` veya hiçbir şeye bağlanamayan değişiklik → `ask_human`; `invalidated` veya davranış değişikliği → `generate_delta`; aksi → `rerun_only` | $0, deterministik |
+| `manager` | tek strict çağrı (`router_prompt.md`, planner tarzı, ADR 0020): rota, gerekçe, soru, `delta_focus` (kapalı liste) | listeleri (`rerun`, `invalidated`, `ambiguous`) kod doldurur |
+
+Karşılaştırma `scripts/route_benchmark.py` ile eşli: her koşuda impact bir kez,
+iki router aynı cevabı yönlendirir; n ≥ 10 (ADR 0025). Manager ortalamada kazanmazsa
+`rules` varsayılan kalır. Statik pipeline (`ecvt run`) değişmez.
