@@ -1,0 +1,21 @@
+# Labelled answer for change c2 (M5-T1). Written from change.yaml alone, before any run.
+# NEVER given to an agent (principle 3). Scenario ids: ../../scenarios/frozen-v1.jsonl;
+# a scenario not listed is untouched. Classes: README.md.
+change: c2-history-endpoint
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated:
+  - {id: fz-02, reason: "Its probe reads GET /accounts/{acct}/transactions, which is removed."}
+  - {id: fz-13, reason: "Both probes read the removed history path."}
+  - {id: fz-16, reason: "Its probe reads the removed history path."}
+  - {id: fz-22, reason: "Its action reads the removed history path."}
+  - {id: fz-28, reason: "Its action reads the removed history path."}
+rerun: []
+ambiguous: []
+new:
+  - {id: c2-n1, element: "GET /transactions", description: "After a transfer, GET /transactions?account_id= lists it for both the source and the destination."}
+  - {id: c2-n2, element: "GET /transactions account_id", description: "An account_id that does not exist is answered with 404.", reveals: c2-b1}
+  - {id: c2-n3, element: "GET /transactions account_id", description: "A request without account_id is refused with 422."}
+  - {id: c2-n4, element: "GET /accounts/{account_id}/transactions", description: "The removed path is no longer served (404)."}
+bugs:
+  - {id: c2-b1, element: "GET /transactions account_id", description: "An unknown account_id is not reported as missing", expected: "404", actual: "200 with an empty list"}
+known_defects: {}

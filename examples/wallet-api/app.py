@@ -4,10 +4,26 @@ ECVT demo target — a deliberately buggy fintech wallet API.
 ⚠️ DELIBERATE BUGS — DO NOT FIX. See ground_truth.yaml.
 This exists to be validated by ECVT, not to be correct.
 """
-from fastapi import FastAPI
+import math
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+import yaml
+from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel
 
 app = FastAPI(title="Wallet API (buggy demo)")
+
+# Operator settings (M5 change benchmark, changes/c3-*, changes/c4-*). At the
+# defaults in config.yaml both are off and the API behaves exactly as before.
+# Their code paths carry the defects a change introduces — see each change's
+# truth.yaml; inactive until a config turns them on.
+CONFIG = yaml.safe_load(
+    Path(os.environ.get("WALLET_CONFIG", Path(__file__).with_name("config.yaml"))).read_text()
+) or {}
+FEE_PCT = float(CONFIG.get("transfer_fee_pct") or 0)
+DAILY_LIMIT = CONFIG.get("daily_transfer_limit")
 
 accounts: dict[str, dict] = {}       # id -> {"owner": str, "balance": float}
 transactions: list[dict] = []
@@ -50,15 +66,22 @@ def transfer(body: TransferIn):
     # BUG GT-03: no overdraft check — balance goes negative
     # BUG GT-08: self-transfer (from == to) not blocked
     # BUG GT-06: read-modify-write, no lock — race under concurrency
-    src["balance"] = src["balance"] - body.amount   # BUG GT-09: float residue
+    if DAILY_LIMIT is not None:
+        day = datetime.now(UTC).date().isoformat()
+        spent = sum(t["amount"] for t in transactions
+                    if t["from"] == body.from_account and t.get("day") == day)
+        if spent >= DAILY_LIMIT:     # change bug C4-B1: ignores this transfer's amount
+            raise HTTPException(422, "daily transfer limit reached")
+    fee = math.floor(body.amount * FEE_PCT) / 100 if FEE_PCT else 0  # change bug C3-B1
+    src["balance"] = src["balance"] - body.amount - fee   # BUG GT-09: float residue
     dst["balance"] = dst["balance"] + body.amount
     txn = {"from": body.from_account, "to": body.to_account, "amount": body.amount}
-    transactions.append(txn)
+    transactions.append({**txn, "day": datetime.now(UTC).date().isoformat()})
     return {"status": "ok", **txn,
             "from_balance": src["balance"], "to_balance": dst["balance"]}
 
 
 @app.get("/accounts/{account_id}/transactions")
 def list_transactions(account_id: str):
-    return [t for t in transactions
+    return [{k: t[k] for k in ("from", "to", "amount")} for t in transactions
             if t["from"] == account_id or t["to"] == account_id]

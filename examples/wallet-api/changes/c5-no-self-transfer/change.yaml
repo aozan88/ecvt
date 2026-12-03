@@ -1,0 +1,14 @@
+# Change c5 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c5-no-self-transfer
+kind: business_rule
+title: Transfers to the same account are refused
+document: |
+  Decision record, payments team.
+  Context: the API accepted a transfer whose source and destination are the same
+  account; the contract did not say whether it should.
+  Decision: a transfer whose `from_account` equals its `to_account` is refused with
+  422, whatever the amount. A refused self-transfer changes nothing: no balance
+  changes and no entry is added to the transaction history.
+  The OpenAPI contract is unchanged.
+run:
+  app: app.py            # uvicorn app:app --app-dir examples/wallet-api/changes/c5-no-self-transfer

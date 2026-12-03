@@ -1,0 +1,3 @@
+# AFTER-STATE of change c4-daily-limit (M5 change benchmark). Before: ../../config.yaml
+transfer_fee_pct: 0          # percent of each transfer charged to the source
+daily_transfer_limit: 500    # most a source account may send per UTC day; null = no limit

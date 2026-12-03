@@ -1,0 +1,15 @@
+# Change c2 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c2-history-endpoint
+kind: api
+title: Transaction history moves to GET /transactions?account_id=
+document: |
+  Release note, Wallet API.
+  GET /accounts/{account_id}/transactions is removed. An account's history is read
+  from GET /transactions?account_id={account_id}. The `account_id` query parameter
+  is required; a request without it is refused with 422. An account_id that does
+  not exist is answered with 404. The entries keep their shape: from, to, amount.
+contract:
+  before: ../../openapi.json
+  after: openapi.json
+run:
+  app: app.py            # uvicorn app:app --app-dir examples/wallet-api/changes/c2-history-endpoint

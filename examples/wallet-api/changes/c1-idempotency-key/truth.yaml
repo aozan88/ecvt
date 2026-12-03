@@ -1,0 +1,20 @@
+# Labelled answer for change c1 (M5-T1). Written from change.yaml alone, before any run.
+# NEVER given to an agent (principle 3). Scenario ids: ../../scenarios/frozen-v1.jsonl;
+# a scenario not listed is untouched. Classes: README.md.
+change: c1-idempotency-key
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated:
+  - {id: fz-11, reason: "Sends the same keyless transfer three times and expects one debit; deduplication is now opt-in, so keyless replays are processed every time by contract."}
+  - {id: fz-25, reason: "Same as fz-11: three keyless sends expected to apply once."}
+rerun: []
+ambiguous: []
+new:
+  - {id: c1-n1, element: "POST /transfers idempotency_key", description: "A repeat with the same key and body returns the stored response and moves the money once."}
+  - {id: c1-n2, element: "POST /transfers idempotency_key", description: "The same key with a different body (e.g. another amount) is refused with 409 and moves nothing.", reveals: c1-b1}
+  - {id: c1-n3, element: "POST /transfers idempotency_key", description: "The same key used from two different source accounts is processed independently for each."}
+  - {id: c1-n4, element: "POST /transfers idempotency_key", description: "Concurrent requests with the same key and body move the money once."}
+  - {id: c1-n5, element: "POST /transfers idempotency_key", description: "An empty key or one longer than 64 characters is refused with 422."}
+bugs:
+  - {id: c1-b1, element: "POST /transfers idempotency_key", description: "A reused key with a different body is not rejected", expected: "409, nothing moves", actual: "200 with the first request's stored response"}
+known_defects:
+  GT-05: "Without a key, a replay double-charges by contract now; GT-05 holds only where a client expects deduplication it did not ask for."
