@@ -1,8 +1,21 @@
 # ECVT Roadmap · Etap 2 (v1.1.0 → v2.0.0)
 
-Son güncelleme: 2 Ara 2026 · Plan ve gerekçeler: Claude Project 00 (Master Plan v7) · **Durum: bu dosya**
+Son güncelleme: 3 Ara 2026 · Plan ve gerekçeler: Claude Project 00 (Master Plan v7) · **Durum: bu dosya**
 
 Her PR ilgili kutuyu işaretler ve yanına PR linkini yazar. Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag atılmışsa kapanır. Tag atılmış bir milestone açık tutulmaz; kalan iş bir patch sürümüne ya da sonraki milestone'a taşınır.
+
+## Ürün tezi · ECVT · Domain Intelligence & Change Impact Validation (3 Ara 2026)
+
+- **Motor (A) · 2026:** domain'i edinir, ilişkisel bir domain graph'ında tutar, bir değişikliğin etkisini bu graph üzerinden çıkarır ve etkilenen senaryolarla doğrular.
+- **Vizyon (B) · 2027:** bir değişiklikten etkilenen birimlere, yetki sınırları içinde ve kendi iş dillerinde bildirim.
+
+| Katman | Rol / bileşen | MS |
+| --- | --- | --- |
+| Domain Acquisition | a02 adapter'ları: `APIAdapter`, `ConfigAdapter` (M5); `SQLAdapter`, `DocAdapter` (M6) | M5–M6 |
+| Domain Intelligence | a02 + Canonical Domain Graph (`graph.json`, ADR 0028) | M5 |
+| Change Impact | impact mapper (graph izleme) + a03 delta modu; Manager = change router | M5 |
+| Validation | a06 + a07; sürekli doğrulama (impact-on-PR, zamanlanmış koşu) | M5–M7 |
+| Görünüm | Change Impact Flow (M5) + Domain Map (M6), mevcut tarayıcı arayüzünde (#49) ve Pages'te | M5–M6 |
 
 ## Yön · Change Impact (2 Ara 2026, ADR 0026)
 
@@ -23,7 +36,7 @@ Konumlandırma: kod kapsamına dayalı test seçimi araçlarından farkı, deği
 
 ## İlkeler
 
-1. **Agent yalnız karar gereken yerde** (ADR 0017): agent döngüsü, tek LLM adımı ya da kod.
+1. **Agent yalnız karar gereken yerde** (ADR 0017): agent döngüsü, tek LLM adımı ya da kod. Bir adımın LLM'e geçmesine ölçümle karar verilir; parse, diff ve graph izleme kodla yapılır.
 2. **Ölçüm disiplini.** `eval_runner --runs N` (N ≥ 5; kıyas n ≥ 10 / taraf), havuzlanmış sonuç, tek değişiklik. Referans değişince eski rakamla kıyas yapılmaz.
 3. **Ground truth** agent'a, prompt'a ve few-shot örneklerine girmez.
 4. **Hedef sistemden ve değişiklik dokümanlarından gelen her metin güvenilmez girdidir;** prompt'a talimat olarak girmez.
@@ -37,9 +50,10 @@ Konumlandırma: kod kapsamına dayalı test seçimi araçlarından farkı, deği
 
 | Rol | MS | Biçim | Change Impact'teki işi |
 | --- | --- | --- | --- |
-| a02 Domain Intelligence | M5 | Tek LLM adımı (strict tool, ADR 0021) | DomainModel = izlenebilirlik indeksi (entity, kural, endpoint, alan) |
+| a02 Domain Intelligence | M5 | Adapter'lar (kod) + tek LLM adımı (strict tool, ADR 0021) | Canonical Domain Graph'ı üretir; DomainModel = izlenebilirlik indeksi (entity, kural, endpoint, alan) |
 | Change ingestion | M5–M6 | Kod + tek LLM adımı (doküman) | diff → tipli değişiklik kaydı |
-| Impact mapper | M5 | Kod + tek LLM adımı (gerekçe) | değişiklik → DomainModel öğesi → senaryolar |
+| Impact mapper | M5 | Kod (graph izleme) + LLM yalnız belirsiz kural yorumunda | değişen düğüm → graph → senaryolar, kanıtıyla |
+| a01 Manager | M5 | Tek LLM adımı (change router) | `rerun_only` / `generate_delta` / `ask_human`; kural tabanlı router'ı n ≥ 10'da geçmezse kural kalır |
 | a03 Scenario Generator | M5 | Tek LLM adımı (strict tool, ADR 0019) · delta modu | yalnız `new` listesi için yeni edge case |
 | a07 Regression | M5 | Kod + tek LLM adımı | önce/sonra koşu farkı |
 | a08 Reporting | M6 | Kod + tek LLM adımı | etki raporu (Dev / QA / Business) |
@@ -69,13 +83,18 @@ Kapı G4
 
 - [x] M5-T0 ADR 0026: Change Impact yönü; ADR 0012'ye "statik bug avı için geçerli, değişim etkisi için yeniden değerlendirilecek" notu · #76
 - [ ] M5-T1 Değişim benchmark'ı `examples/wallet-api/changes/`: 5 değişiklik (2 API parametre/alan, 2 config eşiği/ücret, 1 iş kuralı kararı); her biri için `change.yaml` + ground truth (`invalidated`, `rerun`, `new`, değişiklikle gelen bug'lar). Etiketler yalnız değişiklik dokümanından çıkar; yoruma açık olan `ambiguous` sınıfına girer ve skora katılmaz, ayrı raporlanır (GT-08 de `ambiguous`; spec değişmez, eski ölçümlerle kıyas korunur)
-- [ ] M5-T2 İzlenebilirlik: senaryo şemasına `traces: {endpoints, entities, rules, fields}`; a02 DomainModel bu etiketlerin indeksi
+- [ ] M5-T0b Herkese açık koşu gezgini (Pages): gerçek koşuların senaryo → istek → yanıt → hüküm → bilinen hata eşlemesi, maliyet ve n = 20 dağılımı; statik, kütüphanesiz. Flow ve Map görünümleri sonra buraya eklenir
+- [ ] M5-T2 İzlenebilirlik: senaryo şemasına `traces: {endpoints, entities, rules, fields, workflows, integrations}`; a02 DomainModel bu etiketlerin indeksi
+- [ ] M5-T2a ADR 0028 Canonical Domain Graph: `graph.json` (`schema_version`); düğüm tipleri `entity`, `attribute`, `rule`, `operation`, `workflow`, `config_key`, `decision`, `scenario`; her kenarda kanıt (kaynak + pointer) ve güven: `explicit` / `inferred` / `validated` / `unknown`. Graph DB yok: dosya + Python
+- [ ] M5-T2b a02 adapter arayüzü: mevcut OpenAPI çıkarımı → `APIAdapter`; yeni `ConfigAdapter`; ikisi de graph'a düğüm ve kenar yazar
 - [ ] M5-T3 Change ingestion: Python'da minimal OpenAPI diff (path, parametre, şema alanı, tip, `required`, `enum`) + config diff (YAML/JSON) → tipli değişiklik kaydı; kapsam dışı `unsupported` (ADR 0027; oasdiff ileride opsiyonel adapter)
-- [ ] M5-T4 Impact mapper: değişiklik → DomainModel öğeleri → senaryo seçimi (`invalidated` / `rerun`) + kısa gerekçe
+- [ ] M5-T4 Impact mapper: değişen düğümden senaryolara graph izleme (deterministik) → `invalidated` / `rerun` + kanıt yolu; LLM yalnız belirsiz kural yorumunda. Çıktı `impact.json` sözleşmesi
+- [ ] M5-T4a Manager → change router: değişiklik kaydı + impact listesi → `rerun_only` / `generate_delta` / `ask_human` (`ambiguous`); kural tabanlı router'a karşı n ≥ 10 (ADR 0025), kazanmazsa kural tabanlı kalır. Statik pipeline sabit zincirle koşmaya devam eder
 - [ ] M5-T5 a03 delta modu: yalnız etkilenen öğeler için yeni edge case
 - [ ] M5-T6 a07 Regression: önce/sonra koşu farkı, `ecvt impact --change <id>` komutu
 - [ ] M5-T7 Ölçüm: precision/recall (seçim; `invalidated` / `rerun` deterministik, judge'sız), recall (yeni edge case; eşleştirme judge ile), maliyet; ECVT ve Opus tek oturum, 10'ar koşu (ilke 2, ADR 0025)
 - [ ] M5-T8 Judge ve impact mapper girdisi izolasyonu + prompt injection testi (değişiklik dokümanına gömülü talimat)
+- [ ] M5-T9 Change Impact Flow görünümü (tarayıcı arayüzü, #49): soldan sağa değişiklik → domain öğeleri → senaryolar (`invalidated` / `rerun` / `new`) → sonuç; öğeye tıklayınca kanıt + gerekçe; `impact.json`'dan okur
 
 Kapı G5
 
@@ -92,21 +111,24 @@ Kapı G5
 - [ ] M6-T2 Karar ve entegrasyon dokümanları: ADR / decision log / entegrasyon dokümanı diff'i → kural değişikliği (tek LLM adımı, gerekçeli)
 - [ ] M6-T3 Benchmark'a 3–5 değişiklik daha: şema, karar, entegrasyon
 - [ ] M6-T4 IKYS change replay (private tarafta): git geçmişinden gerçek 5–10 değişiklik; o değişikliklerle gelen bug'lar ve düzeltmeler ground truth. Public'e yalnız toplu oranlar
+- [ ] M6-T1a Graphify spike + ADR: `graphifyy[sql]` ile `SQLAdapter`, graph'ı bizim şemaya eşleyen ince katman. Graphify bağımlılık değil: ECVT kendi `graph.json` şemasını tutar, varsayılan yerleşik minimal `SQLAdapter`; Graphify opsiyonel extra `ecvt[graphify]`, kurulu değilse her şey çalışır. Sonuç olumluysa M7'de kod adapter'ı da Graphify
+- [ ] M6-T2a `DocAdapter` (karar, entegrasyon dokümanı) → `inferred` kenarlar
 - [ ] M6-T5 a08 Reporting: etki raporu (Dev: hangi testler; QA: neyi yeniden koş; Business: hangi iş kuralı etkilendi)
-- [ ] M6-T6 Dashboard (GitHub Pages): değişiklik başına etki görünümü + trend
+- [ ] M6-T6 Domain Map: `graph.json`'dan etkileşimli graph (tip / güven filtresi, seçili değişikliğin yolu vurgulu) + "bu değişiklik neyi etkiliyor" akış görünümü; tarayıcı arayüzünde ve GitHub Pages'te statik demo. JS graph kütüphanesi ADR'la seçilir, build adımı yok. (Eski "dashboard" maddesinin yerine; a08 raporu kalır)
 
 Kapı G6
 
 - [ ] `ecvt impact` beş değişiklik tipinin hepsinde çalışır
 - [ ] IKYS change replay oranları raporlu
-- [ ] Repoda, raporlarda ve dashboard'da kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i)
+- [ ] Repoda, raporlarda ve Domain Map'te kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i)
 - [ ] `gate_check.py M6` PASS + tag `v1.3.0`
 
 ## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara
 
 - [ ] M7-T1 a09 Knowledge: izlenebilirlik hafızası, geçmiş değişikliklerden öğrenilmiş etki örüntüleri → impact mapper'a ipucu (bayrakla)
 - [ ] M7-T2 Knowledge ölçümü: ipuçlu ve ipuçsuz impact mapper, 5'er koşu
-- [ ] M7-T3 `impact-on-pr.yml`: PR diff → etki listesi PR yorumu + yalnız etkilenen senaryoları koş
+- [ ] M7-T3 Sürekli doğrulama: `impact-on-pr.yml` (PR diff → etki listesi PR yorumu + yalnız etkilenen senaryoları koş; yorumdan akış görünümüne link) + main üzerinde zamanlanmış koşu
+- [ ] M7-T3a Graph düğümlerine `owner` / `department` alanı (yalnız şema; vizyon B için hazırlık)
 - [ ] M7-T4 README v2 + Mermaid mimari seti + case study (≤5 sayfa) + 60 sn video (ADR 0015'ten devreden)
 - [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu
 
@@ -117,8 +139,8 @@ Kapı G7
 - [ ] Video ve case study linkleri README'de çalışır
 - [ ] `gate_check.py M7` PASS + tag `v2.0.0`
 
-**Kesme kuralı:** 20 Aralık'ta G6 kapanmadıysa M7 daralır: a09 yalnız örüntü çıkarımı (embedding yok) + M7-T3 + M7-T4. G7, 30 Aralık'ı geçmez.
+**Kesme kuralları:** M6 kayarsa Graphify adapter'ları (M6-T1a) M7'ye taşınır ve M6-T6 tek sayfalık akış görünümüne iner. 20 Aralık'ta G6 kapanmadıysa M7 daralır: a09 yalnız örüntü çıkarımı (embedding yok) + M7-T3 + M7-T4. G7, 30 Aralık'ı geçmez.
 
 ## 2026 dışında · vizyon
 
-Acceptance modu (a04) · birim bazında erişim izolasyonu ve birimler arası etki bildirimi · kurum içi model sağlayıcı (Bedrock, Azure, yerel) · Jev A/B · LangGraph karşılaştırması. (Langfuse self-host M4-T7'de kuruldu, #67.)
+Vizyon B (2027): birimlere yetki sınırları içinde, kendi iş dilinde etki bildirimi · Acceptance modu (a04) · kurum içi model sağlayıcı (Bedrock, Azure, yerel) · Jev A/B · LangGraph karşılaştırması. (Langfuse self-host M4-T7'de kuruldu, #67.)
