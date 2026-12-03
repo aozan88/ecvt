@@ -221,3 +221,11 @@ def test_an_unlinked_schema_change_goes_to_a_person():
     impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
     assert "attribute:db.transfers.target" in impact.unreached
     assert route_by_rules(record, impact).route == "ask_human"
+
+
+def test_nothing_in_ecvt_depends_on_graphify():
+    """ADR 0034: the spike found no column model to map from, so Graphify is
+    neither imported nor an extra."""
+    sources = [p for d in ("ecvt", "agents", "plugins", "scripts") for p in (ROOT / d).rglob("*.py")]
+    assert not [p for p in sources if "graphify" in p.read_text(encoding="utf-8")]
+    assert "graphify" not in (ROOT / "pyproject.toml").read_text(encoding="utf-8")

@@ -32,6 +32,10 @@ All notable changes to ECVT are documented here. Format based on
   `--report --markdown FILE`.
 
 ### Changed
+- ADR 0034 (Proposed, M6-T1a): Graphify is not adopted for schema changes and
+  there is no `ecvt[graphify]` extra. Its SQL graph has tables, references and indexes
+  but no columns or constraints, so it cannot emit the change record
+  (`docs/12-research/graphify-spike.md`).
 - ADR 0032 (Proposed, M6-T0): with IKYS ownership deferred, any system an
   institution runs is private by default — nothing specific to it enters this
   repository, `plugins/ikys/` stays a stub, and its change replay (M6-T4) waits for a
