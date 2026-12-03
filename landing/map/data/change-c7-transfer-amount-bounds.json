@@ -1,8 +1,10 @@
 {
  "change": {
-  "diffed": [],
+  "diffed": [
+   "document"
+  ],
   "id": "c7-transfer-amount-bounds",
-  "items": 1,
+  "items": 2,
   "kind": "decision",
   "lines": [
    {
@@ -20,10 +22,60 @@
  },
  "elements": [
   {
-   "changes": [],
-   "id": "rule:c7-transfer-amount-bounds",
+   "changes": [
+    {
+     "after": "`POST /transfers` accepts an `amount` greater than 0 and at most 10 000.",
+     "before": "`POST /transfers` does not bound a transfer's `amount`: the service moves what it is asked to move, and checking the amount is left to the client.",
+     "change": "changed",
+     "pointer": "/after/11",
+     "quote": null,
+     "rationale": "its lines changed; read by code, not by a model"
+    }
+   ],
+   "id": "rule:document#d-2-transfer-amounts",
    "kind": "rule",
-   "label": "c7-transfer-amount-bounds",
+   "label": "document · d-2-transfer-amounts",
+   "links": [],
+   "reached": true,
+   "scenarios": [
+    "fz-01",
+    "fz-03",
+    "fz-04",
+    "fz-05",
+    "fz-08",
+    "fz-09",
+    "fz-11",
+    "fz-12",
+    "fz-13",
+    "fz-14",
+    "fz-15",
+    "fz-17",
+    "fz-18",
+    "fz-19",
+    "fz-21",
+    "fz-22",
+    "fz-23",
+    "fz-24",
+    "fz-25",
+    "fz-26",
+    "fz-27",
+    "fz-28"
+   ]
+  },
+  {
+   "changes": [
+    {
+     "after": "Reading a balance returns the account's balance at the moment of the request.",
+     "before": "A balance read returns the current balance of the account.",
+     "change": "changed",
+     "pointer": "/after/20",
+     "quote": null,
+     "rationale": "its lines changed; read by code, not by a model"
+    }
+   ],
+   "id": "rule:document#d-3-balance-reads",
+   "kind": "rule",
+   "label": "document · d-3-balance-reads",
    "links": [],
    "reached": false,
    "scenarios": []
@@ -37,51 +89,965 @@
   "suspect": []
  },
  "quiet": [
-  "fz-01",
   "fz-02",
-  "fz-03",
-  "fz-04",
-  "fz-05",
   "fz-06",
   "fz-07",
-  "fz-08",
-  "fz-09",
   "fz-10",
-  "fz-11",
-  "fz-12",
-  "fz-13",
-  "fz-14",
-  "fz-15",
   "fz-16",
-  "fz-17",
-  "fz-18",
-  "fz-19",
-  "fz-20",
-  "fz-21",
-  "fz-22",
-  "fz-23",
-  "fz-24",
-  "fz-25",
-  "fz-26",
-  "fz-27",
-  "fz-28"
+  "fz-20"
  ],
  "regression": null,
  "route": {
-  "delta_focus": [],
-  "question": "Which operations does \"The decision log was revised after the risk review\" affect?",
-  "reason": "nothing links rule:c7-transfer-amount-bounds to the scenarios",
-  "route": "ask_human",
+  "delta_focus": [
+   "rule:document#d-2-transfer-amounts",
+   "rule:document#d-3-balance-reads"
+  ],
+  "question": null,
+  "reason": "behaviour changes at rule:document#d-2-transfer-amounts, rule:document#d-3-balance-reads",
+  "route": "generate_delta",
   "router": "rules"
  },
- "scenarios": [],
+ "scenarios": [
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-01",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/0/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-01",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer between two funded accounts moves the amount"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-03",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/2/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-03",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer the entire balance leaves source at exactly zero"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-04",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/3/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-04",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer from an account to itself"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-05",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/4/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-05",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Many concurrent transfers draining one account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-08",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/7/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-08",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer debiting an account owned by someone else"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-09",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/8/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-09",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer a negative amount to reverse money direction"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-11",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/10/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-11",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Replay the same transfer request three times"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-12",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/11/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-12",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer to a nonexistent destination account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-13",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/12/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-13",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer sends money, then checks history expecting the transfer listed"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-14",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/13/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-14",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer opens account with fractional balance then spends to the cent"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-15",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/14/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-15",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer between two funded accounts moves the amount"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-17",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/16/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-17",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer of exactly the full balance leaves source at zero"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-18",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/17/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-18",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer from an account to itself"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-19",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/18/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-19",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Ten parallel transfers drain one account past its balance"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-21",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/20/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-21",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer debits an account the caller does not own"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-22",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/21/setup/2/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-22",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Reading another owner's transaction history"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-23",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/22/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-23",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer with a negative amount pulls money from the destination"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-24",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/23/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-24",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer to a nonexistent destination account"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-25",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/24/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-25",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Replaying the same transfer request three times"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-26",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/25/action/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-26",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Transfer back and forth between two accounts in opposite directions at once"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-27",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/26/action/body/amount",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/26/setup/2/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-27",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer funds an account, then spends more than it holds in one go"
+  },
+  {
+   "decided_by": "walk",
+   "elements": [
+    "rule:document#d-2-transfer-amounts"
+   ],
+   "id": "fz-28",
+   "label": "rerun",
+   "outcome": null,
+   "path": [
+    {
+     "confidence": "explicit",
+     "evidence": [
+      {
+       "pointer": "/27/setup/2/body/amount",
+       "source": "scenarios"
+      },
+      {
+       "pointer": "/27/setup/3/body/amount",
+       "source": "scenarios"
+      }
+     ],
+     "from": "scenario:fz-28",
+     "to": "attribute:TransferIn.amount",
+     "type": "exercises"
+    },
+    {
+     "confidence": "inferred",
+     "evidence": [
+      {
+       "pointer": "/lines/13",
+       "source": "document_after"
+      },
+      {
+       "pointer": "/lines/13",
+       "source": "document_before"
+      }
+     ],
+     "from": "rule:document#d-2-transfer-amounts",
+     "to": "attribute:TransferIn.amount",
+     "type": "constrains"
+    }
+   ],
+   "quote": null,
+   "reason": "it reaches a changed element; the change document was not read",
+   "title": "Customer reviews history after a sequence of payments to confirm the trail"
+  }
+ ],
  "schema_version": "1.0",
  "totals": {
   "ambiguous": 0,
   "invalidated": 0,
   "missed": 0,
   "new": 0,
-  "quiet": 28,
-  "rerun": 0
+  "quiet": 6,
+  "rerun": 22
  }
 }

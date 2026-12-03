@@ -25,9 +25,13 @@ What counts as naming, by code and no model:
 
 Every inferred edge is a mention, not a proof: its evidence is the line
 (`/lines/<n>`) and its confidence `inferred`, the weakest a source can give.
-`ecvt impact` does not add documents to its graph. On benchmark v2 (M6-T3) they
-would change nothing: a changed rule's item carries the id the model gave it, and
-no code maps a document's changed lines to these section nodes yet.
+
+The bridge to a change (ADR 0039, amending ADR 0035): `ecvt impact` adds a changed
+decision or integration document to its graph, both versions under one name
+(`document`), and a changed line belongs to the section it falls in
+(`section_at`). Without a model each changed section is a change item; with one,
+each rule the model states carries the section its quote is in. Either way the walk
+starts from the section's `rule` node.
 """
 
 from __future__ import annotations
@@ -66,6 +70,21 @@ class Section:
         return first[:300]
 
 
+CHANGE_DOC = "document"  # the name a changed document's sections take in an impact graph
+
+
+def section_id(slug_: str, name: str = CHANGE_DOC) -> str:
+    """`<name>#<section>`, or `<name>` for the text before the first heading: the
+    name of a section's `decision` and `rule` nodes."""
+    return f"{name}#{slug_}" if slug_ else name
+
+
+def section_at(secs: list[Section], line: int) -> Section | None:
+    """The section a line belongs to: the last one starting on or before it."""
+    at = [s for s in secs if s.line <= line]
+    return at[-1] if at else None
+
+
 def sections(text: str, doc_title: str) -> list[Section]:
     out = [Section(doc_title, "", 1)]
     seen: dict[str, int] = {}
@@ -88,7 +107,8 @@ class DocAdapter:
     adapters: the names it looks for are their nodes."""
 
     def __init__(self, path: str | Path, *, kind: str = "decision", root: str | Path | None = None,
-                 index: OperationIndex | None = None):  # fmt: skip
+                 index: OperationIndex | None = None, name: str | None = None,
+                 source_id: str | None = None):  # fmt: skip
         if kind not in DOC_KINDS:
             raise ValueError(f"kind must be one of {DOC_KINDS}, not {kind!r}")
         self.path = Path(path)
@@ -96,8 +116,8 @@ class DocAdapter:
         self.root = root
         self.index = index
         self.text = self.path.read_text(encoding="utf-8")
-        self.name = slug(self.path.stem)
-        self.source_id = f"doc_{self.name}"
+        self.name = name or slug(self.path.stem)
+        self.source_id = source_id or f"doc_{self.name}"
 
     def _targets(self, graph: Graph) -> tuple[dict[str, list[str]], dict[str, str]]:
         """Attribute ids by field name, and config key ids by key name."""
@@ -123,7 +143,7 @@ class DocAdapter:
         graph.add_source(Source.of_file(self.source_id, self.kind, self.path, self.root))
         fields, keys = self._targets(graph)
         for sec in sections(self.text, self.path.stem):
-            sid = f"{self.name}#{sec.slug}" if sec.slug else self.name
+            sid = section_id(sec.slug, self.name)
             did = graph.add_node("decision", sid, title=sec.title, kind=self.kind, source=self.source_id,
                                  pointer=pointer("lines", sec.line))  # fmt: skip
             ops: dict[str, int] = {}

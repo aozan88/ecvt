@@ -4,6 +4,38 @@
    "confidence": "explicit",
    "evidence": [
     {
+     "pointer": "/lines/10",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/10",
+     "source": "document_before"
+    }
+   ],
+   "from": "decision:document#transaction-history",
+   "to": "rule:document#transaction-history",
+   "type": "decides"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
+     "pointer": "/lines/3",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/3",
+     "source": "document_before"
+    }
+   ],
+   "from": "decision:document#transfer-events",
+   "to": "rule:document#transfer-events",
+   "type": "decides"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
      "pointer": "/components/schemas/AccountIn/properties/initial_balance",
      "source": "openapi"
     }
@@ -239,6 +271,38 @@
    "from": "operation:POST /transfers",
    "to": "entity:TransferIn",
    "type": "accepts"
+  },
+  {
+   "confidence": "inferred",
+   "evidence": [
+    {
+     "pointer": "/lines/14",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/12",
+     "source": "document_before"
+    }
+   ],
+   "from": "rule:document#transaction-history",
+   "to": "operation:GET /accounts/{account_id}/transactions",
+   "type": "constrains"
+  },
+  {
+   "confidence": "inferred",
+   "evidence": [
+    {
+     "pointer": "/lines/7",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/7",
+     "source": "document_before"
+    }
+   ],
+   "from": "rule:document#transfer-events",
+   "to": "operation:POST /transfers",
+   "type": "constrains"
   },
   {
    "confidence": "explicit",
@@ -3226,6 +3290,39 @@
   },
   {
    "attrs": {
+    "kind": "integration",
+    "pointer": "/lines/1",
+    "source": "document_after",
+    "title": "Ledger integration — Wallet API"
+   },
+   "id": "decision:document#ledger-integration-wallet-api",
+   "name": "document#ledger-integration-wallet-api",
+   "type": "decision"
+  },
+  {
+   "attrs": {
+    "kind": "integration",
+    "pointer": "/lines/10",
+    "source": "document_after",
+    "title": "Transaction history"
+   },
+   "id": "decision:document#transaction-history",
+   "name": "document#transaction-history",
+   "type": "decision"
+  },
+  {
+   "attrs": {
+    "kind": "integration",
+    "pointer": "/lines/3",
+    "source": "document_after",
+    "title": "Transfer events"
+   },
+   "id": "decision:document#transfer-events",
+   "name": "document#transfer-events",
+   "type": "decision"
+  },
+  {
+   "attrs": {
     "pointer": "/components/schemas/AccountIn",
     "source": "openapi"
    },
@@ -3323,6 +3420,26 @@
    "id": "operation:POST /transfers",
    "name": "POST /transfers",
    "type": "operation"
+  },
+  {
+   "attrs": {
+    "pointer": "/lines/10",
+    "source": "document_after",
+    "statement": "`GET /accounts/{account_id}/transactions` is answered from the ledger."
+   },
+   "id": "rule:document#transaction-history",
+   "name": "document#transaction-history",
+   "type": "rule"
+  },
+  {
+   "attrs": {
+    "pointer": "/lines/3",
+    "source": "document_after",
+    "statement": "Every successful `POST /transfers` sends one event to the ledger: the source, the destination and the amount."
+   },
+   "id": "rule:document#transfer-events",
+   "name": "document#transfer-events",
+   "type": "rule"
   },
   {
    "attrs": {
@@ -3668,6 +3785,18 @@
    "kind": "config",
    "path": "examples/wallet-api/config.yaml",
    "sha256": "0f1f90a270b5b0433a5d1d9d74d64c94fa77db9f98d53c429885f61e56cfc8d3"
+  },
+  {
+   "id": "document_after",
+   "kind": "integration",
+   "path": "examples/wallet-api/changes/c8-history-from-ledger/ledger-v2.md",
+   "sha256": "1aa652760de73cf33d28c051667964af530d991bebdb03554ce6500ef0017354"
+  },
+  {
+   "id": "document_before",
+   "kind": "integration",
+   "path": "examples/wallet-api/changes/c8-history-from-ledger/ledger-v1.md",
+   "sha256": "63e3e3c4ea3fcc9fb7b8f696140d645768972a0193dc168deeee5b06baa1332b"
   },
   {
    "id": "openapi",

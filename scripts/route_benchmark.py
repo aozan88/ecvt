@@ -35,7 +35,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 from agents.a01_manager.change_router import route_change
-from ecvt.adapters import build_graph
+from ecvt.adapters import graph_before
 from ecvt.changes import ingest_change
 from ecvt.impact import map_impact
 from ecvt.llm import load_env
@@ -73,11 +73,7 @@ def run_once(out: Path, *, use_model: bool, routers: list[str], scenarios_path: 
     for cid in change_ids():
         folder = CHANGES / cid
         record = ingest_change(folder, root=REPO_ROOT, read_documents=use_model)
-        before = {s.id: REPO_ROOT / s.path for s in record.sources}
-        schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
-        graph = build_graph("wallet-api", spec=before.get("contract_before", WALLET / "openapi.json"),
-                            config=before.get("config_before", WALLET / "config.yaml"),
-                            scenarios=scenarios_path, schema=schema or None, root=REPO_ROOT)  # fmt: skip
+        graph = graph_before(record, spec=WALLET / "openapi.json", scenarios=scenarios_path, root=REPO_ROOT)
         impact = map_impact(record, graph, scenarios, change_file=folder / "change.yaml", use_model=use_model)
         impact.write(out / f"impact-{cid}.json")
         want = expected_route(yaml.safe_load((folder / "truth.yaml").read_text(encoding="utf-8")))

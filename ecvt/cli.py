@@ -569,7 +569,7 @@ def write_change(args: argparse.Namespace) -> int:
 
 def write_impact(args: argparse.Namespace) -> int:
     """`ecvt impact`: walk the graph from what a change touches to the scenarios."""
-    from ecvt.adapters import build_graph
+    from ecvt.adapters import graph_before
     from ecvt.changes import ingest_change
     from ecvt.graph import GraphError
     from ecvt.impact import map_impact
@@ -580,15 +580,7 @@ def write_impact(args: argparse.Namespace) -> int:
         change_dir = Path(args.change)
         record = ingest_change(change_dir, root=Path.cwd(), read_documents=not args.no_model,
                                model=args.model)  # fmt: skip
-        spec = _spec_path(args.target)
-        before = {s.id: s.path for s in record.sources}
-        config = before.get("config_before") or (
-            spec.parent / "config.yaml" if (spec.parent / "config.yaml").exists() else None
-        )
-        schema = [p for sid, p in before.items() if sid.startswith("schema_before")]
-        graph = build_graph(spec.parent.name, spec=before.get("contract_before") or spec,
-                            config=config, scenarios=args.scenarios, schema=schema or None,
-                            root=Path.cwd())  # fmt: skip
+        graph = graph_before(record, spec=_spec_path(args.target), scenarios=args.scenarios, root=Path.cwd())
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model)  # fmt: skip

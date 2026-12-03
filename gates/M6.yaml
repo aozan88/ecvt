@@ -4,15 +4,15 @@
 # Five change kinds: api, config (v1), schema, decision, integration (v2). The
 # benchmark's business_rule change (c5) runs too. Paid checks carry
 # `requires_spend: [measurement]` (ADR 0031) and SKIP with spend off.
-# G6-2 waits for the private side (ADR 0032): it SKIPs until ECVT_PRIVATE_REPLAY
-# points at the aggregate rates that side wrote, so the gate stays INCOMPLETE.
+# G6-2 is the IKYS replay (M6-T4, ADR 0038): it SKIPs until ECVT_PRIVATE_REPLAY
+# points at the aggregate rates the replay wrote, so the gate stays INCOMPLETE.
 # G6-3b needs the private terms (ECVT_PRIVATE_TERMS in .env; never in the repo).
 gate: G6
 milestone: M6
 checks:
   # --- G6 item 1: `ecvt impact` works on all five change kinds
   - id: G6-1a
-    desc: "`ecvt impact --no-model` completes on all eight benchmark changes, five kinds; the walk reaches scenarios for api and schema ($0; config, decision and integration links come from the model, G6-1b)"
+    desc: "`ecvt impact --no-model` completes on all eight benchmark changes, five kinds; the walk reaches scenarios for api, schema, decision and integration ($0; a setting's links come from the model, G6-1b)"
     timeout: 300
     cmd: |
       out=$(mktemp -d); trap 'rm -rf $out' EXIT
@@ -27,7 +27,7 @@ checks:
       kinds = {d['kind'] for d in done}
       assert kinds >= {'api', 'config', 'schema', 'decision', 'integration'}, kinds
       reached = {d['kind'] for d in done if any(s['label'] != 'untouched' for s in d['scenarios'])}
-      assert reached >= {'api', 'schema'}, f'the walk reaches only {sorted(reached)}'
+      assert reached >= {'api', 'schema', 'decision', 'integration'}, f'the walk reaches only {sorted(reached)}'
       print(f'IMPACT 8/8 · kinds {len(kinds)} · walk reaches {sorted(reached)}')
       "
     expect_stdout: IMPACT 8/8
@@ -62,9 +62,9 @@ checks:
       "
     expect_stdout: IMPACT WORKS
 
-  # --- G6 item 2: IKYS change replay rates (private side, ADR 0032)
+  # --- G6 item 2: IKYS change replay rates (M6-T4, ADR 0038; raw inputs stay outside the repo)
   - id: G6-2
-    desc: the private change replay reports aggregate rates only (n >= 5 changes, selection P / R, no example)
+    desc: the IKYS change replay reports aggregate rates (n >= 5 changes, selection P / R, no example)
     requires_env: [ECVT_PRIVATE_REPLAY]
     cmd: |
       python -c "

@@ -1,6 +1,6 @@
 # ADR 0036 — The report language reaches only a08's prose; selection is code and language-blind
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-03: the invariance is structural; n = 10 measures the prose)
 **Date:** 2026-12-03
 **Context:** M6-T5 adds a08's impact report (Dev, QA, Business) with a language
 parameter (`--lang tr`): business and QA readers in Turkey read Turkish. ROADMAP

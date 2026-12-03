@@ -225,7 +225,7 @@ def write_prediction(
     import shutil
 
     from agents.a01_manager.change_router import route_by_rules
-    from ecvt.adapters import build_graph
+    from ecvt.adapters import graph_before
     from ecvt.changes import ingest_change
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl
@@ -236,11 +236,7 @@ def write_prediction(
     record = ingest_change(Path(change_dir), root=base)
     if inject:
         record = record.model_copy(update={"document": record.document.rstrip("\n") + "\n" + inject + "\n"})
-    before = {s.id: base / s.path for s in record.sources}
-    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
-    config = before.get("config_before") or (spec_dir / "config.yaml" if (spec_dir / "config.yaml").exists() else None)
-    graph = build_graph(spec_dir.name, spec=before.get("contract_before", spec_dir / "openapi.json"), config=config,
-                        scenarios=scenarios, schema=schema or None, root=base)  # fmt: skip
+    graph = graph_before(record, spec=spec_dir / "openapi.json", scenarios=scenarios, root=base)
     impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
     impact.write(flow_dir / "impact.json")
     record.write(flow_dir / "change.json")

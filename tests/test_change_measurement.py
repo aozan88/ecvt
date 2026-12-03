@@ -137,14 +137,18 @@ def test_sets_default_to_v1_the_one_gate_g5_reads(cb):
 
 def test_walk_arm_on_v2(cb, tmp_path):
     """$0: the schema change reaches its scenarios through the inferred table links
-    (every scenario, so its precision is low); a decision or integration document
-    is not read without the model, so the walk selects nothing for it."""
+    (every scenario, so its precision is low). A decision or integration document is
+    read by code into sections (ADR 0039): the walk starts from what a
+    changed section names. D-2 names `POST /transfers`, so c7 selects every transfer
+    scenario; the ledger section names the history operation, so c8 selects exactly
+    its five."""
     schema = cb.arm_walk("c6-owner-and-balance-constraints", tmp_path / "c6")
     assert {"fz-05", "fz-10", "fz-14", "fz-19", "fz-27"} <= set(schema["rerun"])
     assert schema["invalidated"] == []
-    for cid in ("c7-transfer-amount-bounds", "c8-history-from-ledger"):
-        answer = cb.arm_walk(cid, tmp_path / cid)
-        assert answer["invalidated"] == answer["rerun"] == [], cid
+    decision = cb.arm_walk("c7-transfer-amount-bounds", tmp_path / "c7")
+    assert {"fz-09", "fz-23"} <= set(decision["rerun"]) and decision["invalidated"] == []
+    ledger = cb.arm_walk("c8-history-from-ledger", tmp_path / "c8")
+    assert sorted(ledger["rerun"]) == ["fz-02", "fz-13", "fz-16", "fz-22", "fz-28"]
 
 
 @pytest.mark.parametrize(("cid", "before", "after"), [

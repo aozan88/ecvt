@@ -46,14 +46,14 @@
    "change": "c7-transfer-amount-bounds",
    "flow": "change-c7-transfer-amount-bounds",
    "kind": "decision",
-   "route": "ask_human",
+   "route": "generate_delta",
    "title": "The decision log was revised after the risk review"
   },
   {
    "change": "c8-history-from-ledger",
    "flow": "change-c8-history-from-ledger",
    "kind": "integration",
-   "route": "ask_human",
+   "route": "generate_delta",
    "title": "The transaction history moves to the ledger"
   }
  ],

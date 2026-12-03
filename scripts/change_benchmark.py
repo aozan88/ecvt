@@ -160,13 +160,9 @@ def _cost(usage: dict[str, Any] | None) -> float:
 
 
 def _graph(record):
-    from ecvt.adapters import build_graph
+    from ecvt.adapters import graph_before
 
-    before = {s.id: REPO_ROOT / s.path for s in record.sources}
-    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
-    return build_graph("wallet-api", spec=before.get("contract_before", WALLET / "openapi.json"),
-                       config=before.get("config_before", WALLET / "config.yaml"), scenarios=FROZEN,
-                       schema=schema or None, root=REPO_ROOT)  # fmt: skip
+    return graph_before(record, spec=WALLET / "openapi.json", scenarios=FROZEN, root=REPO_ROOT)
 
 
 def _record(cid: str, inject: str | None, read_documents: bool = False):

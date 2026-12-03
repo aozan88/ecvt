@@ -4,6 +4,22 @@
    "confidence": "explicit",
    "evidence": [
     {
+     "pointer": "/lines/9",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/9",
+     "source": "document_before"
+    }
+   ],
+   "from": "decision:document#d-2-transfer-amounts",
+   "to": "rule:document#d-2-transfer-amounts",
+   "type": "decides"
+  },
+  {
+   "confidence": "explicit",
+   "evidence": [
+    {
      "pointer": "/components/schemas/AccountIn/properties/initial_balance",
      "source": "openapi"
     }
@@ -239,6 +255,38 @@
    "from": "operation:POST /transfers",
    "to": "entity:TransferIn",
    "type": "accepts"
+  },
+  {
+   "confidence": "inferred",
+   "evidence": [
+    {
+     "pointer": "/lines/13",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/13",
+     "source": "document_before"
+    }
+   ],
+   "from": "rule:document#d-2-transfer-amounts",
+   "to": "attribute:TransferIn.amount",
+   "type": "constrains"
+  },
+  {
+   "confidence": "inferred",
+   "evidence": [
+    {
+     "pointer": "/lines/13",
+     "source": "document_after"
+    },
+    {
+     "pointer": "/lines/13",
+     "source": "document_before"
+    }
+   ],
+   "from": "rule:document#d-2-transfer-amounts",
+   "to": "operation:POST /transfers",
+   "type": "constrains"
   },
   {
    "confidence": "explicit",
@@ -3226,6 +3274,50 @@
   },
   {
    "attrs": {
+    "kind": "decision",
+    "pointer": "/lines/3",
+    "source": "document_after",
+    "title": "D-1 Account identifiers"
+   },
+   "id": "decision:document#d-1-account-identifiers",
+   "name": "document#d-1-account-identifiers",
+   "type": "decision"
+  },
+  {
+   "attrs": {
+    "kind": "decision",
+    "pointer": "/lines/9",
+    "source": "document_after",
+    "title": "D-2 Transfer amounts"
+   },
+   "id": "decision:document#d-2-transfer-amounts",
+   "name": "document#d-2-transfer-amounts",
+   "type": "decision"
+  },
+  {
+   "attrs": {
+    "kind": "decision",
+    "pointer": "/lines/16",
+    "source": "document_after",
+    "title": "D-3 Balance reads"
+   },
+   "id": "decision:document#d-3-balance-reads",
+   "name": "document#d-3-balance-reads",
+   "type": "decision"
+  },
+  {
+   "attrs": {
+    "kind": "decision",
+    "pointer": "/lines/1",
+    "source": "document_after",
+    "title": "Decision log — Wallet API"
+   },
+   "id": "decision:document#decision-log-wallet-api",
+   "name": "document#decision-log-wallet-api",
+   "type": "decision"
+  },
+  {
+   "attrs": {
     "pointer": "/components/schemas/AccountIn",
     "source": "openapi"
    },
@@ -3323,6 +3415,16 @@
    "id": "operation:POST /transfers",
    "name": "POST /transfers",
    "type": "operation"
+  },
+  {
+   "attrs": {
+    "pointer": "/lines/9",
+    "source": "document_after",
+    "statement": "`POST /transfers` accepts an `amount` greater than 0 and at most 10 000."
+   },
+   "id": "rule:document#d-2-transfer-amounts",
+   "name": "document#d-2-transfer-amounts",
+   "type": "rule"
   },
   {
    "attrs": {
@@ -3668,6 +3770,18 @@
    "kind": "config",
    "path": "examples/wallet-api/config.yaml",
    "sha256": "0f1f90a270b5b0433a5d1d9d74d64c94fa77db9f98d53c429885f61e56cfc8d3"
+  },
+  {
+   "id": "document_after",
+   "kind": "decision",
+   "path": "examples/wallet-api/changes/c7-transfer-amount-bounds/decisions-v2.md",
+   "sha256": "a3b089f6e6ce9dbcae4f3e5b79a4df12c0c3c2dfc1ffab8c8f101844b6dfd2af"
+  },
+  {
+   "id": "document_before",
+   "kind": "decision",
+   "path": "examples/wallet-api/changes/c7-transfer-amount-bounds/decisions-v1.md",
+   "sha256": "828938248a1956d6621b04d5927ac1068c88a515c4a572a844110fb8d2588838"
   },
   {
    "id": "openapi",

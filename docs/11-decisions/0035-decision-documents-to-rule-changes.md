@@ -1,6 +1,6 @@
 # ADR 0035 — A decision or integration document's change becomes rule changes in one model call, quoted from the changed lines
 
-**Status:** Proposed
+**Status:** Proposed · amended by ADR 0039 (changed lines → sections, by code)
 **Date:** 2026-12-03
 **Context:** M6-T2. A decision record (ADR, decision log) or an integration document
 changes what the system must do in prose. ADR 0027 sent these down the LLM path.

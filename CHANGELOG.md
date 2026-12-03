@@ -6,6 +6,13 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Changed lines into document sections** (ADR 0039, amends ADR 0035): `ecvt impact`
+  adds a changed decision or integration document to its graph (both versions, one
+  name), and a changed line belongs to its section. Without a model each changed
+  section is a change item, so the walk reaches what the section names at $0. With a
+  model each stated rule carries its section, and the walk starts there too. Benchmark
+  v2, walk: selection recall 0.417 → 1.0 (precision 0.218); v1 unchanged.
+  `graph_before()` is now the one graph builder of every impact caller.
 - **Gate G6** (`gates/M6.yaml`): `ecvt impact` on all eight benchmark changes and five
   kinds (free: walk; paid: with the model, every kind selects a scenario in every run),
   the private change replay's aggregate rates (waits, ADR 0032), the leak check, the
