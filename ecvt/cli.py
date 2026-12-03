@@ -542,6 +542,22 @@ def write_graph(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_change(args: argparse.Namespace) -> int:
+    """`ecvt change`: the typed change record of one change folder, by code."""
+    from ecvt.changes import ingest_change
+
+    try:
+        record = ingest_change(args.change_dir, root=Path.cwd())
+        out = record.write(args.out or f"runs/change-{record.id}.json")
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"Could not read the change: {exc}", file=sys.stderr)
+        return 1
+    counts = ", ".join(f"{k}={v}" for k, v in record.counts().items()) or "no items"
+    diffed = "+".join(record.diffed) or "document only"
+    print(f"{out}: {record.id} ({record.kind}; {diffed}): {counts}")
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -565,6 +581,12 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--config", help="Settings file (default: <target>/config.yaml if present).")
     graph.add_argument("--scenarios", help="A scenarios.jsonl whose dependencies to add.")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
+
+    change = sub.add_parser(
+        "change", help="Diff a change folder into a typed change record (ADR 0027, M5-T3)."
+    )
+    change.add_argument("change_dir", help="A folder with change.yaml.")
+    change.add_argument("-o", "--out", help="Where to write it (default: runs/change-<id>.json).")
 
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     run.add_argument(
@@ -667,6 +689,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "graph":
         return write_graph(args)
+
+    if args.command == "change":
+        return write_change(args)
 
     if args.command != "run":
         parser.print_help()
