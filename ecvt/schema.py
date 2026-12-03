@@ -159,11 +159,31 @@ class ScenarioCore(BaseModel):
         return self
 
 
+class Traces(BaseModel):
+    """The parts of the target a scenario depends on (M5-T2, ROADMAP principle 8).
+
+    Each entry is a node name of the domain graph (ADR 0028): `POST /transfers`,
+    `TransferIn`, `TransferIn.amount`. Computed by code from the scenario's steps
+    and the contract (`ecvt.adapters.scenarios`), never asked of the model: the
+    wire format (`ScenarioDraft`) has no such field, and the judge never sees it.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    endpoints: list[str] = Field(default_factory=list)
+    entities: list[str] = Field(default_factory=list)
+    rules: list[str] = Field(default_factory=list)
+    fields: list[str] = Field(default_factory=list)
+    workflows: list[str] = Field(default_factory=list)
+    integrations: list[str] = Field(default_factory=list)
+
+
 class Scenario(ScenarioCore):
     """A scenario as the rest of ECVT uses it: both execution modes always present.
 
     `repeat` and `concurrency` default to 1, which is what a hand-written
-    scenario or one read back from `scenarios.jsonl` wants.
+    scenario or one read back from `scenarios.jsonl` wants. `traces` is filled by
+    code after generation; a scenario written before M5-T2 has none.
     """
 
     repeat: int = Field(
@@ -171,6 +191,9 @@ class Scenario(ScenarioCore):
     )
     concurrency: int = Field(
         default=1, ge=1, le=50, description="Send the action N times in parallel (race)."
+    )
+    traces: Traces | None = Field(
+        default=None, description="Graph node names this scenario depends on (computed, M5-T2)."
     )
 
 
