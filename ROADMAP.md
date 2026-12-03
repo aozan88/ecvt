@@ -122,7 +122,7 @@ Kapı G5
 
 Kapı G6
 
-> Kapı dosyası `gates/M6.yaml` (#PRNUM): G6-1a (8 değişiklik, 5 tip, modelsiz), G6-3a (sızıntı kontrolü `scripts/privacy_check.py`, CI'da da), G6-4 (Domain Map güncel), G6-5 PASS; G6-1b ücretli (harcama kapalıyken SKIP); G6-2 private taraf `ECVT_PRIVATE_REPLAY` verene kadar SKIP (ADR 0032, kapı INCOMPLETE kalır); G6-3b özel terimler (`ECVT_PRIVATE_TERMS`, `.env` / CI secret) girilene kadar SKIP.
+> Kapı dosyası `gates/M6.yaml` (#104): G6-1a (8 değişiklik, 5 tip, modelsiz), G6-3a (sızıntı kontrolü `scripts/privacy_check.py`, CI'da da), G6-4 (Domain Map güncel), G6-5 PASS; G6-1b ücretli (harcama kapalıyken SKIP); G6-2 private taraf `ECVT_PRIVATE_REPLAY` verene kadar SKIP (ADR 0032, kapı INCOMPLETE kalır); G6-3b özel terimler (`ECVT_PRIVATE_TERMS`, `.env` / CI secret) girilene kadar SKIP.
 
 - [ ] `ecvt impact` beş değişiklik tipinin hepsinde çalışır
 - [ ] IKYS change replay oranları raporlu · ADR 0032 gereği private taraf kurulana kadar bekliyor
