@@ -1,0 +1,18 @@
+# Change c1 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c1-idempotency-key
+kind: api
+title: POST /transfers accepts an optional idempotency key
+document: |
+  Release note, Wallet API.
+  POST /transfers takes a new optional body field `idempotency_key` (string,
+  1–64 characters). The first request with a given key for a source account is
+  processed as usual and its response is stored. A later request with the same
+  key for the same source account and the same body returns that stored response
+  and moves no money. The same key with a different body is refused with 409.
+  Keys are scoped to the source account. Deduplication is opt-in: requests
+  without a key are processed every time they arrive, exactly as before.
+contract:
+  before: ../../openapi.json
+  after: openapi.json
+run:
+  app: app.py            # uvicorn app:app --app-dir examples/wallet-api/changes/c1-idempotency-key

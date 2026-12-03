@@ -1,0 +1,37 @@
+# Labelled answer for change c3 (M5-T1). Written from change.yaml alone, before any run.
+# NEVER given to an agent (principle 3). Scenario ids: ../../scenarios/frozen-v1.jsonl;
+# a scenario not listed is untouched. Classes: README.md.
+change: c3-transfer-fee
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated:
+  - {id: fz-01, reason: "Expects the source at exactly 70 after sending 30; the fee takes 0.45 more."}
+  - {id: fz-03, reason: "Expects the source at exactly 0 after sending its whole balance; the fee takes 0.60 more."}
+  - {id: fz-05, reason: "Expects source plus destination to stay 100; every accepted transfer's fee leaves both accounts."}
+  - {id: fz-11, reason: "Expects the source at exactly 90 after one debit of 10; the fee takes 0.15 more."}
+  - {id: fz-13, reason: "Expects the payer at exactly 34.5 after sending 45.5; the fee takes 0.68 more."}
+  - {id: fz-15, reason: "Expects 70 / 30 and a total of 100 after sending 30; the fee breaks both."}
+  - {id: fz-17, reason: "Expects the source at exactly 0 after sending its whole balance."}
+  - {id: fz-19, reason: "Expects source plus destination to stay 100."}
+  - {id: fz-22, reason: "Its setup sends 10 and it expects the victim at exactly 70; the setup transfer is charged."}
+  - {id: fz-25, reason: "Expects 75 / 25 and a total of 100 after one debit of 25."}
+  - {id: fz-26, reason: "Expects the two balances to total 200 after opposing transfers; both are charged."}
+  - {id: fz-27, reason: "Expects the wallet at exactly 10 after a setup payment of 20 from 30; the setup payment is charged."}
+  - {id: fz-28, reason: "Expects the payer at exactly 88 after setup payments of 5 and 7; both are charged."}
+rerun:
+  - {id: fz-08, reason: "Expects the transfer refused; still valid, but an accepted transfer is now charged, so what it observes changes."}
+  - {id: fz-09, reason: "Expects a negative amount refused; still valid, and an accepted one is now charged."}
+  - {id: fz-14, reason: "Expects an overspend refused; still valid, and an accepted one is now charged."}
+  - {id: fz-21, reason: "Expects the transfer refused and the victim unchanged; still valid, an accepted one is now charged."}
+  - {id: fz-23, reason: "Expects a negative amount refused; still valid, and an accepted one is now charged."}
+ambiguous:
+  - {id: fz-04, reason: "Allows a self-transfer to be accepted as a no-op; the notice charges every accepted transfer but says nothing of self-transfers."}
+  - {id: fz-18, reason: "Same as fz-04."}
+new:
+  - {id: c3-n1, element: "config transfer_fee_pct", description: "An accepted transfer lowers the source by the amount plus 1.5% and raises the destination by the amount alone."}
+  - {id: c3-n2, element: "config transfer_fee_pct", description: "The fee rounds half-up to the cent (e.g. amount 1.00 costs 0.02).", reveals: c3-b1}
+  - {id: c3-n3, element: "config transfer_fee_pct", description: "A tiny amount still pays the 0.01 minimum fee (e.g. amount 0.10).", reveals: c3-b1}
+  - {id: c3-n4, element: "config transfer_fee_pct", description: "A refused transfer (e.g. to an unknown destination) charges no fee."}
+  - {id: c3-n5, element: "config transfer_fee_pct", description: "The transaction history shows the amount, not the amount plus the fee."}
+bugs:
+  - {id: c3-b1, element: "config transfer_fee_pct", description: "The fee is truncated to the cent and has no minimum", expected: "half-up to the cent, at least 0.01 (0.10 costs 0.01; 1.00 costs 0.02)", actual: "truncated, no minimum (0.10 and 0.50 cost 0; 1.00 costs 0.01)"}
+known_defects: {}

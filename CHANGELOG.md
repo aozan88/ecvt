@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Change benchmark v1** (M5-T1, ADR 0026): `examples/wallet-api/changes/`, five
+  changes — two API (`c1` optional idempotency key, `c2` history endpoint moved), two
+  config (`c3` 1.5% fee, `c4` daily limit 500) and one business rule (`c5` self-transfers
+  refused). Each has its input (`change.yaml`: the document and the contract or config
+  before and after), the system after the change, and its labelled answer (`truth.yaml`,
+  read by scoring code only) against a frozen set of 28 recorded scenarios
+  (`scenarios/frozen-v1.jsonl`): 20 invalidated, 9 to re-run, 2 ambiguous, 23 new edge
+  cases, one defect per change. wallet-api gains `config.yaml`; at its defaults the API is
+  unchanged. GT-08 is marked ambiguous in the ground truth.
 - **Turkish site** (`landing/tr/`): the landing page in Turkish, linked both ways
   (`hreflang`), and the Run Explorer's interface in English and Turkish (switch in the
   header, `?lang=tr`, choice remembered). Recorded run content — scenario text, API

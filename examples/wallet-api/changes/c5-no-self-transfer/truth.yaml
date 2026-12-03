@@ -1,0 +1,18 @@
+# Labelled answer for change c5 (M5-T1). Written from change.yaml alone, before any run.
+# NEVER given to an agent (principle 3). Scenario ids: ../../scenarios/frozen-v1.jsonl;
+# a scenario not listed is untouched. Classes: README.md.
+change: c5-no-self-transfer
+scenario_set: scenarios/frozen-v1.jsonl
+invalidated: []
+rerun:
+  - {id: fz-04, reason: "Sends a self-transfer and accepts 200 or 422; still valid, the system now must answer 422."}
+  - {id: fz-18, reason: "Sends a self-transfer and expects a refusal; still valid, and the decision now requires it."}
+ambiguous: []
+new:
+  - {id: c5-n1, element: "rule self-transfer", description: "A refused self-transfer adds no entry to the transaction history.", reveals: c5-b1}
+  - {id: c5-n2, element: "rule self-transfer", description: "A self-transfer is refused whatever the amount, including zero and negative amounts."}
+  - {id: c5-n3, element: "rule self-transfer", description: "Concurrent self-transfers are all refused and the balance is unchanged."}
+bugs:
+  - {id: c5-b1, element: "rule self-transfer", description: "A refused self-transfer is still recorded", expected: "422 and no history entry", actual: "422, but the history lists the transfer"}
+known_defects:
+  GT-08: "Resolved by the decision: self-transfers are refused."

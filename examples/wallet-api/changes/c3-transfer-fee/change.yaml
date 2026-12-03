@@ -1,0 +1,16 @@
+# Change c3 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c3-transfer-fee
+kind: config
+title: A 1.5% transfer fee is switched on
+document: |
+  Operations notice. `transfer_fee_pct` goes from 0 to 1.5.
+  Every accepted transfer now costs the source account a fee on top of the amount:
+  fee = 1.5% of the amount, rounded half-up to the cent, at least 0.01. The
+  destination still receives exactly the amount; the fee leaves both accounts. A
+  refused transfer is not charged. Responses and the transaction history keep
+  their shape and show the amount, not the fee.
+config:
+  before: ../../config.yaml
+  after: config.yaml
+run:
+  config: config.yaml    # WALLET_CONFIG=<this file> uvicorn app:app --app-dir examples/wallet-api

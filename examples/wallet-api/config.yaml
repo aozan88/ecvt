@@ -1,0 +1,4 @@
+# Wallet API operator settings. At these defaults the API behaves as it always has;
+# the M5 change benchmark (changes/c3-*, changes/c4-*) changes them.
+transfer_fee_pct: 0          # percent of each transfer charged to the source
+daily_transfer_limit: null   # most a source account may send per UTC day; null = no limit

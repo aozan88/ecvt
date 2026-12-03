@@ -1,0 +1,15 @@
+# Change c4 — the input ECVT is given. The labelled answer is truth.yaml, never shown to an agent.
+id: c4-daily-limit
+kind: config
+title: A daily transfer limit of 500 per source account
+document: |
+  Operations notice. `daily_transfer_limit` goes from none to 500.
+  The total a source account sends in one UTC day may not exceed 500. A transfer
+  that would take the day's total above 500 is refused with 422 and moves no
+  money; reaching exactly 500 is allowed. Only accepted transfers count toward the
+  total. The limit is per source account; what an account receives does not count.
+config:
+  before: ../../config.yaml
+  after: config.yaml
+run:
+  config: config.yaml    # WALLET_CONFIG=<this file> uvicorn app:app --app-dir examples/wallet-api

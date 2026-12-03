@@ -24,7 +24,10 @@ bugs:
      expected: "404 Not Found", actual: "500 Internal Server Error"}
   - {id: GT-08, endpoint: "POST /transfers", category: edge,
      description: "self-transfer not blocked",
-     expected: "from == to rejected/no-op", actual: "allowed; corrupts under races"}
+     expected: "from == to rejected/no-op", actual: "allowed; corrupts under races",
+     ambiguous: "The spec does not say whether a self-transfer is allowed. Kept in the
+       ten so earlier figures stay comparable; reported apart from M5 on. Change c5
+       (changes/c5-no-self-transfer) decides it."}
   - {id: GT-09, endpoint: "POST /transfers", category: boundary,
      description: "exact-balance transfer leaves float residue",
      expected: "full-balance transfer zeroes account", actual: "tiny float remainder lingers"}
