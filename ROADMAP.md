@@ -100,6 +100,8 @@ Kapı G4
 
 Kapı G5
 
+> Kapı dosyası `gates/M5.yaml` (#PRNUM): ücretsiz kontroller (G5-1a, G5-4a, G5-5) PASS; ücretli olanlar (G5-1b, G5-2, G5-4b) `requires_spend: [measurement]` ile harcama kapalıyken SKIP. G5-3 iskelet dokümandaki `PENDING` kalkana kadar FAIL.
+
 - [ ] `ecvt impact` benchmark'taki tüm API ve config değişikliklerinde tamamlanır
 - [ ] Seçim recall ≥ 0.8; precision ve yeni edge case recall raporlu (hedef yok, ölçülmüş olması yeterli)
 - [ ] ECVT ve Opus kıyası `docs/09-evaluation/change-impact-v1.md` altında

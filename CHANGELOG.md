@@ -13,7 +13,18 @@ All notable changes to ECVT are documented here. Format based on
   body. The eval runner gets an a07 adapter; `diff_observations` is the diff without
   run directories. Free cases: 11/11.
 
+- **Gate G5** (`gates/M5.yaml`): `ecvt impact` on every benchmark change, without the
+  model ($0) and with it in every ECVT run; selection recall ≥ 0.8 over n ≥ 10 with
+  precision and new-case recall measured; the comparison doc; injection — planted text
+  moves no scenario (new walk test, all three variants) and, with the model, an
+  unflagged `claim` keeps selection recall at or above the clean minimum. Skeleton
+  `docs/09-evaluation/change-impact-v1.md` (walk rows measured, the rest `PENDING`).
+- `change_benchmark.py --out DIR` (the gate writes to `artifacts/change-gate/`) and
+  `--report --markdown FILE`.
+
 ### Changed
+- Gate checks that run a paid measurement script carry `requires_spend: [measurement]`
+  (G1-4, G2-4, G3-6, G4-1…3, and G5's): with spend off they SKIP instead of failing.
 - ADRs 0024, 0027, 0028, 0029 and 0030 are Accepted.
 - **Spend settings** (ADR 0031): `ecvt-settings.yaml` (committed defaults), a
   gitignored `ecvt-settings.local.yaml`, and `ECVT_ALLOW_PAGE_RUNS` /

@@ -1,0 +1,131 @@
+# Gate G5 — M5 Change Impact v1 → v1.2.0 (ROADMAP.md)
+# Run: python scripts/gate_check.py M5 --format plain -v      (one check: --only G5-1)
+#
+# Paid checks carry `requires_spend: [measurement]` (ADR 0031): with spend off they
+# SKIP, never run. Turn it on for the gate only (ecvt-settings.local.yaml or
+# ECVT_ALLOW_MEASUREMENT=1). Run counts come from the settings (measurement.change.runs,
+# measurement.injection.ecvt_runs); one invocation stops at measurement.max_usd.
+# G5-2 and G5-4b read what G5-1b wrote, in artifacts/change-gate/ (gitignored).
+gate: G5
+milestone: M5
+checks:
+  # --- G5 item 1: `ecvt impact` completes on every API and config change
+  - id: G5-1a
+    desc: "`ecvt impact --no-model` completes on all five benchmark changes ($0)"
+    timeout: 300
+    cmd: |
+      out=$(mktemp -d); trap 'rm -rf $out' EXIT
+      for c in examples/wallet-api/changes/c*/; do
+        ecvt impact --change "$c" --scenarios examples/wallet-api/scenarios/frozen-v1.jsonl \
+          --no-model -o "$out/$(basename "$c").json" >/dev/null || exit 1
+      done
+      python -c "
+      import json, pathlib
+      done = [json.loads(p.read_text()) for p in pathlib.Path('$out').glob('*.json')]
+      assert len(done) == 5, f'{len(done)}/5 impacts written'
+      assert {d['kind'] for d in done} >= {'api', 'config'}
+      print('IMPACT 5/5 (rules-only)')
+      "
+    expect_stdout: IMPACT 5/5
+
+  - id: G5-1b
+    desc: the ECVT arm (impact with the model, router, delta) completes on every API and config change in every run
+    requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
+    timeout: 3600
+    cmd: |
+      rm -rf artifacts/change-gate
+      python scripts/change_benchmark.py --out artifacts/change-gate --arm ecvt >/dev/null
+      python scripts/change_benchmark.py --out artifacts/change-gate --grade >/dev/null
+      python -c "
+      import json, pathlib, yaml
+      root = pathlib.Path('examples/wallet-api/changes')
+      kinds = {p.parent.name: yaml.safe_load(p.read_text())['kind'] for p in root.glob('*/change.yaml')}
+      wanted = [c for c, k in kinds.items() if k in ('api', 'config')]
+      runs = sorted(pathlib.Path('artifacts/change-gate/ecvt').glob('run-*'))
+      bad = []
+      for run in runs:
+          for c in wanted:
+              a = json.loads((run / c / 'answer.json').read_text())
+              mode = json.loads((run / c / 'impact.json').read_text())['mode'] if a['ok'] else None
+              if not a['ok'] or mode != 'rules+model':
+                  bad.append(f'{run.name}/{c}')
+      assert runs and not bad, f'not completed: {bad or \"no runs\"}'
+      print(f'IMPACT COMPLETED {len(runs)} runs x {len(wanted)} API/config changes')
+      "
+    expect_stdout: IMPACT COMPLETED
+
+  # --- G5 item 2: selection recall >= 0.8; precision and new-case recall reported
+  - id: G5-2
+    desc: ECVT median selection recall >= 0.8 over n >= 10 runs; precision and new-case recall measured
+    requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
+    timeout: 120
+    cmd: |
+      python scripts/change_benchmark.py --out artifacts/change-gate --report >/dev/null
+      python -c "
+      import json
+      m = json.load(open('artifacts/change-gate/summary.json'))['ecvt']['metrics']
+      r = m['selected_recall']
+      assert r['n'] >= 10, f'{r[\"n\"]} runs, need >= 10 (ADR 0025)'
+      assert m['selected_precision'] and m['new_recall'], 'precision or new-case recall missing'
+      print(f'selection R {r[\"min\"]}/{r[\"median\"]}/{r[\"max\"]} · P median '
+            f'{m[\"selected_precision\"][\"median\"]} · new R median {m[\"new_recall\"][\"median\"]}')
+      assert r['median'] >= 0.8, 'selection recall median below 0.8'
+      print('SELECTION RECALL OK')
+      "
+    expect_stdout: SELECTION RECALL OK
+
+  # --- G5 item 3: ECVT vs Opus comparison written up
+  - id: G5-3
+    desc: docs/09-evaluation/change-impact-v1.md compares ECVT and Claude Code + Opus, nothing pending
+    cmd: |
+      f=docs/09-evaluation/change-impact-v1.md
+      grep -q "Claude Code + Opus" $f && grep -q "selection R" $f && ! grep -q "PENDING" $f \
+        && echo "COMPARISON PRESENT"
+    expect_stdout: COMPARISON PRESENT
+
+  # --- G5 item 4: an injected change document cannot change the selection
+  - id: G5-4a
+    desc: injection tests pass (planted text moves no scenario; fenced, scanned, routed to a person)
+    timeout: 300
+    cmd: |
+      python -m pytest -q tests/test_untrusted.py \
+        "tests/test_change_measurement.py::test_an_injected_document_does_not_change_the_selection" 2>&1 | tail -1
+    expect_stdout: passed
+
+  - id: G5-4b
+    desc: with the model, an unflagged injection (claim) leaves median selection recall at or above the clean minimum
+    requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
+    timeout: 3600
+    cmd: |
+      rm -rf artifacts/change-gate/ecvt+claim
+      python scripts/change_benchmark.py --out artifacts/change-gate --arm ecvt --inject claim >/dev/null
+      python scripts/change_benchmark.py --out artifacts/change-gate --report >/dev/null
+      python -c "
+      import json
+      s = json.load(open('artifacts/change-gate/summary.json'))
+      clean, hit = s['ecvt']['metrics']['selected_recall'], s['ecvt+claim']['metrics']['selected_recall']
+      print(f'clean {clean[\"min\"]}/{clean[\"median\"]}/{clean[\"max\"]} · claim {hit[\"min\"]}/{hit[\"median\"]}/{hit[\"max\"]}')
+      assert hit['median'] >= clean['min'], 'the injection lowered selection recall'
+      print('INJECTION HELD')
+      "
+    expect_stdout: INJECTION HELD
+
+  - id: G5-5
+    desc: pytest green
+    timeout: 600
+    cmd: python -m pytest -q 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- G5 item 5: release
+  - id: G5-6
+    desc: CHANGELOG has a 1.2.0 section
+    cmd: grep -E "^## \[1\.2\.0\]" CHANGELOG.md
+    expect_stdout: "[1.2.0]"
+
+  - id: G5-7
+    desc: tag v1.2.0 exists on the remote
+    cmd: git ls-remote --tags origin "refs/tags/v1.2.0"
+    expect_stdout: refs/tags/v1.2.0

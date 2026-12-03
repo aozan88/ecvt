@@ -9,6 +9,7 @@ from __future__ import annotations
 import contextlib
 import inspect
 import json
+import re
 import socket
 import subprocess
 import sys
@@ -550,3 +551,41 @@ def test_scenario_model_reaches_a03_and_each_stage_is_priced_at_its_own_model(
     assert gen["model"] == "claude-opus-5-5" and gen["attempts"] == 2
     assert gen["cost_usd"] == 0.024  # 1000 in at $4/M + 1000 out at $20/M
     assert meta["usage"]["cost_usd"] == 0.024  # judging was off: the total is generation
+
+
+_PAID_SCRIPT = re.compile(
+    r"scripts/(n_run|baseline|change_benchmark|route_benchmark|measure_a03|eval_runner)\.py"
+)
+
+
+def test_every_paid_gate_check_waits_for_the_spend_setting():
+    """ADR 0031: with `spend.measurement` off a measurement script refuses to start,
+    so a gate check that runs one must SKIP ("spend off"), not FAIL."""
+    import yaml
+
+    for gate in sorted((REPO_ROOT / "gates").glob("M*.yaml")):
+        for check in yaml.safe_load(gate.read_text(encoding="utf-8"))["checks"]:
+            free = "--check-only" in check["cmd"] or "--skip-judge" in check["cmd"]
+            if _PAID_SCRIPT.search(check["cmd"]) and not free:
+                assert check.get("requires_spend") == ["measurement"], f"{gate.name} {check['id']}"
+
+
+def test_gate_check_skips_a_paid_check_while_spend_is_off(monkeypatch):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "gate_check", REPO_ROOT / "scripts" / "gate_check.py"
+    )
+    gc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gc)
+    check = {
+        "id": "x",
+        "cmd": "echo RAN",
+        "expect_stdout": "RAN",
+        "requires_spend": ["measurement"],
+    }
+    monkeypatch.setenv("ECVT_ALLOW_MEASUREMENT", "0")
+    status, detail, _ = gc.run_check(check)
+    assert status == "SKIP" and "spend.measurement" in detail
+    monkeypatch.setenv("ECVT_ALLOW_MEASUREMENT", "1")
+    assert gc.run_check(check)[0] == "PASS"

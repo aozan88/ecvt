@@ -63,6 +63,7 @@ checks:
   - id: G2-4
     desc: a01 eval >= 80%; a02 eval >= 80% pooled over 3 runs
     requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
     # a02 is judged on three runs, not one: a single run of an eval is one draw,
     # and the same code read 90% and 70% on a03. Flaky (1-2/3) and stable-fail
     # (0/3) cases are listed in evals-a02.json. a01 stays at one run — it runs

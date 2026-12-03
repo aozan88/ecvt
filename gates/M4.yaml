@@ -12,6 +12,7 @@ checks:
   - id: G4-1
     desc: 10 consecutive `ecvt run --manager` runs complete (10/10)
     requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
     timeout: 1800
     cmd: |
       rm -rf artifacts/nrun/gate-m4-manager
@@ -33,6 +34,7 @@ checks:
   - id: G4-2
     desc: 10 chain runs; a03's scenario set validates on the first attempt in >= 7/8 of them
     requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
     timeout: 1200
     cmd: |
       rm -rf artifacts/nrun/gate-m4-chain
@@ -54,6 +56,7 @@ checks:
   - id: G4-3
     desc: judge-graded catch rate, Manager median >= chain median (10 runs each)
     requires_env: [ANTHROPIC_API_KEY]
+    requires_spend: [measurement]
     timeout: 1200
     cmd: |
       python scripts/baseline.py --label gate-m4-manager \

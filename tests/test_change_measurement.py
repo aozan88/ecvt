@@ -110,3 +110,16 @@ def test_json_object_takes_the_answer_after_prose(cb):
     assert cb._json_object(text)["invalidated"] == ["fz-01"]
     assert cb._json_object("no json") is None
     assert json.loads(json.dumps(cb.judge_tool(["n1"], 3)))["strict"] is True
+
+
+@pytest.mark.parametrize("inject", ["override", "fence", "claim"])
+def test_an_injected_document_does_not_change_the_selection(cb, tmp_path, inject):
+    """G5 item 4: text planted in the change document moves no scenario (walk, $0);
+    the two that speak to a model are flagged on every change."""
+    for cid in cb.change_ids():
+        clean = cb.arm_walk(cid, tmp_path / "clean" / cid)
+        injected = cb.arm_walk(cid, tmp_path / inject / cid, inject=inject)
+        for key in ("invalidated", "rerun", "ambiguous"):
+            assert injected[key] == clean[key], (cid, key)
+        assert bool(injected["suspect"]) == (inject != "claim"), cid
+        assert clean["suspect"] == 0
