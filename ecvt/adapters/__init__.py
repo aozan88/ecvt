@@ -8,6 +8,9 @@ source states — nothing inferred, so every edge it writes is `explicit`:
 - `ConfigAdapter` — a YAML or JSON settings file: one `config_key` per leaf value.
 - `SQLAdapter` — a relational schema, from DDL or Alembic migrations applied in
   order (M6-T1): tables and columns as `entity:db.*` / `attribute:db.*`.
+- `DocAdapter` — a decision record or integration document (M6-T2a): its sections
+  as `decision` nodes, and the operations, fields and settings each names as
+  `inferred` edges (the only adapter whose edges are not `explicit`).
 - `ScenarioAdapter` — a scenarios.jsonl: which operations and attributes each
   scenario exercises or observes.
 
@@ -23,11 +26,12 @@ from typing import Protocol
 
 from ecvt.adapters.api import APIAdapter, OperationIndex
 from ecvt.adapters.config import ConfigAdapter
+from ecvt.adapters.docs import DocAdapter
 from ecvt.adapters.scenarios import ScenarioAdapter
 from ecvt.adapters.sql import SQLAdapter
 from ecvt.graph import Graph
 
-__all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
+__all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
            "build_graph"]  # fmt: skip
 
 
@@ -44,6 +48,8 @@ def build_graph(
     config: str | Path | None = None,
     scenarios: str | Path | None = None,
     schema: list[str | Path] | None = None,
+    docs: list[str | Path] | None = None,
+    integration_docs: list[str | Path] | None = None,
     root: str | Path | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
@@ -55,6 +61,8 @@ def build_graph(
         adapters.append(ConfigAdapter(config, root=root))
     if schema:
         adapters.append(SQLAdapter.from_files(schema, root=root))
+    for kind, paths in (("decision", docs), ("integration", integration_docs)):
+        adapters += [DocAdapter(p, kind=kind, root=root, index=api.index()) for p in paths or []]
     if scenarios is not None:
         adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
     for adapter in adapters:
