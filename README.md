@@ -38,6 +38,8 @@ Scenario Generator → Execution → Evaluation. Output lands in `artifacts/runs
 In a browser: `ecvt serve`, then open http://localhost:8090/ — pick a target and
 plugin, start a run, watch its steps, open the Business and Dev reports, browse
 past runs. n8n calls the same server ([setup/n8n.md](setup/n8n.md)).
+Without installing anything: the [Run Explorer](https://aozan88.github.io/ecvt/explorer/)
+shows the twenty graded runs behind the figures below, request by request.
 
 Evals: `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` (bar: 80%).
 

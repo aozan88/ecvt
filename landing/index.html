@@ -79,7 +79,8 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
       races, replays, bad input, access control — runs them against the live system, and tells you
       what broke, with the evidence and a release recommendation.</p>
     <div class="cta">
-      <a class="btn primary" href="sample/report-business.html">See a real report</a>
+      <a class="btn primary" href="explorer/">Explore 20 real runs</a>
+      <a class="btn ghost" href="sample/report-business.html">See a real report</a>
       <a class="btn ghost" href="sample/report-dev.html">Developer report</a>
       <a class="btn ghost" href="#start">Run it</a>
     </div>
@@ -99,7 +100,8 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
     <p class="sub" style="margin-top: 22px">Against a Claude Code session on Opus with only <code>curl</code> (five runs, same
       judge): the same median, at 1/26 of the cost, and different defects. ECVT finds the
       ownership, replay and race bugs in nearly every run; the Opus session finds the float
-      and overflow ones. <a href="https://github.com/aozan88/ecvt/blob/main/docs/09-evaluation/baseline.md">Method and numbers →</a></p>
+      and overflow ones. <a href="https://github.com/aozan88/ecvt/blob/main/docs/09-evaluation/baseline.md">Method and numbers →</a>
+      Every scenario, request and verdict behind the median: <a href="explorer/">Run Explorer →</a></p>
     <div class="verdict"><strong>Not ready to release</strong> — from the sample run: ten parallel transfers
       overdrew an account to −500, and one transfer sent three times was applied three times.
       <a href="sample/report-business.html">Read the full report →</a></div>

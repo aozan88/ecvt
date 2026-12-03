@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECVT Run Explorer</title>
+<meta name="description" content="The twenty recorded, judge-graded ECVT runs behind the published figures: every scenario, request, response and verdict.">
+<style>
+:root {
+  --bg: #fbfbfa; --fg: #17181c; --muted: #5d6068; --line: #e4e4e0; --card: #ffffff;
+  --accent: #2f5bd3; --accent-soft: #e8eefc; --code: #f2f2ef;
+  --fail: #b42318; --fail-soft: #fdecea; --pass: #1a7f4b; --pass-soft: #e6f4ec;
+  --inc: #8a6100; --inc-soft: #fbf1dc; --hit: #2f5bd3; --miss: #e4e4e0;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #121317; --fg: #ececef; --muted: #a2a5ad; --line: #2a2c33; --card: #191a1f;
+          --accent: #8fa8ff; --accent-soft: #1e2540; --code: #1f2026;
+          --fail: #ff8a7a; --fail-soft: #3a1f1d; --pass: #6fd39f; --pass-soft: #173226;
+          --inc: #f0c46a; --inc-soft: #3a2f16; --hit: #8fa8ff; --miss: #2a2c33; }
+}
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 15px/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+.wrap { max-width: 1180px; margin: 0 auto; padding: 0 16px; }
+header.top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-between; align-items: center; padding: 18px 0; }
+.brand { font-weight: 700; letter-spacing: .02em; }
+.brand span { color: var(--muted); font-weight: 500; }
+nav a { margin-left: 16px; color: var(--muted); font-size: .93rem; }
+nav a:first-child { margin-left: 0; }
+h1 { font-size: clamp(1.6rem, 4vw, 2.3rem); line-height: 1.15; margin: 18px 0 10px; }
+p.lead { color: var(--muted); max-width: 72ch; margin: 0 0 8px; }
+section { padding: 28px 0; border-top: 1px solid var(--line); }
+section h2 { font-size: 1.25rem; margin: 0 0 6px; }
+p.sub { color: var(--muted); margin: 0 0 18px; max-width: 74ch; font-size: .93rem; }
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-top: 22px; }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+.stat b { display: block; font-size: 1.6rem; line-height: 1.2; }
+.stat span { color: var(--muted); font-size: .86rem; }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.flow div { flex: 1 1 170px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: .88rem; }
+.flow b { display: block; }
+.flow span { color: var(--muted); }
+
+/* defect × run matrix */
+.scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--card); }
+table.matrix { border-collapse: collapse; font-size: .85rem; min-width: 100%; }
+.matrix th, .matrix td { padding: 6px 6px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.matrix th.def, .matrix td.def { text-align: left; position: sticky; left: 0; background: var(--card); z-index: 1; }
+.matrix td.def small { color: var(--muted); display: block; max-width: 30ch; white-space: normal; line-height: 1.3; }
+.matrix th.runcol button { all: unset; cursor: pointer; padding: 2px 4px; border-radius: 4px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.matrix th.runcol button:hover, .matrix th.runcol.sel button { background: var(--accent-soft); color: var(--accent); }
+.matrix td.sel, .matrix th.sel { background: var(--accent-soft); }
+.dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; background: var(--miss); }
+.dot.hit { background: var(--hit); }
+.matrix td.tot { font-variant-numeric: tabular-nums; font-weight: 600; }
+.matrix td.cmp { color: var(--muted); font-variant-numeric: tabular-nums; }
+.matrix tr.sum td { font-weight: 600; border-bottom: 0; }
+.legend { color: var(--muted); font-size: .82rem; margin-top: 8px; }
+
+/* run view */
+.runhead { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: baseline; margin-bottom: 12px; }
+.runhead h2 { margin: 0; }
+.runhead .meta { color: var(--muted); font-size: .88rem; }
+select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); max-width: 100%; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 12px; }
+.chip { font-size: .8rem; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); }
+.chip.gt { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.filters button { font: inherit; font-size: .84rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; }
+.filters button[aria-pressed="true"] { background: var(--fg); color: var(--bg); border-color: var(--fg); }
+.split { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 14px; align-items: start; }
+@media (max-width: 820px) { .split { grid-template-columns: 1fr; } }
+.list { display: flex; flex-direction: column; gap: 6px; }
+.item { all: unset; display: block; cursor: pointer; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; }
+.item:hover { border-color: var(--accent); }
+.item[aria-current="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.item .t { font-size: .9rem; line-height: 1.35; }
+.item .m { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 5px; font-size: .76rem; color: var(--muted); align-items: center; }
+.badge { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; padding: 1px 7px; border-radius: 5px; }
+.badge.fail { background: var(--fail-soft); color: var(--fail); }
+.badge.pass { background: var(--pass-soft); color: var(--pass); }
+.badge.inconclusive { background: var(--inc-soft); color: var(--inc); }
+.panel { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; min-width: 0; }
+.panel h3 { margin: 0 0 6px; font-size: 1.1rem; line-height: 1.3; }
+.panel h4 { margin: 18px 0 6px; font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.panel p { margin: 4px 0; }
+.kv { display: grid; grid-template-columns: max-content 1fr; gap: 3px 12px; font-size: .88rem; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+ul.inv { margin: 4px 0; padding-left: 18px; font-size: .9rem; }
+.grade { border-left: 4px solid var(--accent); background: var(--accent-soft); border-radius: 8px; padding: 10px 12px; margin-top: 12px; font-size: .9rem; }
+.grade.none { border-left-color: var(--inc); background: var(--inc-soft); }
+.grade.fp { border-left-color: var(--fail); background: var(--fail-soft); }
+details.step { border: 1px solid var(--line); border-radius: 8px; margin: 6px 0; }
+details.step summary { cursor: pointer; padding: 6px 10px; font-size: .85rem; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+details.step summary code { font-size: .82rem; overflow-wrap: anywhere; }
+.st { font-weight: 700; font-variant-numeric: tabular-nums; }
+.st.s2 { color: var(--pass); } .st.s4 { color: var(--inc); } .st.s5, .st.err { color: var(--fail); }
+.ms { color: var(--muted); font-size: .78rem; margin-left: auto; }
+pre { background: var(--code); border-radius: 6px; padding: 8px 10px; margin: 0 10px 10px; font-size: .8rem; line-height: 1.45; overflow-x: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+pre .lab { color: var(--muted); }
+.check { display: flex; gap: 8px; font-size: .86rem; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.check:last-child { border-bottom: 0; }
+.check .badge { flex: none; align-self: start; margin-top: 2px; }
+.check small { color: var(--muted); display: block; overflow-wrap: anywhere; }
+.note { color: var(--muted); font-size: .82rem; }
+footer { padding: 28px 0 40px; color: var(--muted); font-size: .85rem; border-top: 1px solid var(--line); }
+.err-box { background: var(--fail-soft); color: var(--fail); padding: 12px 14px; border-radius: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">ECVT <span>· Run Explorer</span></div>
+    <nav>
+      <a href="../">Overview</a>
+      <a href="https://github.com/aozan88/ecvt/blob/main/docs/09-evaluation/baseline.md">Method</a>
+      <a href="https://github.com/aozan88/ecvt">GitHub</a>
+    </nav>
+  </header>
+
+  <h1>Twenty recorded runs, every request and verdict</h1>
+  <p class="lead">The figures on the overview page come from these runs: ECVT against
+    <code>wallet-api</code>, a small demo API with ten bugs planted on purpose. Pick a run,
+    open a scenario, and see what ECVT sent, what the API answered, how each result was
+    judged, and which planted bug it was matched to.</p>
+  <p class="lead note">These are recordings from 29 Nov 2026 (ECVT v1.1.0, Claude Haiku), shown as
+    they were captured; nothing runs in your browser. A separate model (Claude Sonnet) matched
+    each failing scenario to a planted bug, or to none, under one fixed rubric.</p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="flow" aria-label="How one run works">
+    <div><b>1 · Generate</b><span>a03 reads the OpenAPI spec and writes 14 scenarios across 7 categories</span></div>
+    <div><b>2 · Execute</b><span>a05 sends each scenario's requests, repeats and parallel calls</span></div>
+    <div><b>3 · Evaluate</b><span>rules check status codes; a06's judge checks the stated invariants</span></div>
+    <div><b>4 · Grade</b><span>a separate judge maps each failure to a planted bug, a plausible unlisted issue, or a false positive</span></div>
+  </div>
+
+  <section>
+    <h2>Which planted bug each run caught</h2>
+    <p class="sub">One column per run; a filled dot means at least one failing scenario in that
+      run was matched to the bug. Click a run number to open it below. On the right, the same
+      bugs for a single Claude Code + Opus session and for Schemathesis (no AI), five runs each.</p>
+    <div class="scroll"><table class="matrix" id="matrix"></table></div>
+    <p class="legend" id="legend"></p>
+  </section>
+
+  <section id="run">
+    <div class="runhead">
+      <h2 id="run-title">Run</h2>
+      <label class="note">Run <select id="run-select" aria-label="Choose a run"></select></label>
+      <span class="meta" id="run-meta"></span>
+    </div>
+    <div class="chips" id="run-caught"></div>
+    <div class="filters" id="filters" role="group" aria-label="Filter scenarios by verdict"></div>
+    <div class="split">
+      <div class="list" id="list"></div>
+      <div class="panel" id="detail"><p class="note">Select a scenario.</p></div>
+    </div>
+  </section>
+
+  <footer>
+    ECVT is open source · data exported by <code>scripts/export_explorer.py</code> from the
+    graded run directories · <a href="https://github.com/aozan88/ecvt/blob/main/docs/09-evaluation/baseline.md">how runs were graded</a>
+    · <a href="https://github.com/aozan88/ecvt/blob/main/ROADMAP.md">what's next: Change Impact</a>
+  </footer>
+</div>
+
+<script>
+"use strict";
+// Every string shown here comes from recorded runs, including the target API's own
+// responses: it is set as text, never parsed as HTML.
+const $ = (id) => document.getElementById(id);
+function el(tag, attrs, ...kids) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === "class") n.className = v;
+    else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
+    else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat(Infinity)) if (k !== null && k !== undefined && k !== false)
+    n.append(k instanceof Node ? k : document.createTextNode(String(k)));
+  return n;
+}
+const fmt = (v) => (typeof v === "string" ? v : JSON.stringify(v, null, 2));
+const usd = (v) => "$" + Number(v).toFixed(4);
+
+let INDEX = null, RUN = null, FILTER = "fail";
+const cache = {};
+
+async function load() {
+  try {
+    INDEX = await (await fetch("data/index.json")).json();
+  } catch (e) {
+    $("stats").replaceChildren(el("div", { class: "err-box", text: "Could not load data/index.json." }));
+    return;
+  }
+  renderStats(); renderMatrix(); renderSelect(); renderFilters();
+  const [runId, scId] = location.hash.slice(1).split("/");
+  const first = INDEX.runs.find((r) => r.id === runId) ? runId : INDEX.runs[0].id;
+  openRun(first, scId, false);
+  window.addEventListener("hashchange", () => {
+    const [r, s] = location.hash.slice(1).split("/");
+    if (r && (!RUN || r !== RUN.id)) openRun(r, s, false);
+    else if (s) showScenario(s, false);
+  });
+}
+
+function renderStats() {
+  const t = INDEX.totals;
+  const known = t.findings - t.plausible - t.false_positive;
+  const items = [
+    [`${t.caught_median} / 10`, `planted bugs caught, median of ${t.runs} runs (range ${t.caught_min}–${t.caught_max})`],
+    [String(t.scenarios), `scenarios written and run, ${t.scenarios / t.runs} per run`],
+    [String(t.findings), `failing scenarios: ${known} matched a planted bug, ${t.plausible} a plausible unlisted issue`],
+    [String(t.false_positive), `false positive in ${t.findings} failing scenarios`],
+    [usd(t.cost_mean_usd).replace(/0+$/, ""), "mean model cost per run"],
+  ];
+  $("stats").replaceChildren(...items.map(([b, s]) => el("div", { class: "stat" }, el("b", { text: b }), el("span", { text: s }))));
+}
+
+function renderMatrix() {
+  const runs = INDEX.runs, cmp = INDEX.comparison;
+  const head = el("tr", {}, el("th", { class: "def", text: "Planted bug" }),
+    runs.map((r, i) => el("th", { class: "runcol", "data-run": r.id },
+      el("button", { title: `${r.set} · run ${r.set_run}`, onclick: () => openRun(r.id, null, true, true), text: String(i + 1) }))),
+    el("th", { text: "ECVT" }), el("th", { text: "Opus" }), el("th", { text: "Schemathesis" }));
+  const count = (arm, id) => cmp[arm].caught.filter((c) => c.includes(id)).length;
+  const rows = INDEX.defects.map((d) => el("tr", {},
+    el("td", { class: "def" }, el("b", { text: d.id }), el("small", { text: d.description })),
+    runs.map((r) => el("td", { "data-run": r.id }, el("span", {
+      class: "dot" + (r.caught.includes(d.id) ? " hit" : ""),
+      title: `${d.id} ${r.caught.includes(d.id) ? "caught" : "not caught"} in run ${runs.indexOf(r) + 1}` }))),
+    el("td", { class: "tot", text: `${runs.filter((r) => r.caught.includes(d.id)).length}/${runs.length}` }),
+    el("td", { class: "cmp", text: `${count("claude-code", d.id)}/${cmp["claude-code"].n}` }),
+    el("td", { class: "cmp", text: `${count("schemathesis", d.id)}/${cmp.schemathesis.n}` })));
+  const med = (a) => { const s = [...a].sort((x, y) => x - y), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
+  const per = (arm) => cmp[arm].caught.map((c) => c.length);
+  const sum = el("tr", { class: "sum" }, el("td", { class: "def", text: "Caught in the run" }),
+    runs.map((r) => el("td", { "data-run": r.id, text: String(r.caught.length) })),
+    el("td", { class: "tot", text: `median ${INDEX.totals.caught_median}` }),
+    el("td", { class: "cmp", text: `median ${med(per("claude-code"))}` }),
+    el("td", { class: "cmp", text: `median ${med(per("schemathesis"))}` }));
+  $("matrix").replaceChildren(el("thead", {}, head), el("tbody", {}, rows, sum));
+  const sets = [...new Set(runs.map((r) => r.set))].map((s) => `${s}: runs ${runs.findIndex((r) => r.set === s) + 1}–${runs.length - [...runs].reverse().findIndex((r) => r.set === s)}`);
+  $("legend").textContent = `Runs ${sets.join(" · ")}. Opus and Schemathesis: n = 5 each, so their columns explore rather than conclude (a comparison needs n ≥ 10 a side).`;
+}
+
+function renderSelect() {
+  $("run-select").replaceChildren(...INDEX.runs.map((r, i) =>
+    el("option", { value: r.id, text: `${i + 1} · ${r.set} #${r.set_run} · ${r.caught.length}/10 caught` })));
+  $("run-select").addEventListener("change", (e) => openRun(e.target.value));
+}
+
+function renderFilters() {
+  const opts = [["fail", "Failing"], ["all", "All"], ["pass", "Passing"], ["inconclusive", "Inconclusive"]];
+  $("filters").replaceChildren(...opts.map(([v, label]) => el("button", {
+    "aria-pressed": String(v === FILTER), "data-v": v,
+    onclick: () => { FILTER = v; renderFilters(); renderList(); }, text: label })));
+}
+
+async function openRun(id, scId, push = true, scroll = false) {
+  if (!cache[id]) {
+    try { cache[id] = await (await fetch(`data/run/${id}.json`)).json(); }
+    catch (e) { $("detail").replaceChildren(el("div", { class: "err-box", text: `Could not load run ${id}.` })); return; }
+  }
+  RUN = cache[id];
+  const i = INDEX.runs.findIndex((r) => r.id === id);
+  $("run-select").value = id;
+  document.querySelectorAll("[data-run]").forEach((n) => n.classList.toggle("sel", n.dataset.run === id));
+  $("run-title").textContent = `Run ${i + 1}`;
+  const v = RUN.verdicts || {};
+  $("run-meta").textContent = `${RUN.set} #${RUN.set_run} · ${(RUN.finished_at || "").slice(0, 16).replace("T", " ")} UTC · ${RUN.model} · ${Math.round(RUN.elapsed_s)} s · ${usd(RUN.cost_usd)} · ${v.fail || 0} fail, ${v.pass || 0} pass, ${v.inconclusive || 0} inconclusive`;
+  $("run-caught").replaceChildren(el("span", { class: "note", text: "Planted bugs caught:" }),
+    ...(RUN.caught.length ? RUN.caught.map((g) => el("span", { class: "chip gt", text: g })) : [el("span", { class: "chip", text: "none" })]),
+    el("span", { class: "chip", text: `${RUN.plausible} plausible unlisted` }),
+    el("span", { class: "chip", text: `${RUN.false_positive} false positive` }));
+  const wanted = RUN.scenarios.find((s) => s.id === scId);
+  if (wanted && FILTER !== "all" && wanted.verdict !== FILTER) { FILTER = "all"; renderFilters(); }
+  renderList();
+  const first = wanted || RUN.scenarios.find((s) => FILTER === "all" || s.verdict === FILTER) || RUN.scenarios[0];
+  showScenario(first.id, push);
+  if (scroll) $("run").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function gradeLabel(g) {
+  if (!g) return null;
+  if (g.defect !== "none") return g.defect;
+  return g.plausible ? "unlisted issue" : "false positive";
+}
+
+function renderList() {
+  const items = RUN.scenarios.filter((s) => FILTER === "all" || s.verdict === FILTER);
+  const current = location.hash.slice(1).split("/")[1];
+  $("list").replaceChildren(...(items.length ? items.map((s) => el("button", {
+    class: "item", "aria-current": String(s.id === current), "data-sc": s.id,
+    onclick: () => showScenario(s.id) },
+    el("div", { class: "t", text: s.title }),
+    el("div", { class: "m" }, el("span", { class: `badge ${s.verdict}`, text: s.verdict }),
+      el("span", { text: s.category }), el("span", { text: s.action }),
+      gradeLabel(s.grade) ? el("span", { class: s.grade.defect !== "none" ? "chip gt" : "chip", text: gradeLabel(s.grade) }) : null))) :
+    [el("p", { class: "note", text: "No scenarios with this verdict in this run." })]));
+}
+
+function steps(title, block) {
+  if (!block || !block.items.length) return [];
+  const more = block.total > block.items.length ? el("p", { class: "note", text: `First ${block.items.length} of ${block.total} requests shown.` }) : null;
+  return [el("h4", { text: `${title} (${block.total})` }), block.items.map((s) => {
+    const code = s.status ? String(s.status) : (s.outcome || "—");
+    const cls = s.status ? `st s${String(s.status)[0]}` : "st err";
+    return el("details", { class: "step" },
+      el("summary", {}, el("span", { class: cls, text: code }), el("code", { text: `${(s.endpoint || "").split(" ")[0]} ${s.path}` }),
+        s.name ? el("span", { class: "note", text: s.name }) : null, el("span", { class: "ms", text: `${s.ms} ms` })),
+      s.request !== null && s.request !== undefined ? el("pre", {}, el("span", { class: "lab", text: "request  " }), fmt(s.request)) : null,
+      el("pre", {}, el("span", { class: "lab", text: "response " }), s.error ? `error: ${s.error}` : fmt(s.response)));
+  }), more];
+}
+
+function showScenario(id, push = true) {
+  const s = RUN.scenarios.find((x) => x.id === id);
+  if (!s) return;
+  if (push) history.replaceState(null, "", `#${RUN.id}/${id}`);
+  document.querySelectorAll(".item").forEach((n) => n.setAttribute("aria-current", String(n.dataset.sc === id)));
+  const e = s.expectation || {};
+  const g = s.grade;
+  const gradeBox = g ? el("div", { class: "grade" + (g.defect === "none" ? (g.plausible ? " none" : " fp") : "") },
+    el("b", { text: g.defect !== "none" ? `Matched to ${g.defect}` : (g.plausible ? "Not a planted bug — plausible unlisted issue" : "False positive") }),
+    g.defect !== "none" ? el("span", { text: ` · ${(INDEX.defects.find((d) => d.id === g.defect) || {}).description || ""}` }) : null,
+    el("p", { text: g.reason })) : null;
+  const dims = (s.dimensions || []).map((d) => [
+    el("h4", { text: d.dimension === "judge" ? `Judge (${d.model || "model"})` : "Rules" }),
+    (d.checks || []).map((c) => el("div", { class: "check" }, el("span", { class: `badge ${c.verdict}`, text: c.verdict }),
+      el("div", {}, el("span", { text: `${c.name}: ${c.detail || ""}` }),
+        c.expected || c.observed ? el("small", { text: [c.expected ? `expected ${c.expected}` : "", c.observed ? `observed ${c.observed}` : ""].filter(Boolean).join(" · ") }) : null))),
+    d.rationale ? el("p", { class: "note", text: d.rationale }) : null]);
+  $("detail").replaceChildren(...[
+    el("h3", { text: s.title }),
+    el("div", { class: "m chips" }, el("span", { class: `badge ${s.verdict}`, text: s.verdict }),
+      el("span", { class: "chip", text: s.category }), s.severity ? el("span", { class: "chip", text: `severity ${s.severity}` }) : null,
+      el("span", { class: "chip", text: s.id })),
+    s.summary ? el("p", { text: s.summary }) : null,
+    gradeBox,
+    el("h4", { text: "What the scenario tests" }),
+    el("dl", { class: "kv" },
+      el("dt", { text: "action" }), el("dd", {}, el("code", { text: s.action }),
+        s.repeat > 1 || s.concurrency > 1 ? ` · ${s.repeat}× repeat, ${s.concurrency} in parallel` : ""),
+      el("dt", { text: "why" }), el("dd", { text: s.rationale || "—" }),
+      el("dt", { text: "expected" }), el("dd", { text: `${(e.expected_status || []).join(", ") || "—"} · ${e.expected_behavior || ""}` })),
+    e.invariants && e.invariants.length ? el("ul", { class: "inv" }, e.invariants.map((x) => el("li", { text: x }))) : null,
+    steps("Setup requests", s.setup), steps("Action requests", s.actions), steps("Probes (state read back)", s.probes),
+    dims].flat(Infinity).filter((k) => k !== null && k !== undefined && k !== false));
+  if (push && window.matchMedia("(max-width: 820px)").matches) $("detail").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+load();
+</script>
+</body>
+</html>

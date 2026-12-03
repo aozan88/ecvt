@@ -83,7 +83,7 @@ Kapı G4
 
 - [x] M5-T0 ADR 0026: Change Impact yönü; ADR 0012'ye "statik bug avı için geçerli, değişim etkisi için yeniden değerlendirilecek" notu · #76
 - [ ] M5-T1 Değişim benchmark'ı `examples/wallet-api/changes/`: 5 değişiklik (2 API parametre/alan, 2 config eşiği/ücret, 1 iş kuralı kararı); her biri için `change.yaml` + ground truth (`invalidated`, `rerun`, `new`, değişiklikle gelen bug'lar). Etiketler yalnız değişiklik dokümanından çıkar; yoruma açık olan `ambiguous` sınıfına girer ve skora katılmaz, ayrı raporlanır (GT-08 de `ambiguous`; spec değişmez, eski ölçümlerle kıyas korunur)
-- [ ] M5-T0b Herkese açık koşu gezgini (Pages): gerçek koşuların senaryo → istek → yanıt → hüküm → bilinen hata eşlemesi, maliyet ve n = 20 dağılımı; statik, kütüphanesiz. Flow ve Map görünümleri sonra buraya eklenir
+- [x] M5-T0b Herkese açık koşu gezgini (Pages): gerçek koşuların senaryo → istek → yanıt → hüküm → bilinen hata eşlemesi, maliyet ve n = 20 dağılımı; statik, kütüphanesiz. Flow ve Map görünümleri sonra buraya eklenir · #80
 - [ ] M5-T2 İzlenebilirlik: senaryo şemasına `traces: {endpoints, entities, rules, fields, workflows, integrations}`; a02 DomainModel bu etiketlerin indeksi
 - [ ] M5-T2a ADR 0028 Canonical Domain Graph: `graph.json` (`schema_version`); düğüm tipleri `entity`, `attribute`, `rule`, `operation`, `workflow`, `config_key`, `decision`, `scenario`; her kenarda kanıt (kaynak + pointer) ve güven: `explicit` / `inferred` / `validated` / `unknown`. Graph DB yok: dosya + Python
 - [ ] M5-T2b a02 adapter arayüzü: mevcut OpenAPI çıkarımı → `APIAdapter`; yeni `ConfigAdapter`; ikisi de graph'a düğüm ve kenar yazar

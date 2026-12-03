@@ -5,6 +5,15 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+- **Run Explorer** (`landing/explorer/`, on GitHub Pages): the twenty judge-graded
+  chain runs behind the published median (6 of 10, range 4–7), as recorded. A defect ×
+  run matrix with the Claude Code + Opus and Schemathesis arms (n = 5 each) beside it;
+  per run, every scenario with its requests, responses, rule and judge checks, and the
+  grade that matched it to a planted bug, an unlisted issue or a false positive. Static,
+  no library, no build step; `scripts/export_explorer.py` writes its data from the
+  graded run directories and `--check` validates it offline.
+
 ### Changed
 - **Direction: Change Impact** (ADR 0026). From M5 the headline measurement is what a
   domain change breaks — existing scenarios classified as invalidated / re-run /
