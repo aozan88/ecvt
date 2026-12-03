@@ -31,7 +31,8 @@ is scored without a judge and must be repeatable where the contract already deci
   (`rule` / `model` / `walk`), the change elements, the graph path with its evidence,
   and the quote. Changed elements nothing reaches are listed as `unreached`.
 
-**Consequences:** at most two model calls per change, none when rules decide all (c2).
+**Consequences:** at most two model calls per change (plus corrections), none when
+rules decide all (c2).
 The model never sees ground truth, scenario traces or untouched scenarios. A wrong
 answer is debuggable: its path, rule or quote is in the file. Inferred links are
 recorded in `impact.json`, not written back to `graph.json`. Rule coverage is the
@@ -40,7 +41,7 @@ contract's; anything subtler is the model's, and M5-T7 measures both arms.
 **Alternatives Considered:**
 - Model only, all scenarios in one prompt — rejected: unrepeatable where a rule
   decides, and 28 scenarios × every change in the prompt.
-- Code only, by name matching (`transfer_fee_pct` ↔ `/transfers`) — rejected: domain
-  guessing in core; kept as the walk-only arm instead.
+- Link settings by name matching (`transfer_fee_pct` ↔ `/transfers`) — rejected:
+  domain guessing in core. The walk-only arm, with no link at all, is measured instead.
 - One call that links and classifies together — rejected: the candidates depend on the
   links, and a single call could not show its path.
