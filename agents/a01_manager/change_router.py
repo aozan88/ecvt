@@ -13,6 +13,8 @@ the next stages act on:
 Two routers with the same output, compared on the change benchmark (ROADMAP M5-T4a,
 ADR 0025, n >= 10 a side; `scripts/route_benchmark.py`):
 
+- Both: a change whose document has lines written to a model (`impact.suspect`,
+  ADR 0030) goes to a person before anything else — no model reads it to route.
 - `rules` (default): code. Ambiguous scenarios, or a change nothing links to the
   system, go to a person; invalidated scenarios or any behavioural change call for a
   delta; otherwise a re-run is enough.
@@ -35,6 +37,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from ecvt.changes import ChangeRecord
 from ecvt.impact import ImpactRecord
 from ecvt.llm import DEFAULT_MANAGER_MODEL, structured_call
+from ecvt.untrusted import fence
 
 AGENT_DIR = Path(__file__).resolve().parent
 SCHEMA_VERSION = "1.0"
@@ -101,7 +104,21 @@ def _focus_candidates(record: ChangeRecord, impact: ImpactRecord) -> list[str]:
 # ------------------------------------------------------------------ rules
 
 
+def _suspect_route(record: ChangeRecord, impact: ImpactRecord, router: str) -> RouteDecision | None:
+    """A document with lines written to a model is a person's call (ADR 0030)."""
+    if not impact.suspect:
+        return None
+    lines = ", ".join(str(s["line"]) for s in impact.suspect)
+    return RouteDecision(change=record.id, router=router, route="ask_human", **_lists(impact),
+                         reason=f"the change document addresses an automated reader (line {lines})",
+                         question=(f"The document of \"{record.title}\" contains text written to an AI "
+                                   f"reviewer (line {lines}). Is it part of the change, and should "
+                                   "the impact stand?"))  # fmt: skip
+
+
 def route_by_rules(record: ChangeRecord, impact: ImpactRecord) -> RouteDecision:
+    if suspect := _suspect_route(record, impact, "rules"):
+        return suspect
     lists = _lists(impact)
     reached = any(s.label != "untouched" for s in impact.scenarios)
     unlinked = _unlinked(record, impact)
@@ -169,7 +186,8 @@ def render_router_input(record: ChangeRecord, impact: ImpactRecord) -> str:
             for s in impact.scenarios if s.label != "untouched"]  # fmt: skip
     counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
     return (
-        f"Change ({record.kind}): {record.title}\n\nDocument:\n{record.document}\n"
+        f"Change ({record.kind}):\n"
+        + fence("change_document", record.document, title=record.title) + "\n\n"
         f"Typed diff:\n{diff}\n\nImpact ({impact.mode}): {counts}\n"
         + ("\n".join(rows) or "(no scenario reached)") + "\n"
         + f"Unreached changed elements: {', '.join(impact.unreached) or 'none'}\n"
@@ -180,6 +198,8 @@ def route_by_manager(
     record: ChangeRecord, impact: ImpactRecord, *, client: Any | None = None,
     model: str = DEFAULT_MANAGER_MODEL,
 ) -> RouteDecision:  # fmt: skip
+    if suspect := _suspect_route(record, impact, "manager"):
+        return suspect
     focus = _focus_candidates(record, impact)
     result = structured_call(
         system=load_router_prompt(), user=render_router_input(record, impact),

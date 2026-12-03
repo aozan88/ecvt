@@ -32,6 +32,7 @@ from ecvt.llm import DEFAULT_SUBAGENT_MODEL, structured_call
 from ecvt.results import ExecutionRecord, read_executions_jsonl
 from ecvt.schema import Scenario, read_scenarios_jsonl
 from ecvt.scoring import ScenarioScore, read_scores_jsonl
+from ecvt.untrusted import fence
 
 AGENT_DIR = Path(__file__).resolve().parent
 SCHEMA_VERSION = "1.0"
@@ -224,8 +225,8 @@ def explain(
                           "before": d.before.model_dump() if d.before else None,
                           "after": d.after.model_dump() if d.after else None}, ensure_ascii=False)
               for d in changed]  # fmt: skip
-    user = (f"Change document:\n{document}\n\nThe same scenarios were replayed before and after "
-            f"the change. {len(changed)} changed:\n" + "\n".join(blocks))  # fmt: skip
+    user = (fence("change_document", document) + "\n\nThe same scenarios were replayed before and "
+            f"after the change. {len(changed)} changed:\n" + fence("observations", "\n".join(blocks)))  # fmt: skip
     result = structured_call(system=load_system_prompt(), user=user, tool=build_explain_tool(ids),
                              validate=validate, client=client, model=model, max_tokens=4096)  # fmt: skip
     why = {x["id"]: x["why"] for x in result.data["scenarios"]}
