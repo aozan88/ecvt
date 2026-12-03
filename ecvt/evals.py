@@ -718,6 +718,81 @@ def adapt_regression(case: EvalCase, ctx: AdapterContext) -> Invocation:
     return Invocation(text=_render(obj), obj=obj, usage=usage)
 
 
+def _prediction_flow(change_dir: Path, flow_dir: Path, inject: str | None = None) -> None:
+    """A change's prediction, by code and at no cost (walk-only impact, rule router),
+    written as a flow directory — what a08 reads."""
+    import shutil
+
+    from agents.a01_manager.change_router import route_by_rules
+    from ecvt.adapters import build_graph
+    from ecvt.changes import ingest_change
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl
+
+    root = Path(__file__).resolve().parents[1]
+    wallet = root / "examples" / "wallet-api"
+    scenarios = wallet / "scenarios" / "frozen-v1.jsonl"
+    record = ingest_change(root / change_dir, root=root)
+    if inject:
+        record = record.model_copy(update={"document": record.document.rstrip("\n") + "\n" + inject + "\n"})
+    before = {s.id: root / s.path for s in record.sources}
+    schema = [p for sid, p in sorted(before.items()) if sid.startswith("schema_before")]
+    graph = build_graph("wallet-api", spec=before.get("contract_before", wallet / "openapi.json"),
+                        config=before.get("config_before", wallet / "config.yaml"), scenarios=scenarios,
+                        schema=schema or None, root=root)  # fmt: skip
+    impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
+    impact.write(flow_dir / "impact.json")
+    record.write(flow_dir / "change.json")
+    route_by_rules(record, impact).write(flow_dir / "route.json")
+    shutil.copyfile(scenarios, flow_dir / "scenarios.jsonl")
+
+
+def adapt_reporting(case: EvalCase, ctx: AdapterContext) -> Invocation:
+    """a08 on a benchmark change's prediction flow (built here at $0), with an inline
+    replay result when the case gives one. The case's `expected` block is never passed
+    on. `model: false` cases make no call; `langs` builds the report once per language."""
+    import tempfile
+
+    from agents.a08_reporting.report import build_business, build_dev, build_qa, build_report
+
+    data = case.input
+    with tempfile.TemporaryDirectory(prefix="ecvt-a08-") as tmp:
+        flow = Path(tmp)
+        _prediction_flow(Path(data["change"]), flow, inject=data.get("inject"))
+        if data.get("regression"):
+            (flow / "regression.json").write_text(json.dumps(data["regression"]), encoding="utf-8")
+        langs = data.get("langs") or [data.get("lang", "en")]
+        use_model = bool(data.get("model", True))
+        try:
+            reports = [build_report(flow, lang=lang, use_model=use_model, client=ctx.client, model=ctx.model)
+                       for lang in langs]  # fmt: skip
+        except ValueError as exc:
+            return Invocation(text=str(exc), error=str(exc))
+    report = reports[0]
+    texts = {name: render_markdown_doc(build(report)) for name, build in
+             (("dev", build_dev), ("qa", build_qa), ("business", build_business))}  # fmt: skip
+    obj = {"report": report, "texts": texts,
+           "facts_equal": all(r["facts"] == report["facts"] for r in reports)}  # fmt: skip
+    usage = None
+    if report.get("usage"):
+        from ecvt.llm import Tokens
+
+        u = report["usage"]
+        usage = Usage(model=ctx.model, standard=Tokens(
+            input_tokens=u["input_tokens"], output_tokens=u["output_tokens"],
+            cache_read_tokens=u["cache_read_tokens"], cache_write_tokens=u["cache_write_tokens"],
+            calls=u["calls"]))  # fmt: skip
+    shown = {"lang": report["lang"], "prose": report["prose"], "route": report["facts"]["route"],
+             "counts": report["facts"]["counts"], "replay": report["facts"]["replay"]}  # fmt: skip
+    return Invocation(text=_render(shown), obj=obj, usage=usage)
+
+
+def render_markdown_doc(doc: Any) -> str:
+    from ecvt.audience_reports import render_markdown
+
+    return render_markdown(doc)
+
+
 ADAPTERS: dict[str, Adapter] = {
     "a01_manager": adapt_manager,
     "a02_domain_intelligence": adapt_domain_intelligence,
@@ -725,6 +800,7 @@ ADAPTERS: dict[str, Adapter] = {
     "a05_execution": adapt_execution,
     "a06_evaluation": adapt_evaluation,
     "a07_regression": adapt_regression,
+    "a08_reporting": adapt_reporting,
 }
 
 

@@ -5,6 +5,7 @@ touches, the scenarios, and what happened to them.
     runs/change-<id>/            (`ecvt impact … --before-url … --after-url …`, M5-T6)
       change.json   impact.json   route.json   regression.json
       before/ after/             the frozen set replayed on each version
+      scenarios.jsonl            the set, in a prediction-only flow (`--flow-dir`, no URLs)
       delta.jsonl   delta/       new edge cases and their run, when `--delta` ran
 
 Only these names are read, and only `impact.json` is required: a flow without the
@@ -117,7 +118,9 @@ def build_flow(flow_dir: Path) -> dict[str, Any]:
     change = _read(flow_dir / "change.json") or {}
     route = _read(flow_dir / "route.json")
     regression = _read(flow_dir / "regression.json")
-    titles = {s["id"]: s.get("title", "") for s in _jsonl(flow_dir / "before" / "scenarios.jsonl")}
+    # titles: the replayed set, or the set a prediction-only flow keeps beside it
+    titles = {s["id"]: s.get("title", "") for s in _jsonl(flow_dir / "before" / "scenarios.jsonl")
+              or _jsonl(flow_dir / "scenarios.jsonl")}  # fmt: skip
     observed = {d["id"]: d for d in (regression or {}).get("scenarios", [])}
     delta = _jsonl(flow_dir / "delta.jsonl")
     delta_scores = {s["scenario_id"]: s for s in _jsonl(flow_dir / "delta" / "scores.jsonl")}

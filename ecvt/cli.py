@@ -596,12 +596,15 @@ def write_impact(args: argparse.Namespace) -> int:
         if flow and not (args.before_url and args.after_url):
             raise ValueError("--before-url and --after-url go together")
         flow_dir = Path(args.flow_dir or f"runs/change-{record.id}")
-        out = impact.write(args.out or (flow_dir / "impact.json" if flow else f"runs/impact-{record.id}.json"))
+        into_flow = flow or bool(args.flow_dir)
+        out = impact.write(args.out or (flow_dir / "impact.json" if into_flow else f"runs/impact-{record.id}.json"))
         counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
         cost = (impact.usage or {}).get("cost_usd")
         print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
         if flow:
             return _change_flow(args, record, impact, flow_dir)
+        if into_flow:
+            return _prediction_flow(args, record, impact, flow_dir)
     except StructuredCallError as exc:
         print(exc.explain("Could not map the impact"), file=sys.stderr)
         return 1
@@ -617,6 +620,23 @@ def _replay(args: argparse.Namespace, scenarios: str | Path, base_url: str, out_
             "--out-dir", str(out_dir), "--model", args.model, *([] if args.judge else ["--no-judge"])]  # fmt: skip
     if run_chain(build_parser().parse_args(argv)) != 0:
         raise StageError(f"the replay against {base_url} did not finish")
+
+
+def _prediction_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: Path) -> int:
+    """`ecvt impact … --flow-dir` without URLs (M6-T5): the prediction as a flow — the
+    change, the route and the scenario set beside the impact, nothing replayed — so
+    the flow view and `ecvt report <flow>` can read it."""
+    import shutil
+
+    from agents.a01_manager.change_router import route_change
+
+    record.write(flow_dir / "change.json")
+    decision = route_change(record, impact, router=args.router)
+    decision.write(flow_dir / "route.json")
+    shutil.copyfile(args.scenarios, flow_dir / "scenarios.jsonl")
+    print(f"route: {decision.route} ({decision.router}): {decision.reason}")
+    print(f"→ {flow_dir}/ (prediction only; `ecvt report {flow_dir}` writes the impact report)")
+    return 0
 
 
 def _change_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: Path) -> int:
@@ -741,14 +761,45 @@ def write_delta(args: argparse.Namespace) -> int:
     return 0
 
 
+def write_impact_report(args: argparse.Namespace) -> int:
+    """`ecvt report <flow>`: a08's Dev, QA and Business impact reports (M6-T5)."""
+    from agents.a08_reporting.report import write_impact_reports
+    from ecvt.llm import StructuredCallError
+
+    try:
+        written, report = write_impact_reports(args.run_dir, lang=args.lang, use_model=not args.no_model,
+                                               model=args.model)  # fmt: skip
+    except StructuredCallError as exc:
+        print(exc.explain("Could not write the impact report"), file=sys.stderr)
+        return 1
+    except (OSError, ValueError, KeyError) as exc:
+        print(f"Could not write the impact report: {exc}", file=sys.stderr)
+        return 1
+    for path in written:
+        print(path)
+    cost = (report.get("usage") or {}).get("cost_usd")
+    c = report["facts"]["counts"]
+    print(f"update={c['update']} rerun={c['rerun']} ask={c['ask']} new={c['new']} missed={c['missed']}"
+          f" · prose: {report['prose_by'] or 'code'} ({report['lang']})" + (f"; ${cost}" if cost else ""))  # fmt: skip
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
 
     report = sub.add_parser(
-        "report", help="Write the Dev and Business reports (Markdown + HTML) for a run."
+        "report",
+        help="Write a run's Dev and Business reports, or a change flow's Dev, QA and Business "
+        "impact reports (a08, M6-T5); Markdown + HTML.",
     )
-    report.add_argument("run_dir", help="A run directory written by `ecvt run`.")
+    report.add_argument("run_dir", help="A run directory (`ecvt run`) or a change flow (`ecvt impact --flow-dir`).")
+    impact_report = report.add_argument_group("impact report", "for a change flow only")
+    impact_report.add_argument("--lang", default="en",
+                               help="Language of the written prose and labels: en, tr, … (ADR 0036).")  # fmt: skip
+    impact_report.add_argument("--no-model", action="store_true",
+                               help="Prose by code: counts and before → after, no model call.")  # fmt: skip
+    impact_report.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For the prose (one call).")
 
     serve = sub.add_parser(
         "serve", help="HTTP trigger for n8n: POST /runs starts `ecvt run` (M3-T5)."
@@ -799,7 +850,8 @@ def build_parser() -> argparse.ArgumentParser:
     flow.add_argument("--judge", action="store_true", help="Grade the replays with the judge too.")
     flow.add_argument("--explain", action="store_true", help="a07 explains the changes (one call).")
     flow.add_argument("--delta", action="store_true", help="Generate and run the delta if routed so.")
-    flow.add_argument("--flow-dir", help="Where everything goes (default: runs/change-<id>/).")
+    flow.add_argument("--flow-dir", help="Where everything goes (default: runs/change-<id>/). Without "
+                      "the URLs: the prediction alone (impact, change, route, the set) for `ecvt report`.")  # fmt: skip
 
     regression = sub.add_parser(
         "regression", help="Diff two replays of one scenario set, per scenario (a07, M5-T6)."
@@ -912,8 +964,13 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command == "report":
+        if (Path(args.run_dir) / "impact.json").is_file():
+            return write_impact_report(args)
         from ecvt.audience_reports import write_reports
 
+        if args.lang != "en" or args.no_model:
+            print("--lang and --no-model are for a change flow's impact report", file=sys.stderr)
+            return 1
         try:
             written = write_reports(args.run_dir)
         except (OSError, ValueError) as exc:
