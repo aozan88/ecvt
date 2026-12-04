@@ -61,7 +61,7 @@ TYPED = ("type", "required", "enum")  # attribute properties ADR 0027 models
 class ChangeItem(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    kind: Literal["api", "config", "schema", "decision", "integration"]
+    kind: Literal["api", "config", "schema", "decision", "integration", "code"]
     element: str | None = Field(description="Graph node id; for `unsupported`, the nearest one.")
     change: ItemChange
     before: Any = None
@@ -89,7 +89,7 @@ class ChangeRecord(BaseModel):
     kind: ChangeKind
     title: str
     document: str
-    diffed: list[Literal["contract", "config", "schema", "document"]] = Field(default_factory=list)
+    diffed: list[Literal["contract", "config", "schema", "document", "code"]] = Field(default_factory=list)
     sources: list[ChangeSource] = Field(default_factory=list)
     items: list[ChangeItem] = Field(default_factory=list)
     document_diff: str | None = Field(

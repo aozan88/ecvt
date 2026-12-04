@@ -14,12 +14,14 @@
   --accent: #2f5bd3; --bad: #c4321f; --warn: #b7791f; --amb: #7c4dbd; --ok: #1a7f4b;
   --n-operation: #2f5bd3; --n-attribute: #6b8fd6; --n-entity: #4c5566; --n-config_key: #b7791f;
   --n-rule: #7c4dbd; --n-decision: #9b6fd3; --n-scenario: #9aa0a6; --n-workflow: #1a7f4b;
+  --n-code: #0f7480;
 }
 @media (prefers-color-scheme: dark) {
   :root { --bg: #121317; --fg: #ececef; --muted: #a2a5ad; --line: #2a2c33; --card: #191a1f; --soft: #1f2026;
           --accent: #8fa8ff; --bad: #ff8a7a; --warn: #f0c46a; --amb: #c3a3f5; --ok: #6fd39f;
           --n-operation: #8fa8ff; --n-attribute: #6f86c8; --n-entity: #a2a5ad; --n-config_key: #f0c46a;
-          --n-rule: #c3a3f5; --n-decision: #a98ad8; --n-scenario: #6b6f78; --n-workflow: #6fd39f; }
+          --n-rule: #c3a3f5; --n-decision: #a98ad8; --n-scenario: #6b6f78; --n-workflow: #6fd39f;
+          --n-code: #5cc8d4; }
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -99,7 +101,7 @@ form.token input { flex: 1 1 220px; padding: 6px 8px; border-radius: 8px; border
 <script>
 "use strict";
 const MODE = "api";  // export_map.py writes "static" into the published copy
-const TYPES = ["operation", "attribute", "entity", "config_key", "rule", "decision", "workflow", "scenario"];
+const TYPES = ["operation", "attribute", "entity", "config_key", "rule", "decision", "workflow", "code", "scenario"];
 const CONFIDENCE = ["explicit", "inferred", "validated", "unknown"];
 const CLASSES = ["invalidated", "rerun", "ambiguous", "new", "missed"];
 const $ = (s) => document.querySelector(s);
@@ -151,7 +153,7 @@ function shortName(n) {
 function edgeId(e) { return `${e.from} -${e.type}-> ${e.to}`; }
 function style() {
   const shapes = { operation: "round-rectangle", attribute: "ellipse", entity: "rectangle", config_key: "diamond",
-                   rule: "hexagon", decision: "tag", workflow: "barrel", scenario: "round-triangle" };
+                   rule: "hexagon", decision: "tag", workflow: "barrel", code: "round-tag", scenario: "round-triangle" };
   const s = [
     { selector: "node", style: { "label": "data(label)", "font-size": 9, "color": css("--fg"), "text-valign": "bottom",
         "text-margin-y": 3, "width": 18, "height": 18, "background-color": css("--n-entity"), "border-width": 0,

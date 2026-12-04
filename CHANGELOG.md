@@ -6,6 +6,22 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Code commits as changes, and the private replay** (ADR 0040, M6-T4):
+  `ecvt.code_changes.code_record(repo, commit)` turns a commit into a `business_rule`
+  change record, one `code` item per method its lines fall in, with the message as
+  the document and the diff as what a model may quote. `scripts/private_replay.py`
+  replays a private system's changes from a manifest kept outside this repository:
+  `--suggest` lists what each change's later fixes reach (to label from), the walk
+  runs at $0, `--model` is paid (`spend.measurement`). Only aggregate rates leave
+  (gate G6-2); results inside this repository are refused.
+  A manifest may name several services (each its own contract, code and scenario
+  set), and a change made in several commits gives its `base`.
+- **C# code in the domain graph** (ADR 0040, graph schema 1.1): `CSharpAdapter` reads
+  an ASP.NET + MediatR codebase. Each method is a `code` node; a controller action's
+  route links its operation (`explicit`), and calls resolved by name link the methods
+  (`inferred`), MediatR requests to their handlers included. `method_at` gives the
+  method a changed line falls in. `build_graph(code=[…])`; the Domain Map shows `code`
+  nodes. First step of the IKYS change replay (M6-T4).
 - **Changed lines into document sections** (ADR 0039, amends ADR 0035): `ecvt impact`
   adds a changed decision or integration document to its graph (both versions, one
   name), and a changed line belongs to its section. Without a model each changed

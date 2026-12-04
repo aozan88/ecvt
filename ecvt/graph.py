@@ -22,14 +22,14 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1: `code` nodes and `calls` edges (ADR 0040)
 
 NODE_TYPES = frozenset({
-    "entity", "attribute", "rule", "operation", "workflow", "config_key", "decision", "scenario",
+    "entity", "attribute", "rule", "operation", "workflow", "config_key", "decision", "scenario", "code",
 })  # fmt: skip
 EDGE_TYPES = frozenset({
     "has_attribute", "accepts", "returns", "reads", "writes", "constrains", "governs",
-    "decides", "step_of", "exercises", "observes", "asserts",
+    "decides", "step_of", "calls", "exercises", "observes", "asserts",
 })  # fmt: skip
 SCENARIO_EDGES = frozenset({"exercises", "observes", "asserts"})
 # Who depends on whom: for most edges the source depends on the target (a scenario on

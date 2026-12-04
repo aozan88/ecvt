@@ -1,0 +1,10 @@
+{
+  "openapi": "3.0.1",
+  "info": {"title": "Demo payroll", "version": "v1"},
+  "paths": {
+    "/api/v1/Payroll/Calculate": {"put": {"responses": {"200": {"description": "OK"}}}},
+    "/api/v1/Payroll/{id}": {"get": {
+      "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "integer"}}],
+      "responses": {"200": {"description": "OK"}}}}
+  }
+}
