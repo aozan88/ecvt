@@ -131,7 +131,7 @@ def _tiny() -> Graph:
 @pytest.mark.parametrize(
     ("args", "message"),
     [
-        (("scenario:sc-1", "operation:GET /x", "calls", [Evidence("s", "")]), "unknown edge type"),
+        (("scenario:sc-1", "operation:GET /x", "invokes", [Evidence("s", "")]), "unknown edge type"),
         (("scenario:sc-1", "operation:GET /x", "exercises", []), "no evidence"),
         (("scenario:sc-1", "operation:GET /y", "exercises", [Evidence("s", "")]), "no node"),
         (("scenario:sc-1", "operation:GET /x", "exercises", [Evidence("doc", "")]), "unknown source"),
