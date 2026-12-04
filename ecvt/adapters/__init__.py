@@ -13,6 +13,9 @@ source states — nothing inferred, so every edge it writes is `explicit`:
 - `DocAdapter` — a decision record or integration document (M6-T2a): its sections
   as `decision` nodes, and the operations, fields and settings each names as
   `inferred` edges (the only adapter whose edges are not `explicit`).
+- `CSharpAdapter` — C# sources of an ASP.NET + MediatR system (M6-T4, ADR 0040):
+  methods as `code` nodes, the operation each controller action serves, and the
+  calls between methods (resolved by name, so `inferred`).
 - `ScenarioAdapter` — a scenarios.jsonl: which operations and attributes each
   scenario exercises or observes.
 
@@ -28,12 +31,13 @@ from typing import Protocol
 
 from ecvt.adapters.api import APIAdapter, OperationIndex
 from ecvt.adapters.config import ConfigAdapter
+from ecvt.adapters.csharp import CSharpAdapter
 from ecvt.adapters.docs import CHANGE_DOC, DocAdapter
 from ecvt.adapters.scenarios import ScenarioAdapter
 from ecvt.adapters.sql import SQLAdapter, link_operations
 from ecvt.graph import Graph
 
-__all__ = ["APIAdapter", "Adapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
+__all__ = ["APIAdapter", "Adapter", "CSharpAdapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
            "build_graph", "graph_before"]  # fmt: skip
 
 
@@ -53,12 +57,14 @@ def build_graph(
     docs: list[str | Path] | None = None,
     integration_docs: list[str | Path] | None = None,
     change_documents: list[tuple[str, str | Path, str]] | None = None,
+    code: list[str | Path] | None = None,
     root: str | Path | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
     same inputs give the same file on any machine. `change_documents` are the two
     versions of a changed decision or integration document, `(kind, path, source id)`,
-    read under one name so a section is one node (ADR 0039)."""
+    read under one name so a section is one node (ADR 0039). `code` are C# source
+    folders or files (ADR 0040)."""
     graph = Graph(target=target)
     api = APIAdapter(spec, root=root)
     adapters: list[Adapter] = [api]
@@ -70,6 +76,8 @@ def build_graph(
         adapters += [DocAdapter(p, kind=kind, root=root, index=api.index()) for p in paths or []]
     adapters += [DocAdapter(p, kind=kind, root=root, index=api.index(), name=CHANGE_DOC, source_id=sid)
                  for kind, p, sid in change_documents or []]  # fmt: skip
+    if code:
+        adapters.append(CSharpAdapter(code, root=root, index=api.index()))
     if scenarios is not None:
         adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
     for adapter in adapters:
