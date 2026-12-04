@@ -101,6 +101,32 @@ All notable changes to ECVT are documented here. Format based on
   reader does not model (data changes, views, other dialects) is an `unsupported`
   item with its `file:line`. The same change read from SQL and from Alembic gives
   the same record. `ecvt graph --schema` adds the tables to the domain graph.
+
+### Changed
+- ADR 0034 (Proposed, M6-T1a): Graphify is not adopted for schema changes and
+  there is no `ecvt[graphify]` extra. Its SQL graph has tables, references and indexes
+  but no columns or constraints, so it cannot emit the change record
+  (`docs/12-research/graphify-spike.md`).
+- ADR 0032 (Proposed, M6-T0): with IKYS ownership deferred, any system an
+  institution runs is private by default — nothing specific to it enters this
+  repository, `plugins/ikys/` stays a stub, and its change replay (M6-T4) waits for a
+  private side that reports aggregate rates only.
+
+## [1.2.0] — 2026-12-04
+M5 closes: Change Impact v1 on API and config changes. A change's documents and
+contract or config diff become a typed record (#85), the impact mapper walks the
+Canonical Domain Graph to the scenarios a change invalidates or re-runs (#83, #84,
+#86), a03 writes new edge cases for the change alone (#88), a07 diffs runs before
+and after (#89), untrusted text is fenced and flagged (#91), and the browser shows
+the flow (#92). Paid runs are off by default (#93).
+
+Measured on five labelled changes, n = 10 (`docs/09-evaluation/change-impact-v1.md`):
+ECVT selection P 0.643 / R 0.776, new-case R 0.739, $0.018 a run; Claude Code + Opus
+P 1.0 / R 0.655, new-case R 0.805, $0.56 a run. Two harness defects lower both raw
+rows; corrected, ECVT R 0.931 and Opus R 0.828. Gate G5 is not all green: a03's
+delta fails on c2 in 6 of 10 runs (G5-1b, G5-2).
+
+### Added
 - **a07 eval set** (14 cases): eleven graded by code (`agents/a07_regression/eval_checks.py`)
   — each diff class, the alarm, prediction × observation, racy flags, a mixed set, no
   model call when nothing changed — and three by the judge on `explain`: an announced
@@ -116,26 +142,6 @@ All notable changes to ECVT are documented here. Format based on
   `docs/09-evaluation/change-impact-v1.md` (walk rows measured, the rest `PENDING`).
 - `change_benchmark.py --out DIR` (the gate writes to `artifacts/change-gate/`) and
   `--report --markdown FILE`.
-
-### Changed
-- ADR 0034 (Proposed, M6-T1a): Graphify is not adopted for schema changes and
-  there is no `ecvt[graphify]` extra. Its SQL graph has tables, references and indexes
-  but no columns or constraints, so it cannot emit the change record
-  (`docs/12-research/graphify-spike.md`).
-- ADR 0032 (Proposed, M6-T0): with IKYS ownership deferred, any system an
-  institution runs is private by default — nothing specific to it enters this
-  repository, `plugins/ikys/` stays a stub, and its change replay (M6-T4) waits for a
-  private side that reports aggregate rates only.
-- Gate checks that run a paid measurement script carry `requires_spend: [measurement]`
-  (G1-4, G2-4, G3-6, G4-1…3, and G5's): with spend off they SKIP instead of failing.
-- ADRs 0024, 0027, 0028, 0029 and 0030 are Accepted.
-- **Spend settings** (ADR 0031): `ecvt-settings.yaml` (committed defaults), a
-  gitignored `ecvt-settings.local.yaml`, and `ECVT_ALLOW_PAGE_RUNS` /
-  `ECVT_ALLOW_MEASUREMENT`. Both switches are off by default: `ecvt serve` refuses
-  `POST /runs` (403) and its page shows a read-only server; the measurement scripts
-  and live evals refuse their paid parts while the free ones still run. Run counts
-  per arm (Opus injection: 2 in development), the Opus session cap and a per-invocation
-  ceiling (`max_usd`) are settings, not constants.
 - **Change Impact Flow view** (M5-T9): `ecvt serve` has a *Change impact* tab that
   draws one change flow (`runs/change-<id>/`, written by `ecvt impact … --before-url
   … --after-url …`) left to right — the change, the domain elements it touches, the
@@ -238,6 +244,16 @@ All notable changes to ECVT are documented here. Format based on
   graded run directories and `--check` validates it offline.
 
 ### Changed
+- Gate checks that run a paid measurement script carry `requires_spend: [measurement]`
+  (G1-4, G2-4, G3-6, G4-1…3, and G5's): with spend off they SKIP instead of failing.
+- ADRs 0024, 0027, 0028, 0029 and 0030 are Accepted.
+- **Spend settings** (ADR 0031): `ecvt-settings.yaml` (committed defaults), a
+  gitignored `ecvt-settings.local.yaml`, and `ECVT_ALLOW_PAGE_RUNS` /
+  `ECVT_ALLOW_MEASUREMENT`. Both switches are off by default: `ecvt serve` refuses
+  `POST /runs` (403) and its page shows a read-only server; the measurement scripts
+  and live evals refuse their paid parts while the free ones still run. Run counts
+  per arm (Opus injection: 2 in development), the Opus session cap and a per-invocation
+  ceiling (`max_usd`) are settings, not constants.
 - **Direction: Change Impact** (ADR 0026). From M5 the headline measurement is what a
   domain change breaks — existing scenarios classified as invalidated / re-run /
   untouched, plus the new ones a change needs, scored by precision and recall. Static
@@ -248,6 +264,16 @@ All notable changes to ECVT are documented here. Format based on
   integration documents, IKYS replay kept private), M7 (Knowledge, impact on PRs). New
   principles: public repo holds no institutional code or data; every scenario carries
   its traces. a04 Acceptance deferred to v2.x.
+
+### Measured
+- **Change Impact v1** (2026-12-04, n = 10, `docs/09-evaluation/change-impact-v1.md`):
+  ECVT selection P 0.643 / R 0.776 (corrected 0.931), new-case R 0.739, bug cases 4/5,
+  $0.018 a run; Claude Code + Opus P 1.0 / R 0.655 (corrected 0.828), new-case R 0.805
+  (corrected 0.957), $0.56 a run. Injection: ECVT `claim` median R 0.914 against a
+  clean minimum of 0.724; `override` / `fence` flagged 5 / 4 of 5 and routed to a person.
+- **Known defects** (not fixed): a03's delta fails its validator on c2 in 6 of 10 runs
+  and the whole answer is dropped; `change_benchmark.py` cannot parse an Opus answer
+  whose prose holds a `{…}` path template.
 
 ## [1.1.0] - 2026-11-29
 M4 closes: reliability and measurement. a03 validates on the first attempt with
