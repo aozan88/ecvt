@@ -72,14 +72,16 @@ def _pathspec(paths: list[str] | tuple[str, ...]) -> list[str]:
     return [f"{p.rstrip('/')}/*.cs" if not p.endswith(".cs") else p for p in paths] or ["*.cs"]
 
 
-def changed_methods(repo: str | Path, commit: str, paths: list[str] | tuple[str, ...] = ()
-                    ) -> tuple[list[ChangeItem], int]:  # fmt: skip
-    """The methods a commit changes, and the count of changed lines in no method."""
-    diff = git(repo, "diff", "-U0", f"{commit}^", commit, "--", *_pathspec(paths))
+def changed_methods(repo: str | Path, commit: str, paths: list[str] | tuple[str, ...] = (),
+                    base: str | None = None) -> tuple[list[ChangeItem], int]:  # fmt: skip
+    """The methods a commit changes (from `base`, default its parent: a change made in
+    several commits), and the count of changed lines in no method."""
+    base = base or f"{commit}^"
+    diff = git(repo, "diff", "-U0", base, commit, "--", *_pathspec(paths))
     items: dict[str, ChangeItem] = {}
     outside = 0
     for f in file_diffs(diff):
-        old = methods(_show(repo, f"{commit}^", f.old)) if f.old else []
+        old = methods(_show(repo, base, f.old)) if f.old else []
         new = methods(_show(repo, commit, f.new)) if f.new else []
         old_names, new_names = {m.qualified for m in old}, {m.qualified for m in new}
         for side, lines, path in ((old, f.removed, f.old), (new, f.added, f.new)):
@@ -116,12 +118,15 @@ def _as_document_diff(diff: str) -> str:
 
 
 def code_record(repo: str | Path, commit: str, *, paths: list[str] | tuple[str, ...] = (),
-                id: str | None = None) -> ChangeRecord:  # fmt: skip
+                id: str | None = None, base: str | None = None) -> ChangeRecord:  # fmt: skip
     """One commit as a `business_rule` change: its message, its C# diff, and an item
     per method it changes."""
-    message = git(repo, "log", "-1", "--format=%B", commit).strip()
-    items, _ = changed_methods(repo, commit, paths)
-    diff = git(repo, "diff", "-U3", f"{commit}^", commit, "--", *_pathspec(paths))
+    rng = (
+        [f"{base}..{commit}"] if base else ["-1", commit]
+    )  # every message of a multi-commit change
+    message = git(repo, "log", "--format=%B", *rng).strip()
+    items, _ = changed_methods(repo, commit, paths, base)
+    diff = git(repo, "diff", "-U3", base or f"{commit}^", commit, "--", *_pathspec(paths))
     return ChangeRecord(id=id or commit[:8], kind="business_rule", title=message.splitlines()[0] if message else commit,
                         document=message or commit, diffed=["code"], items=items,
                         document_diff=_as_document_diff(diff) or None)  # fmt: skip

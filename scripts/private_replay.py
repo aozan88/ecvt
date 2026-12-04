@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """Replay a private system's real code changes through `ecvt impact` (M6-T4, ADR 0038, 0040).
 
-A manifest outside this repository names the system's git checkout, its contract,
-its code folders, a scenario set, and the changes to replay. For each change the
-system before it is read (the commit's parent, exported with `git archive`), the
-commit becomes a change record (`ecvt.code_changes`), and `map_impact` selects
-scenarios; the truth is the scenarios a correct answer selects. Only aggregate rates
+A manifest outside this repository names the system's git checkout, its services
+(each a contract, code folders and a scenario set), and the changes to replay. For
+each change its service before it is read (`base`, default the commit's parent,
+exported with `git archive`), the commit becomes a change record
+(`ecvt.code_changes`), and `map_impact` selects scenarios; the truth is the
+scenarios a correct answer selects. Only aggregate rates
 leave the private side (gate G6-2, `ECVT_PRIVATE_REPLAY`):
 
   {n_changes, runs, selected_precision, selected_recall, catch_rate, cost_usd}
@@ -13,14 +14,20 @@ leave the private side (gate G6-2, `ECVT_PRIVATE_REPLAY`):
 Manifest (YAML; paths relative to the manifest's folder):
 
   repo: ../ikys                    # the system's git checkout
-  contract: bordro-swagger.json    # OpenAPI of the services replayed
-  code: [Services/Bordro]          # C# folders inside `repo`
-  scenarios: scenarios.jsonl
+  services:
+    bordro:
+      contract: bordro-swagger.json   # the service's OpenAPI
+      code: [Services/Bordro]         # C# folders inside `repo`
+      scenarios: bordro.jsonl
   changes:
     - id: ch1
+      service: bordro              # may be left out when there is one service
       commit: 264fe721
+      base: 3174a757               # optional: a change made in several commits
       fixes: [612bae7b, 4d31dbc4]  # later commits that fixed what it broke
       truth: [sc-03, sc-07]        # absent until labelled; such a change is not scored
+
+A single service may also be given as top-level `contract`, `code`, `scenarios`.
 
   python scripts/private_replay.py MANIFEST --suggest    # $0: what the fixes reach, to label
   python scripts/private_replay.py MANIFEST              # $0: the walk, no model
@@ -54,13 +61,23 @@ SELECTED = ("invalidated", "rerun")
 def load_manifest(path: Path) -> dict[str, Any]:
     # every scalar a string: an unquoted commit like 46630823 or 12e45678 is not a number
     data = yaml.load(path.read_text(encoding="utf-8"), Loader=yaml.BaseLoader) or {}
-    missing = [k for k in ("repo", "contract", "code", "scenarios", "changes") if k not in data]
+    if "services" not in data and all(k in data for k in ("contract", "code", "scenarios")):
+        data["services"] = {"default": {k: data.pop(k) for k in ("contract", "code", "scenarios")}}
+    missing = [k for k in ("repo", "services", "changes") if k not in data]
+    missing += [f"services.{n}.{k}" for n, svc in (data.get("services") or {}).items()
+                for k in ("contract", "code", "scenarios") if k not in svc]  # fmt: skip
     if missing:
         raise SystemExit(f"{path}: manifest lacks {', '.join(missing)}")
     base = path.parent
     data["repo"] = (base / data["repo"]).resolve()
-    data["contract"] = (base / data["contract"]).resolve()
-    data["scenarios"] = (base / data["scenarios"]).resolve()
+    for svc in data["services"].values():
+        svc["contract"] = (base / svc["contract"]).resolve()
+        svc["scenarios"] = (base / svc["scenarios"]).resolve()
+    only = next(iter(data["services"])) if len(data["services"]) == 1 else None
+    for change in data["changes"]:
+        change.setdefault("service", only)
+        if change["service"] not in data["services"]:
+            raise SystemExit(f"{path}: change {change['id']} names no service of the manifest")
     ids = [c["id"] for c in data["changes"]]
     if len(ids) != len(set(ids)):
         raise SystemExit(f"{path}: change ids repeat")
@@ -86,14 +103,14 @@ def export_tree(repo: Path, rev: str, paths: list[str], dest: Path) -> Path:
     return dest
 
 
-def graph_at(m: dict[str, Any], rev: str, tmp: Path):
+def graph_at(m: dict[str, Any], service: str, rev: str, tmp: Path):
     from ecvt.adapters import build_graph
 
-    tree = export_tree(
-        m["repo"], rev, m["code"], tmp / rev.replace("/", "_").replace("^", "-parent")
-    )
-    return build_graph(m["repo"].name, spec=m["contract"], code=[tree / p for p in m["code"]],
-                       scenarios=m["scenarios"], root=tree)  # fmt: skip
+    svc = m["services"][service]
+    dest = tmp / service / rev.replace("/", "_").replace("^", "-parent")
+    tree = export_tree(m["repo"], rev, svc["code"], dest)
+    return build_graph(service, spec=svc["contract"], code=[tree / p for p in svc["code"]],
+                       scenarios=svc["scenarios"], root=tree)  # fmt: skip
 
 
 def selection(impact) -> list[str]:
@@ -106,9 +123,11 @@ def replay_change(m: dict[str, Any], change: dict[str, Any], *, use_model: bool,
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl
 
-    record = code_record(m["repo"], change["commit"], paths=m["code"], id=change["id"])
-    graph = graph_at(m, f"{change['commit']}^", tmp)
-    impact = map_impact(record, graph, read_scenarios_jsonl(m["scenarios"]), use_model=use_model,
+    svc = m["services"][change["service"]]
+    base = change.get("base")
+    record = code_record(m["repo"], change["commit"], paths=svc["code"], id=change["id"], base=base)
+    graph = graph_at(m, change["service"], base or f"{change['commit']}^", tmp)
+    impact = map_impact(record, graph, read_scenarios_jsonl(svc["scenarios"]), use_model=use_model,
                         client=client)  # fmt: skip
     return {"record": record, "impact": impact, "selected": selection(impact),
             "cost_usd": float((impact.usage or {}).get("cost_usd") or 0.0)}  # fmt: skip
@@ -148,15 +167,17 @@ def suggest(m: dict[str, Any], tmp: Path) -> dict[str, Any]:
 
     out: dict[str, Any] = {}
     for change in m["changes"]:
-        graph = graph_at(m, change["commit"], tmp)
+        code = m["services"][change["service"]]["code"]
+        graph = graph_at(m, change["service"], change["commit"], tmp)
         fixed, notes = [], []
         for fix in change.get("fixes") or []:
-            items, _ = changed_methods(m["repo"], fix, m["code"])
+            items, _ = changed_methods(m["repo"], fix, code)
             fixed += [i.element for i in items]
             notes.append(f"{fix[:8]} {git(m['repo'], 'log', '-1', '--format=%s', fix).strip()}")
         starts = sorted({e for e in fixed if e in graph.nodes})
         reached = graph.dependents(starts)
         out[change["id"]] = {
+            "service": change["service"],
             "commit": change["commit"],
             "fixes": notes,
             "fix_methods": sorted(set(fixed)),
