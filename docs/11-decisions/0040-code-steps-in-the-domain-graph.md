@@ -25,6 +25,10 @@ a walk from. ADR 0028 closed the node and edge types; adding one needs an ADR.
 - **A changed line belongs to its method** (`method_at`), as a document line belongs to
   its section (ADR 0039). A line outside any body (an interface signature, a field)
   belongs to none.
+- **A commit is a change record** (`ecvt/code_changes.py`, M6-T4): kind `business_rule`,
+  one `code` item per changed method (added / removed / changed), the message as its
+  document and the diff as `document_diff`, so a model's quote is checked against it.
+  The walk starts at each method; the model classifies what it reaches, as for a rule.
 
 **Consequences:** On IKYS's Bordro service ($0, 1.3 s): 747 methods, 1,746 calls, and
 all 199 contract operations linked to their action. In the four chains checked, the

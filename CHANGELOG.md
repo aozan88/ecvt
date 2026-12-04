@@ -6,6 +6,14 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Code commits as changes, and the private replay** (ADR 0040, M6-T4):
+  `ecvt.code_changes.code_record(repo, commit)` turns a commit into a `business_rule`
+  change record, one `code` item per method its lines fall in, with the message as
+  the document and the diff as what a model may quote. `scripts/private_replay.py`
+  replays a private system's changes from a manifest kept outside this repository:
+  `--suggest` lists what each change's later fixes reach (to label from), the walk
+  runs at $0, `--model` is paid (`spend.measurement`). Only aggregate rates leave
+  (gate G6-2); results inside this repository are refused.
 - **C# code in the domain graph** (ADR 0040, graph schema 1.1): `CSharpAdapter` reads
   an ASP.NET + MediatR codebase. Each method is a `code` node; a controller action's
   route links its operation (`explicit`), and calls resolved by name link the methods
