@@ -48,7 +48,7 @@ def history(tmp_path_factory) -> dict:
     repo = tmp_path_factory.mktemp("system")
     _git(repo, "init", "-q")
     shutil.copytree(FIX / "src", repo / "src")
-    _commit(repo, "base")
+    first = _commit(repo, "base")
     bll = repo / "src" / "BLL" / "PayrollBLL.cs"
     _edit(
         bll,
@@ -68,7 +68,7 @@ def history(tmp_path_factory) -> dict:
     change = _commit(repo, "Payroll - SSI ceiling follows the new rate")
     _edit(bll, "var ceiling = 8m * MinWage();", "var ceiling = 7.5m * MinWage();")
     fix = _commit(repo, "Payroll - SSI ceiling fix")
-    return {"repo": repo, "change": change, "fix": fix}
+    return {"repo": repo, "base": first, "change": change, "fix": fix}
 
 
 def test_a_diff_reads_as_removed_and_added_lines_per_file():
@@ -165,3 +165,33 @@ def test_the_model_run_needs_measurement_spend(history, tmp_path, monkeypatch, c
     manifest = _manifest(tmp_path, history, truth=None)
     assert replay.main([str(manifest), "--model"]) == 2
     assert "spend.measurement is off" in capsys.readouterr().err
+
+
+def test_a_change_made_in_several_commits_reads_from_its_base(history):
+    record = code_record(history["repo"], history["fix"], paths=["src"], base=history["base"])
+    assert [(i.element, i.change) for i in record.items] == [(f"{BLL}.CalcSsiBase", "changed"),
+                                                              (f"{BLL}.Log", "added")]  # fmt: skip
+    assert "SSI ceiling fix" in record.document and "follows the new rate" in record.document
+
+
+def test_a_manifest_names_services_and_each_change_its_own(history, tmp_path):
+    shutil.copy(FIX / "openapi.json", tmp_path / "openapi.json")
+    shutil.copy(FIX / "scenarios.jsonl", tmp_path / "scenarios.jsonl")
+    svc = {"contract": "openapi.json", "code": ["src"], "scenarios": "scenarios.jsonl"}
+    data = {"repo": str(history["repo"]), "services": {"payroll": svc, "other": svc},
+            "changes": [{"id": "ch1", "service": "payroll", "commit": history["change"], "truth": ["sc-calc"]},
+                        {"id": "ch2", "service": "other", "commit": history["fix"], "base": history["base"],
+                         "truth": ["sc-calc"]}]}  # fmt: skip
+    manifest = tmp_path / "manifest.yaml"
+    manifest.write_text(json.dumps(data))
+    assert replay.main([str(manifest)]) == 0
+    rates = json.loads((tmp_path / "replay" / "rates.json").read_text())
+    assert (rates["n_changes"], rates["selected_precision"], rates["selected_recall"]) == (
+        2,
+        1.0,
+        1.0,
+    )
+    data["changes"][1]["service"] = "billing"
+    manifest.write_text(json.dumps(data))
+    with pytest.raises(SystemExit, match="ch2 names no service"):
+        replay.load_manifest(manifest)

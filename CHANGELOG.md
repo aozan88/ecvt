@@ -14,6 +14,8 @@ All notable changes to ECVT are documented here. Format based on
   `--suggest` lists what each change's later fixes reach (to label from), the walk
   runs at $0, `--model` is paid (`spend.measurement`). Only aggregate rates leave
   (gate G6-2); results inside this repository are refused.
+  A manifest may name several services (each its own contract, code and scenario
+  set), and a change made in several commits gives its `base`.
 - **C# code in the domain graph** (ADR 0040, graph schema 1.1): `CSharpAdapter` reads
   an ASP.NET + MediatR codebase. Each method is a `code` node; a controller action's
   route links its operation (`explicit`), and calls resolved by name link the methods
