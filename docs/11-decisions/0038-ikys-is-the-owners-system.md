@@ -23,7 +23,9 @@ real, sensitive data. They are old, and have to be cloned and adapted before use
   set before anything from it enters this repository, a report or the Domain Map.
 - **What enters this repository:** aggregate rates (selection P / R, catch rate, n)
   through G6-2 (`ECVT_PRIVATE_REPLAY`), and sanitised change records only if the
-  leak check passes. The replay's raw inputs stay in the owner's repository.
+  leak check passes. The replay's raw inputs (contracts built from the code, scenarios,
+  labels, outputs) go into no repository, the owner's included (owner, 2026-12-06):
+  they live in the replay session's working folder and are handed to the owner as files.
 - `plugins/ikys/` may grow past its stub when M6-T4 needs code. Its stub rule in
   `gates/privacy.yaml` is removed in that PR, and the leak check then reads the
   code like any other file.
