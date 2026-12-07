@@ -106,7 +106,7 @@ Kapı G5
 - [ ] Seçim recall ≥ 0.8; precision ve yeni edge case recall raporlu (hedef yok, ölçülmüş olması yeterli)
 - [x] ECVT ve Opus kıyası `docs/09-evaluation/change-impact-v1.md` altında · G5-3 PASS · #109
 - [x] Enjeksiyonlu değişiklik dokümanı seçimi değiştiremez (test) · G5-4a + G5-4b PASS · #109
-- [ ] `gate_check.py M5` PASS + tag `v1.2.0` · release #PRNUM (sürüm 1.2.0, README, landing); G5 tam yeşil değil: G5-1b ve G5-2 (c2 delta 6/10 hata) ve M5-T4a (router n ≥ 10) açık — ROADMAP kuralı gereği tag'le M6'ya taşınır, G6-1b sekiz değişikliğin hepsini ölçer
+- [ ] `gate_check.py M5` PASS + tag `v1.2.0` · release #112 (sürüm 1.2.0, README, landing); G5 tam yeşil değil: G5-1b ve G5-2 (c2 delta 6/10 hata) ve M5-T4a (router n ≥ 10) açık — ROADMAP kuralı gereği tag'le M6'ya taşınır, G6-1b sekiz değişikliğin hepsini ölçer
 
 ## M6 · Change Impact v2: şema + karar + entegrasyon · `v1.3.0` · 14–20 Ara
 
