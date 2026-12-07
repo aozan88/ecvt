@@ -195,6 +195,18 @@ def test_every_candidate_must_be_classified_once():
     assert {s.decided_by for s in im.scenarios if s.id in callers} == {"model"}
 
 
+def test_a_failed_classification_keeps_the_walks_answer():
+    """G6-1b: c8 failed 3 of 10 in classify_scenarios and lost its whole answer.
+    Now the candidates keep `rerun`, the failure is recorded, and its cost counts."""
+    callers = _transfer_callers()
+    client = FakeClient([_classify(_rows(callers[1:]))] * 3)  # never valid
+    im = _map("c1-idempotency-key", client)
+    assert im.mode == "rules+model" and im.usage["calls"] == 3
+    assert im.model_error.startswith("classify_scenarios:") and "exactly once" in im.model_error
+    assert im.ids("rerun") == callers
+    assert all("the walk's answer stands" in s.reason for s in im.scenarios if s.label == "rerun")
+
+
 def test_model_is_not_called_when_rules_decide_everything():
     client = FakeClient([])
     im = _map("c2-history-endpoint", client)

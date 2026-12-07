@@ -128,6 +128,21 @@ def test_a_linked_setting_focuses_on_what_it_governs():
     assert "- fz-01 [happy]" in prompt.split("do not repeat them:")[1]  # existing coverage on focus
 
 
+def test_a_stored_column_focuses_on_the_requests_that_reach_it():
+    """G6-1b (c6): a database column is on no request, so the operations and fields the
+    walk crossed to reach it stand for it; a column that nothing reached adds nothing."""
+    path = [
+        {"from": "scenario:fz-01", "to": "operation:POST /transfers", "type": "exercises"},
+        {"from": "operation:POST /transfers", "to": "attribute:TransferIn.amount", "type": "has_field"},
+        {"from": "attribute:TransferIn.amount", "to": "attribute:db.transfers.amount", "type": "writes"},
+    ]
+    impact = ImpactRecord(change="c6", kind="business_rule", mode="rules-only", scenarios=[
+        {"id": "fz-01", "label": "rerun", "reason": "r", "decided_by": "walk", "path": path}])  # fmt: skip
+    focus = ["attribute:db.transfers.amount", "attribute:db.accounts.owner"]
+    assert dm.focus_names(focus, impact) == {"POST /transfers", "TransferIn.amount"}
+    assert dm.focus_names(["attribute:db.accounts.owner"], impact) == set()
+
+
 @pytest.mark.parametrize(("count", "focus", "message"), [
     (0, ["attribute:TransferIn.idempotency_key"], "count"),
     (21, ["attribute:TransferIn.idempotency_key"], "count"),

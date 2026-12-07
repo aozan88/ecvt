@@ -47,15 +47,27 @@ MIN_DELTA_COUNT = 1
 MAX_DELTA_COUNT = 20
 
 
+def _on_contract(nid: str) -> bool:
+    """An operation or attribute a request can show: not a database column or table."""
+    kind, _, name = nid.partition(":")
+    return kind in ("operation", "attribute") and not name.startswith("db.")
+
+
 def focus_names(focus: list[str], impact: ImpactRecord) -> set[str]:
     """Graph node names a delta scenario may touch to count as on focus: the focused
     operations and attributes, and what the impact mapper linked a focused setting or
-    rule to. Empty when nothing in the focus is on the contract (an unlinked setting):
-    then the check is skipped, since no request could show it."""
-    names = {e.split(":", 1)[1] for e in focus if e.split(":", 1)[0] in ("operation", "attribute")}
+    rule to. A database column or table is on no request, so it stands for the
+    operations and fields the walk crossed to reach it (M6-T1's `reads` / `writes`).
+    Empty when nothing in the focus is on the contract (an unlinked setting): then the
+    check is skipped, since no request could show it."""
+    names = {e.split(":", 1)[1] for e in focus if _on_contract(e)}
     for edge in impact.inferred_edges:
-        if edge["from"] in focus:
+        if edge["from"] in focus and _on_contract(edge["to"]):
             names.add(edge["to"].split(":", 1)[1])
+    stored = {e for e in focus if e.partition(":")[2].startswith("db.")}
+    for s in impact.scenarios:
+        if s.path and s.path[-1]["to"] in stored:
+            names |= {n.split(":", 1)[1] for e in s.path for n in (e["from"], e["to"]) if _on_contract(n)}
     return names
 
 

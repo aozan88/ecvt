@@ -42,7 +42,14 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ecvt.changes import ChangeItem, ChangeRecord
 from ecvt.graph import Edge, Evidence, Graph, Source
-from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredResult, Tokens, Usage, structured_call
+from ecvt.llm import (
+    DEFAULT_SUBAGENT_MODEL,
+    StructuredCallError,
+    StructuredResult,
+    Tokens,
+    Usage,
+    structured_call,
+)
 from ecvt.schema import Scenario
 from ecvt.untrusted import Suspect, data_rule, fence, scan, without_suspects
 
@@ -128,6 +135,9 @@ class ImpactRecord(BaseModel):
         default_factory=list, description="Document lines flagged as written to a model (ADR 0030)."
     )
     scenarios: list[ScenarioImpact] = Field(default_factory=list)
+    model_error: str | None = Field(
+        default=None, description="The classification call failed: its candidates keep the walk's `rerun`."
+    )
 
     def counts(self) -> dict[str, int]:
         out = dict.fromkeys(_RANK, 0)
@@ -205,7 +215,7 @@ def _conforms(value: Any, type_name: str | None, enum: list[Any] | None) -> bool
     return any(isinstance(value, list) if t.startswith("array") else checks[t](value) for t in options)
 
 
-def _merge_usage(model: str, results: list[StructuredResult]) -> Usage:
+def _merge_usage(model: str, results: list[StructuredResult | StructuredCallError]) -> Usage:
     total = Usage(model=model)
     for r in results:
         for tier in ("standard", "long_prompt"):
@@ -453,7 +463,7 @@ def map_impact(
     """Classify every scenario of `scenarios` for one change. `graph` is the system
     before the change with those scenarios in it; inferred links are added to it."""
     by_id = {s.id: s for s in scenarios}
-    calls: list[StructuredResult] = []
+    calls: list[StructuredResult | StructuredCallError] = []
     impact = ImpactRecord(change=record.id, kind=record.kind,
                           mode="rules+model" if use_model else "rules-only",
                           model=model if use_model else None)  # fmt: skip
@@ -502,8 +512,12 @@ def map_impact(
     candidates = {sid: d for sid, d in decisions.items() if d.label is None}
     answers: dict[str, dict[str, Any]] = {}
     if candidates and use_model:
-        answers, result = _classify(record, candidates, by_id, client, model, suspects)
-        calls.append(result)
+        try:
+            answers, result = _classify(record, candidates, by_id, client, model, suspects)
+            calls.append(result)
+        except StructuredCallError as exc:  # recall first: the walk's answer stands, the failure is kept
+            impact.model_error = exc.explain(CLASSIFY_TOOL)
+            calls.append(exc)  # its usage is still spent
 
     for s in scenarios:
         d = decisions.get(s.id)
@@ -517,8 +531,10 @@ def map_impact(
             entry = ScenarioImpact(id=s.id, label=a["class"], decided_by="model", reason=a["reason"],
                                    quote=a["quote"] or None)  # fmt: skip
         else:
+            why = ("the model's classification failed, so the walk's answer stands" if impact.model_error
+                   else "the change document was not read")  # fmt: skip
             entry = ScenarioImpact(id=s.id, label="rerun", decided_by="walk",
-                                   reason="it reaches a changed element; the change document was not read")  # fmt: skip
+                                   reason=f"it reaches a changed element; {why}")  # fmt: skip
         if d is not None:
             entry.elements = sorted(d.elements)
             entry.path = [_edge(e) for e in d.path]
