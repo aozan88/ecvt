@@ -112,6 +112,15 @@ All notable changes to ECVT are documented here. Format based on
   repository, `plugins/ikys/` stays a stub, and its change replay (M6-T4) waits for a
   private side that reports aggregate rates only.
 
+### Fixed
+- **Change impact on a schema change, and failed model steps** (G6-1b, #109): a database
+  column or table in the delta focus is on no request, so the operations and fields the
+  walk crossed to reach it stand for it, and a03's delta can pass its focus check (c6
+  failed 9 of 10). A failed `classify_scenarios` call keeps the walk's `rerun` for its
+  candidates and records the error as `model_error` (c8 lost its answer 3 of 10), its
+  cost still counted. The benchmark keeps the selection when the delta fails and
+  records `delta_error`.
+
 ## [1.2.0] — 2026-12-04
 M5 closes: Change Impact v1 on API and config changes. A change's documents and
 contract or config diff become a typed record (#85), the impact mapper walks the

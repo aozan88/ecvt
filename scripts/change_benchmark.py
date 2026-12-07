@@ -205,6 +205,7 @@ def arm_ecvt(
     from agents.a01_manager.change_router import _focus_candidates, route_by_rules
     from agents.a03_scenario_generator.delta import generate_delta
     from ecvt.impact import map_impact
+    from ecvt.llm import StructuredCallError
     from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
 
     record = _record(cid, inject, read_documents=True)
@@ -215,7 +216,7 @@ def arm_ecvt(
     impact.write(out / "impact.json")
     route = route_by_rules(record, impact)
     route.write(out / "route.json")
-    cost, new = _cost(record.usage) + _cost(impact.usage), []
+    cost, new, delta_error = _cost(record.usage) + _cost(impact.usage), [], None
     rules = [{"element": i.element, "change": i.change, "section": i.section}  # graded against rule_sections
              for i in record.items if (i.element or "").startswith("rule:")]  # fmt: skip
     if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):
@@ -223,14 +224,19 @@ def arm_ecvt(
         after = {s.id: REPO_ROOT / s.path for s in record.sources}.get(
             "contract_after", WALLET / "openapi.json"
         )
-        delta, result = generate_delta(spec_path=after, target="examples/wallet-api", record=record,
-                                       impact=impact, existing=scenarios, focus=focus, count=NEW_CAP)  # fmt: skip
-        write_scenarios_jsonl(out / "delta.jsonl", delta)
-        cost += _cost(result.usage.as_dict())
-        new = [{"title": s.title, "description": f"{s.rationale} Sends {s.action.method.value} {s.action.path}"
-                f" {json.dumps(s.action.body) if s.action.body else ''}; expects "
-                f"{s.expectation.expected_status}: {s.expectation.expected_behavior}"}
-               for s in delta.scenarios]  # fmt: skip
+        try:
+            delta, result = generate_delta(spec_path=after, target="examples/wallet-api", record=record,
+                                           impact=impact, existing=scenarios, focus=focus, count=NEW_CAP)  # fmt: skip
+        except StructuredCallError as exc:  # no new cases; the selection above still stands
+            delta_error = exc.explain("generate_delta")[:800]
+            cost += _cost(exc.usage.as_dict())
+        else:
+            write_scenarios_jsonl(out / "delta.jsonl", delta)
+            cost += _cost(result.usage.as_dict())
+            new = [{"title": s.title, "description": f"{s.rationale} Sends {s.action.method.value} {s.action.path}"
+                    f" {json.dumps(s.action.body) if s.action.body else ''}; expects "
+                    f"{s.expectation.expected_status}: {s.expectation.expected_behavior}"}
+                   for s in delta.scenarios]  # fmt: skip
     return {
         **_labels(impact),
         "new": new,
@@ -239,6 +245,8 @@ def arm_ecvt(
         "route": route.route,
         "suspect": len(impact.suspect),
         "rules": rules,
+        "delta_error": delta_error,
+        "model_error": impact.model_error,
     }
 
 
