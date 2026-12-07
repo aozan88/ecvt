@@ -22,8 +22,8 @@
   never run.
 - **Truth.** A scenario is labelled if its *action* reaches a changed method, minus
   requests the change cannot affect because they are refused first (invalid input,
-  another person's record). Drafted from the graph's reach and not yet revised by the
-  owner, who may correct it; the rates change with it. One change (total work days) has an empty truth: no scenario calls the
+  another person's record). Drafted from the graph's reach and confirmed by the owner
+  as a first pass (2026-12-07). One change (total work days) has an empty truth: no scenario calls the
   operation it changes.
 - **Arms.** The walk (`private_replay.py`, $0) and the impact mapper with the model
   (`--model --runs 3`). Selection = `invalidated` + `rerun`, pooled over the 7 changes.
@@ -36,6 +36,17 @@
 | ECVT (impact + model) | 7 | 3 | **0.582** | **0.707** | $0.061 (3 runs) |
 
 Scenario generation cost $0.090 more, once.
+
+By scenario set (labels and selections restricted to the set; pooled over changes and runs):
+
+| arm | focus set P | focus set R | breadth set P | breadth set R |
+|---|---|---|---|---|
+| walk | 0.369 | 1.0 | 1.0 | 1.0 |
+| ECVT (impact + model) | 0.568 | 0.694 | 1.0 | 1.0 |
+
+The focus set holds 24 of the 25 labels, so its recall is the ceiling of what these
+scenarios can show. The breadth set holds one label, so its rates rest on that one
+scenario and say little.
 
 ## Findings
 

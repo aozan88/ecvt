@@ -85,6 +85,27 @@ def test_walk_arm_at_no_cost(cb, tmp_path):
     assert (tmp_path / "impact.json").exists()
 
 
+def test_a_failed_delta_keeps_the_selection(cb, tmp_path, monkeypatch):
+    """G6-1b (c6): a delta that fails validation used to drop the whole answer. Now
+    the selection is still scored, the failure and its cost are recorded."""
+    from agents.a03_scenario_generator import delta
+    from ecvt import impact
+    from ecvt.llm import StructuredCallError, Usage
+
+    walk = impact.map_impact
+    monkeypatch.setattr(impact, "map_impact", lambda *a, **k: walk(*a, **{**k, "use_model": False}))
+
+    def fail(**_):
+        raise StructuredCallError("invalid", ["s1 touch(es) nothing in the focus"], Usage(model="claude-haiku-5-5"))
+
+    monkeypatch.setattr(delta, "generate_delta", fail)
+    answer = cb.arm_ecvt("c1-idempotency-key", tmp_path)
+    assert answer["ok"] and answer["new"] == [] and answer["model_error"] is None
+    assert answer["delta_error"].startswith("generate_delta:") and "nothing in the focus" in answer["delta_error"]
+    assert answer["rerun"] or answer["invalidated"]
+    assert not (tmp_path / "delta.jsonl").exists()
+
+
 @pytest.mark.parametrize("cid", ["c1-idempotency-key", "c3-transfer-fee", "c5-no-self-transfer"])
 def test_opus_workdir_holds_only_the_change_input(cb, cid):
     work = cb._opus_workdir(cid)

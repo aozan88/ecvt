@@ -74,11 +74,25 @@ Domain-agnostic, plugin-based. See [docs/02-architecture](docs/02-architecture/a
 
 ## Status
 
-**v1.1.0 — M0–M4 closed.** Five of nine roles run: Manager (01), Domain Intelligence
-(02), Scenario Generator (03), Execution (05) and Evaluation (06), behind a plugin
-layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores rules, every run
-writes Dev + Business reports and can be traced to any OpenTelemetry backend, and
-`ecvt serve` gives a browser UI and the n8n trigger.
+**v1.2.0 — M0–M5 closed.** Six of nine roles run: Manager (01), Domain Intelligence
+(02), Scenario Generator (03), Execution (05), Evaluation (06) and Regression (07),
+behind a plugin layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores
+rules, every run writes Dev + Business reports and can be traced to any OpenTelemetry
+backend, and `ecvt serve` gives a browser UI and the n8n trigger.
+
+M5 adds **Change Impact v1** on API and config changes: a change becomes a typed
+record, the impact mapper walks the domain graph to the scenarios it invalidates or
+re-runs, a03 writes new edge cases for the change alone, a07 diffs the runs before
+and after. On five labelled changes, n = 10
+([change-impact-v1](docs/09-evaluation/change-impact-v1.md)):
+
+| Arm | Selection P / R | New-case R | $ a run |
+|---|---|---|---|
+| ECVT | 0.643 / 0.776 (corrected R 0.931) | 0.739 | 0.018 |
+| Claude Code + Opus | 1.0 / 0.655 (corrected R 0.828) | 0.805 | 0.56 |
+
+Gate G5 is not all green: a03's delta fails on c2 in 6 of 10 runs; that check moves
+to G6-1b.
 
 Gate G4 (2026-11-29, wallet-api, 10 runs each, judge-graded):
 
