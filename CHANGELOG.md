@@ -6,6 +6,10 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **IKYS change replay rates** (M6-T4, gate G6-2): `docs/09-evaluation/ikys-replay-rates.json`
+  and `ikys-replay.md`. Seven real changes of the owner's IKYS replayed through `ecvt impact`
+  against generated scenarios (never run): walk selection P 0.379 / R 1.0, with the model
+  P 0.582 / R 0.707 over 3 runs at $0.061. Only aggregate rates enter the repository.
 - **Code commits as changes, and the private replay** (ADR 0040, M6-T4):
   `ecvt.code_changes.code_record(repo, commit)` turns a commit into a `business_rule`
   change record, one `code` item per method its lines fall in, with the message as
