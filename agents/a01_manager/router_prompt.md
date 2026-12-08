@@ -10,7 +10,10 @@ Choose one route:
   test that the existing set lacks, and invalidates none.
 - `generate_delta`: the change calls for new edge cases (new behaviour, a new or
   changed field, operation, threshold or rule, or scenarios that no longer hold and
-  need replacing). Name the changed elements the new cases must focus on.
+  need replacing). Name the changed elements the new cases must focus on. New cases
+  can only call what is on the contract after the change: a `removed` item in the
+  typed diff is never callable, so name it only together with what replaces it or what
+  still depends on it, never as the only focus.
 - `ask_human`: you cannot route without a person's decision: the document leaves
   scenarios ambiguous, or nothing links the change to the system.
 
