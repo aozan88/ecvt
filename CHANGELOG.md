@@ -5,6 +5,21 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [1.3.0] — 2026-12-08
+M6 closes: Change Impact v2 on schema, decision and integration changes. A migration
+diff (#97) and a changed decision or integration document (#99, #105) become typed
+records; the domain graph gains tables, document sections and C# code (#100, #106);
+a08 writes the impact report (#102); the Domain Map shows the graph (#103); a leak check
+guards the public repository (#104). The change replay runs on a real private system
+and only aggregate rates leave it (#107, #108, #114).
+
+Measured (`docs/09-evaluation/change-impact-v2.md`, `ikys-replay.md`): on the eight
+benchmark changes with the model, every change completes in 10 of 10 runs (G6-1b,
+$0.42 for 80 runs); on seven real IKYS changes, selection P 0.582 / R 0.707 with the
+model (n = 3) against P 0.379 / R 1.0 for the walk. Known issues carry to M7: a03's
+delta still fails on c2 in 9 of 10 runs (the selection is kept), and on c6
+`classify_scenarios` fails in 2 of 10 (the walk's answer stands).
+
 ### Added
 - **IKYS change replay rates** (M6-T4, gate G6-2): `docs/09-evaluation/ikys-replay-rates.json`
   and `ikys-replay.md`. Seven real changes of the owner's IKYS replayed through `ecvt impact`
