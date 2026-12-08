@@ -101,6 +101,25 @@ def test_c2_prompt_lists_what_to_replace_and_accepts_the_new_path():
     assert all(f"- {i} " in replaced for i in ("fz-02", "fz-13", "fz-16", "fz-22", "fz-28"))
 
 
+def test_c2_a_removed_operation_is_not_offered_as_callable():
+    """M7-T0 (c2 failed 9/10): the focus holds the removed operation, the prompt and the
+    correction told the model to call it, and the trace check (against the contract
+    after the change) rejected every call to it — an instruction it could not satisfy."""
+    old = _history("a")
+    old["action"] = {"name": "history", "method": "GET", "path": "/accounts/{src_id}/transactions"}
+    client = FakeClient([_payload(old, _history("b")), _payload(_history("a"), _history("b"))])
+    _d, result = _delta("c2-history-endpoint", client)
+    assert result.attempts == 2
+    removed = "GET /accounts/{account_id}/transactions"
+    prompt = client.messages.calls[0]["messages"][0]["content"]
+    offered = prompt.split("(one of: ")[1].split(")")[0]
+    assert removed not in offered and "GET /transactions" in offered
+    assert f"operation:{removed} (removed" in prompt.split("<focus>")[1]  # still shown as what changed
+    correction = str(client.messages.calls[1]["messages"][-1]["content"])
+    assert "a touch(es) nothing in the focus" in correction
+    assert removed not in correction.split("one of:")[1]
+
+
 # ------------------------------------------------------------------ settings
 
 

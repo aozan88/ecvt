@@ -5,6 +5,14 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Fixed
+- **a03's delta on a removed operation** (c2 failed 9 of 10): the focus held the removed
+  operation, and both the prompt and the correction told the model to call it, while
+  the trace check reads the contract after the change, where it no longer exists. The
+  model could not satisfy the instruction. Only focus names still on the contract are
+  now offered and checked (`callable_names`); the removed one stays in the focus list
+  as what changed.
+
 ## [1.3.0] — 2026-12-08
 M6 closes: Change Impact v2 on schema, decision and integration changes. A migration
 diff (#97) and a changed decision or integration document (#99, #105) become typed
