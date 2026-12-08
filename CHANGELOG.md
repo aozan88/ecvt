@@ -6,6 +6,11 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- `owner` / `department` on graph nodes (M7-T3a, ADR 0042 — Proposed; graph schema
+  1.2): optional lists, each value with its source and confidence. Explicit from an
+  ownership map (`ownership.map` / `ecvt graph --ownership`), the contract's
+  `x-owner` / `x-department`, or a document's `Owner:` / `Department:` line; inferred
+  only from an entity to its attributes. `ecvt change` does not count them as a change.
 - a03 delta (M7-T0b): every operation the change removes gets one code-written negative
   case — the existing scenario's call on the old route, expecting 404/405/410 — because a
   removed operation is not on the contract after the change and the model cannot name it.

@@ -161,6 +161,9 @@ def _raw_diff(before: Any, after: Any) -> list[tuple[tuple, Any, Any]]:
 # ------------------------------------------------------------------ diffs
 
 
+OWNERSHIP_EXTENSIONS = frozenset({"x-owner", "x-department"})
+
+
 def _clean(value: Any) -> Any:
     return None if value is _MISSING else value
 
@@ -227,6 +230,8 @@ def diff_contract(before: str | Path, after: str | Path) -> list[ChangeItem]:
 
     for path, b_val, a_val in _raw_diff(old_api.spec, new_api.spec):
         if any(path[: len(p)] == p for p in explains):
+            continue
+        if OWNERSHIP_EXTENSIONS & set(path):  # who owns it is not what it does (ADR 0042)
             continue
         if len(path) == 4 and path[:2] == ("components", "schemas") and path[3] == "required" and path[2] in entities:
             continue

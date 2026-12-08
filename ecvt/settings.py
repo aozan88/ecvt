@@ -21,6 +21,9 @@ Read in this order, later wins:
 4. `ECVT_ALLOW_PAGE_RUNS` / `ECVT_ALLOW_MEASUREMENT` (`1`/`true` or `0`/`false`).
 
 The `ecvt` CLI itself is not gated: whoever runs it uses their own key.
+
+One setting is not about spend: `ownership.map`, the file `owner` / `department`
+come from (ADR 0042).
 """
 
 from __future__ import annotations
@@ -45,6 +48,7 @@ DEFAULTS: dict[str, Any] = {
         "change": {"runs": 10, "opus_budget_usd": 1.0},
         "injection": {"ecvt_runs": 10, "opus_runs": 2},
     },
+    "ownership": {"map": None},  # ADR 0042: path of the ownership map, relative to the repo root
 }
 
 
@@ -109,6 +113,18 @@ def gate(kind: str, what: str) -> bool:
         print(f"Not run: {exc}", file=sys.stderr)
         return False
     return True
+
+
+def ownership_map(settings: dict[str, Any] | None = None) -> Path | None:
+    """The ownership map the settings name (ADR 0042), or None. A private target's map
+    is named in `ecvt-settings.local.yaml`, so its path never enters the repository."""
+    value = (settings or load_settings())["ownership"]["map"]
+    if not value:
+        return None
+    path = Path(value) if Path(value).is_absolute() else REPO_ROOT / value
+    if not path.is_file():
+        raise ValueError(f"ownership.map: no file at {path}")
+    return path
 
 
 def measurement(*keys: str, settings: dict[str, Any] | None = None) -> Any:

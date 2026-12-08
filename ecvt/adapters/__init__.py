@@ -58,13 +58,17 @@ def build_graph(
     integration_docs: list[str | Path] | None = None,
     change_documents: list[tuple[str, str | Path, str]] | None = None,
     code: list[str | Path] | None = None,
+    ownership: str | Path | None = None,
     root: str | Path | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
     same inputs give the same file on any machine. `change_documents` are the two
     versions of a changed decision or integration document, `(kind, path, source id)`,
     read under one name so a section is one node (ADR 0039). `code` are C# source
-    folders or files (ADR 0040)."""
+    folders or files (ADR 0040). `ownership` is an ownership map; `x-owner` in the
+    contract and `Owner:` lines in documents are read either way (ADR 0042)."""
+    from ecvt import ownership as owners  # here: ecvt.ownership imports the adapters
+
     graph = Graph(target=target)
     api = APIAdapter(spec, root=root)
     adapters: list[Adapter] = [api]
@@ -72,10 +76,11 @@ def build_graph(
         adapters.append(ConfigAdapter(config, root=root))
     if schema:
         adapters.append(SQLAdapter.from_files(schema, root=root))
-    for kind, paths in (("decision", docs), ("integration", integration_docs)):
-        adapters += [DocAdapter(p, kind=kind, root=root, index=api.index()) for p in paths or []]
-    adapters += [DocAdapter(p, kind=kind, root=root, index=api.index(), name=CHANGE_DOC, source_id=sid)
-                 for kind, p, sid in change_documents or []]  # fmt: skip
+    documents = [DocAdapter(p, kind=kind, root=root, index=api.index())
+                 for kind, paths in (("decision", docs), ("integration", integration_docs)) for p in paths or []]
+    documents += [DocAdapter(p, kind=kind, root=root, index=api.index(), name=CHANGE_DOC, source_id=sid)
+                  for kind, p, sid in change_documents or []]  # fmt: skip
+    adapters += documents
     if code:
         adapters.append(CSharpAdapter(code, root=root, index=api.index()))
     if scenarios is not None:
@@ -84,11 +89,12 @@ def build_graph(
         adapter.emit(graph)
     if schema:
         link_operations(graph)
+    owners.apply(graph, api=api, docs=documents, mapping=ownership, root=root)
     return graph
 
 
 def graph_before(record, *, spec: str | Path, scenarios: str | Path | None = None,
-                 root: str | Path | None = None) -> Graph:  # fmt: skip
+                 ownership: str | Path | None = None, root: str | Path | None = None) -> Graph:  # fmt: skip
     """The graph a change is mapped on: the system before it (contract, settings,
     schema of the `*_before` sources, else the target's own `spec` and the
     `config.yaml` beside it), the scenarios, and a changed document's sections."""
@@ -103,4 +109,5 @@ def graph_before(record, *, spec: str | Path, scenarios: str | Path | None = Non
         (record.kind, src[sid], sid) for sid in ("document_before", "document_after") if sid in src
     ]
     return build_graph(spec.parent.name, spec=src.get("contract_before", spec), config=config, scenarios=scenarios,
-                       schema=schema or None, change_documents=documents or None, root=base)  # fmt: skip
+                       schema=schema or None, change_documents=documents or None, ownership=ownership,
+                       root=base)  # fmt: skip

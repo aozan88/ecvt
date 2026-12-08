@@ -48,7 +48,7 @@ DOC_KINDS = ("decision", "integration")
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*#*\s*$")
 _OPERATION = re.compile(r"\b(GET|POST|PUT|PATCH|DELETE)\s+`?(/[^\s`'\"),;]*)", re.IGNORECASE)
 _TICKED = re.compile(r"`([A-Za-z_][\w.\-]*)`")
-_STATUS = re.compile(r"^\s*(status|date|owner|author)s?\s*:", re.IGNORECASE)
+_STATUS = re.compile(r"^\s*(status|date|owner|author|department)s?\s*:", re.IGNORECASE)
 
 
 def slug(text: str) -> str:

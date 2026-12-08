@@ -140,7 +140,7 @@ Kapı G6
 - [ ] M7-T1b Hibrit seçim: walk adayları (recall) → model yalnız eler (precision); benchmark v1 / v2 ve IKYS'te walk / model / hibrit, n = 10
 - [ ] M7-T2 Knowledge ölçümü n = 10: ipuçlu / ipuçsuz aynı model çıktısında eşli; "ipucu precision" raporlu · IKYS'te zaman sıralı bölme (eskiden öğren, yenide test), yalnız toplu oran
 - [ ] M7-T3 Sürekli doğrulama `impact-on-pr.yml`: her PR'da walk ($0): etki yorumu + yalnız etkilenen senaryoların replay'i; `impact:model` etiketiyle model, koşu başına bütçe tavanı; delta yalnız etiket / ayarla, kontrat diff hash'iyle cache; fork PR'da secret kullanılmadığı test edilir; main'de zamanlanmış koşu
-- [ ] M7-T3a `owner` / `department` (ADR 0042, graph şeması 1.2): opsiyonel düğüm alanları, liste, her değer kaynağı ve güveniyle (`explicit` eşleme dosyası / `x-owner` / doküman `Owner:`; `inferred` yalnız `has_attribute` mirası); kaynak elle verilen eşleme dosyası (kurumsal hedefte private, yolu ayarlardan); a02 bu alanları üretmez; birim bazlı yetki modeli açıkça ertelendi
+- [x] M7-T3a `owner` / `department` (ADR 0042, graph şeması 1.2): opsiyonel düğüm alanları, liste, her değer kaynağı ve güveniyle (`explicit` eşleme dosyası / `x-owner` / doküman `Owner:`; `inferred` yalnız `has_attribute` mirası); kaynak elle verilen eşleme dosyası (kurumsal hedefte private, yolu ayarlardan); a02 bu alanları üretmez; birim bazlı yetki modeli açıkça ertelendi — #123
 - [ ] M7-T4 README v2 + Mermaid mimari seti + case study (≤ 5 sayfa) + 60 sn video · limitations: "IKYS recall üst sınırdır" · yayımlanan her rakam tek komutla yeniden üretilebilir
 - [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu
 

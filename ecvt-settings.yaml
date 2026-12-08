@@ -20,3 +20,9 @@ measurement:
   injection:         # scripts/change_benchmark.py --inject (M5-T8)
     ecvt_runs: 10
     opus_runs: 2     # development; 3 when the measurement goes live
+
+ownership:
+  # ADR 0042: a hand-written map of node id patterns to owner / department, read by
+  # `ecvt graph` and the impact graph. For a private target, name it only in
+  # ecvt-settings.local.yaml. Empty: only the contract's x-owner and documents' Owner:.
+  map: null
