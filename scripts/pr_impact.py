@@ -113,7 +113,8 @@ def prepare(args: argparse.Namespace) -> int:
     scenarios = read_scenarios_jsonl(REPO_ROOT / args.scenarios)
     graph = graph_before(record, spec=REPO_ROOT / args.target / "openapi.json",
                          scenarios=REPO_ROOT / args.scenarios, root=REPO_ROOT)  # fmt: skip
-    impact = map_impact(record, graph, scenarios, change_file=folder / "change.yaml", use_model=args.model)
+    impact = map_impact(record, graph, scenarios, change_file=folder / "change.yaml", use_model=args.model,
+                        selection=args.selection)  # fmt: skip
     if args.knowledge and Path(args.knowledge).is_file():
         from agents.a09_knowledge.agent import Knowledge, hint_impact
 
@@ -276,6 +277,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--target", default=TARGET)
     p.add_argument("--scenarios", default=SCENARIOS)
     p.add_argument("--model", action="store_true", help="Label impact:model: link and classify calls.")
+    p.add_argument("--selection", choices=("model", "hybrid"), default="model",
+                   help="With --model: hybrid lets the model only filter the walk's candidates (M7-T1b).")
     p.add_argument("--knowledge", help="a09's knowledge.json, when there is one.")
     p.add_argument("--max-usd", type=float, default=0.25, help="Budget cap of one run.")
     p.add_argument("--out", default="runs/pr")

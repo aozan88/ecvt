@@ -15,6 +15,13 @@ All notable changes to ECVT are documented here. Format based on
   `ECVT_PR_DELTA=1` adds a03's new cases, cached by the typed diff's hash. The event is
   `pull_request`; steps that name a secret require a same-repository PR, and a test holds
   the workflow to that. A scheduled run replays the frozen set on main.
+- Hybrid selection (M7-T1b): `map_impact(selection="hybrid")` / `ecvt impact
+  --selection hybrid` makes the model a filter of the walk's candidates (mode
+  `rules+filter`). A candidate stays `rerun` unless the model quotes the words that put
+  it outside the change (`untouched`) or that it contradicts (`invalidated`); no
+  `ambiguous`, and a failed call keeps every candidate. The change benchmark gets a
+  paid `hybrid` arm (selection only), `private_replay.py` a `--hybrid` flag; the
+  measurement (walk / model / hybrid, v1 / v2 / IKYS, n = 10) is still to run.
 - a09 Knowledge (M7-T1, ADR 0041 — Proposed): `ecvt knowledge <flows>` learns, per link
   signature (change kind | item changes | path edge types | expectation), how often a
   past replay changed (a07's `regression.json`; ground truth is never read).
