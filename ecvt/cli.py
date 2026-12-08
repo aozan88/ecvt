@@ -662,6 +662,10 @@ def _change_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: P
                                   model=args.model)  # fmt: skip
         delta_path = write_scenarios_jsonl(flow_dir / "delta.jsonl", delta)
         _replay(args, delta_path, args.after_url, flow_dir / "delta")
+        meta_path = flow_dir / "delta" / "run.json"  # M7-T0b: the delta's categories beside its run
+        meta = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
+        meta["delta_categories"] = {k: v for k, v in delta.category_counts().items() if v}
+        meta_path.write_text(json.dumps(meta, indent=2) + "\n", encoding="utf-8")
         print(f"delta: {len(delta.scenarios)} new scenarios → {flow_dir / 'delta'}/")
     print(f"→ {flow_dir}/")
     return 0

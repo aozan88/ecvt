@@ -85,6 +85,27 @@ def test_walk_arm_at_no_cost(cb, tmp_path):
     assert (tmp_path / "impact.json").exists()
 
 
+def test_a_delta_records_its_categories(cb, tmp_path, monkeypatch):
+    """M7-T0b (Project 03): the category spread of each delta is in its answer, so the
+    missed new cases can be read by category before any category rule is added."""
+    from types import SimpleNamespace
+
+    from agents.a03_scenario_generator import delta
+    from ecvt import impact
+    from ecvt.llm import Usage
+    from ecvt.schema import Scenario, ScenarioSet
+    from tests.test_schema import make_scenario
+
+    walk = impact.map_impact
+    monkeypatch.setattr(impact, "map_impact", lambda *a, **k: walk(*a, **{**k, "use_model": False}))
+    made = ScenarioSet(target="t", spec_title="s", model="m", delta_of="c1-idempotency-key", scenarios=[
+        Scenario.model_validate(make_scenario(f"c1-n0{i}", c)) for i, c in enumerate(("negative", "edge", "edge"), 1)])
+    monkeypatch.setattr(delta, "generate_delta",
+                        lambda **_: (made, SimpleNamespace(usage=Usage(model="claude-haiku-5-5"))))
+    answer = cb.arm_ecvt("c1-idempotency-key", tmp_path)
+    assert answer["delta_categories"] == {"edge": 2, "negative": 1} and len(answer["new"]) == 3
+
+
 def test_a_failed_delta_keeps_the_selection(cb, tmp_path, monkeypatch):
     """G6-1b (c6): a delta that fails validation used to drop the whole answer. Now
     the selection is still scored, the failure and its cost are recorded."""

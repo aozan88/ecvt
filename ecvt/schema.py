@@ -412,8 +412,12 @@ class WireHttpStep(BaseModel):
             "no body. String values inside may use {placeholders}."
         )
     )
-    query: list[WireField] = Field(description="Query string parameters; [] for none.")
-    headers: list[WireField] = Field(description="Extra request headers; [] for none.")
+    query: list[WireField] = Field(description=(
+        "Query string parameters; [] for none. Each name at most once; a repeated parameter "
+        "cannot be sent — to probe an unexpected parameter, use a different name or an invalid value."))
+    headers: list[WireField] = Field(description=(
+        "Extra request headers; [] for none. Each name at most once; a repeated header "
+        "cannot be sent — to probe an unexpected header, use a different name or an invalid value."))
     save: list[WireField] = Field(
         description=(
             "Capture values from this step's JSON response for later steps: "

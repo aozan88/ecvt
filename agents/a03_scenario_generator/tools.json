@@ -150,7 +150,7 @@
               "type": "string"
             },
             "query": {
-              "description": "Query string parameters; [] for none.",
+              "description": "Query string parameters; [] for none. Each name at most once; a repeated parameter cannot be sent — to probe an unexpected parameter, use a different name or an invalid value.",
               "items": {
                 "$ref": "#/$defs/WireField"
               },
@@ -158,7 +158,7 @@
               "type": "array"
             },
             "headers": {
-              "description": "Extra request headers; [] for none.",
+              "description": "Extra request headers; [] for none. Each name at most once; a repeated header cannot be sent — to probe an unexpected header, use a different name or an invalid value.",
               "items": {
                 "$ref": "#/$defs/WireField"
               },
