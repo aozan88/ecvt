@@ -172,11 +172,22 @@ def build_route_tool(focus: list[str]) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def _validate(data: dict[str, Any]) -> dict[str, Any]:
+def _removed(record: ChangeRecord) -> frozenset[str]:
+    return frozenset(i.element for i in record.items if i.change == "removed" and i.element)
+
+
+def _validate(data: dict[str, Any], removed: frozenset[str] = frozenset(),
+              focus: tuple[str, ...] = ()) -> dict[str, Any]:  # fmt: skip
     if data["route"] == "ask_human" and not data["question"].strip():
         raise ValueError("ask_human needs the question the person must answer")
     if data["route"] == "generate_delta" and not data["delta_focus"]:
         raise ValueError("generate_delta needs at least one element in delta_focus")
+    callable_left = [f for f in focus if f not in removed]
+    if data["route"] == "generate_delta" and callable_left and set(data["delta_focus"]) <= removed:
+        # M7-T0: a removed element alone leaves a03 nothing to call, and its focus check
+        # would then pass silently (callable_names is empty).
+        raise ValueError("delta_focus holds only removed elements, which no request can call; "
+                         f"add what replaces them or still depends on them: {', '.join(callable_left)}")
     return data
 
 
@@ -204,7 +215,8 @@ def route_by_manager(
     focus = _focus_candidates(record, impact)
     result = structured_call(
         system=load_router_prompt(), user=render_router_input(record, impact),
-        tool=build_route_tool(focus), validate=_validate, client=client, model=model,
+        tool=build_route_tool(focus), client=client, model=model,
+        validate=lambda d: _validate(d, _removed(record), tuple(focus)),
         max_tokens=2048, effort=ROUTER_EFFORT,
     )  # fmt: skip
     d = result.data

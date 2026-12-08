@@ -13,10 +13,11 @@ That is scoring code: it reads `truth.yaml`, which no agent or core module does.
     # $0, offline: walk-only impact, rule router (no model anywhere)
     python scripts/route_benchmark.py --runs 1 --no-model --label walk-rules
     # the comparison: impact with the model, both routers, n >= 10 (needs ANTHROPIC_API_KEY)
-    python scripts/route_benchmark.py --runs 10 --label m5-t4a
+    python scripts/route_benchmark.py --runs 10 --label m7-t0 --set all
 
-The rule router stays the default unless the manager's mean is higher (ROADMAP
-M5-T4a). Results: artifacts/route/<label>/ (per run: impact and route files;
+The rule router stays the default unless the manager's mean is higher than both the
+rules' and a constant `always_generate_delta` router's, which scores every change
+whose label expects new cases (M7-T0; no labelled change expects rerun_only). Results: artifacts/route/<label>/ (per run: impact and route files;
 summary.json) and a summary on stdout.
 """
 
@@ -58,9 +59,16 @@ def expected_route(truth: dict[str, Any]) -> str:
 SET = "v1"  # `--set`: a set of changes/benchmark.yaml (M6-T3); v1 is what M5-T4a measured
 
 
+def _sets() -> dict[str, list[str]]:
+    return yaml.safe_load((CHANGES / "benchmark.yaml").read_text(encoding="utf-8"))["sets"]
+
+
 def change_ids() -> list[str]:
-    data = yaml.safe_load((CHANGES / "benchmark.yaml").read_text(encoding="utf-8"))["sets"]
+    data = _sets()
     return sorted({c for ids in data.values() for c in ids}) if SET == "all" else list(data[SET])
+
+
+CONSTANT = "always_generate_delta"  # no labelled change expects rerun_only (Project 01, 2026-12-08)
 
 
 def _cost(usage: dict[str, Any] | None) -> float:
@@ -86,26 +94,48 @@ def run_once(out: Path, *, use_model: bool, routers: list[str], scenarios_path: 
     return rows
 
 
+def _with_constant(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The free baseline: the same changes routed `generate_delta` every time."""
+    changes = {r["change"]: r for r in rows}
+    return rows + [{**r, "router": CONSTANT, "route": "generate_delta", "router_cost_usd": 0.0,
+                    "correct": r.get("expected") == "generate_delta"} for r in changes.values()]  # fmt: skip
+
+
+def _score(runs: list[list[dict[str, Any]]], router: str) -> dict[str, Any]:
+    mine = [[r for r in rows if r["router"] == router] for rows in runs]
+    per_run = [sum(r["correct"] for r in rows) for rows in mine]
+    per_change: dict[str, int] = {}
+    by_expected: dict[str, list[int]] = {}
+    for rows in mine:
+        for r in rows:
+            per_change[r["change"]] = per_change.get(r["change"], 0) + r["correct"]
+            hit = by_expected.setdefault(r.get("expected", "?"), [0, 0])
+            hit[0], hit[1] = hit[0] + r["correct"], hit[1] + 1
+    return {
+        "correct_per_run": per_run, "of": len(mine[0]) if mine else 0,
+        "min": min(per_run), "median": statistics.median(per_run), "max": max(per_run),
+        "mean": round(statistics.mean(per_run), 3), "correct_by_change": per_change,
+        "by_expected": dict(sorted(by_expected.items())),
+        "router_cost_usd": round(sum(r["router_cost_usd"] for rows in mine for r in rows), 6),
+    }  # fmt: skip
+
+
 def summarize(runs: list[list[dict[str, Any]]], routers: list[str]) -> dict[str, Any]:
-    out: dict[str, Any] = {"runs": len(runs), "routers": {}}
-    for router in routers:
-        per_run = [sum(r["correct"] for r in rows if r["router"] == router) for rows in runs]
-        per_change: dict[str, int] = {}
-        for rows in runs:
-            for r in rows:
-                if r["router"] == router:
-                    per_change[r["change"]] = per_change.get(r["change"], 0) + r["correct"]
-        out["routers"][router] = {
-            "correct_per_run": per_run, "of": len(change_ids()),
-            "min": min(per_run), "median": statistics.median(per_run), "max": max(per_run),
-            "mean": round(statistics.mean(per_run), 3), "correct_by_change": per_change,
-            "router_cost_usd": round(sum(r["router_cost_usd"] for rows in runs for r in rows
-                                         if r["router"] == router), 6),
+    """Each router per run, the constant baseline beside them, and per class: c3 is the
+    one change that expects ask_human, so a router that never asks still scores high."""
+    runs = [_with_constant(rows) for rows in runs]
+    names = [*routers, CONSTANT]
+    out: dict[str, Any] = {"runs": len(runs), "routers": {r: _score(runs, r) for r in names}}
+    if SET == "all":
+        out["by_set"] = {
+            name: {r: _score([[x for x in rows if x["change"] in ids] for rows in runs], r) for r in names}
+            for name, ids in _sets().items()
         }  # fmt: skip
     seen = {(i, r["change"]): r["impact_cost_usd"] for i, rows in enumerate(runs) for r in rows}
     out["impact_cost_usd"] = round(sum(seen.values()), 6)
     if {"rules", "manager"} <= set(routers):
-        out["manager_wins"] = out["routers"]["manager"]["mean"] > out["routers"]["rules"]["mean"]
+        mean = {r: out["routers"][r]["mean"] for r in names}
+        out["manager_wins"] = mean["manager"] > mean["rules"] and mean["manager"] > mean[CONSTANT]
     return out
 
 
@@ -137,7 +167,11 @@ def main(argv: list[str] | None = None) -> int:
     (base / "summary.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     for router, s in summary["routers"].items():
         print(f"{router}: {s['median']}/{s['of']} median (min {s['min']}, max {s['max']}, n={summary['runs']}); "
-              f"by change {s['correct_by_change']}; router ${s['router_cost_usd']}")  # fmt: skip
+              f"by expected route {s['by_expected']}; router ${s['router_cost_usd']}")  # fmt: skip
+    for name, routers_in_set in summary.get("by_set", {}).items():
+        print(f"  {name}: " + "; ".join(f"{r} {s['median']}/{s['of']}" for r, s in routers_in_set.items()))
+    print(f"(on this benchmark's {len(change_ids())} changes; n covers run-to-run variance, not the "
+          "small, unbalanced set of changes)")  # fmt: skip
     print(f"impact ${summary['impact_cost_usd']}" + (f"; manager wins: {summary['manager_wins']}"
                                                      if "manager_wins" in summary else ""))  # fmt: skip
     return 0

@@ -13,6 +13,13 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- **Change router comparison, before M7-T0's paid run** (Project 01): the manager's
+  prompt says a removed element is never callable, and code refuses a `generate_delta`
+  whose focus holds only removed elements while a callable one was offered (otherwise
+  a03's focus check passes silently). `route_benchmark.py` adds a free constant
+  `always_generate_delta` baseline, accuracy per expected route (c3 is the one
+  `ask_human`), v1 / v2 apart with `--set all`, and `manager_wins` only above both the
+  rules and the constant. Offline walk: rules 6/8, constant 7/8.
 - `WireHttpStep.query` / `headers` say each name is sent once, so the model no longer
   plans a repeated parameter or header that cannot be sent.
 
