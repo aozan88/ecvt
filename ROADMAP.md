@@ -130,21 +130,28 @@ Kapı G6
 - [x] Repoda, raporlarda ve Domain Map'te kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i) · G6-3a PASS (CI'da); G6-3b PASS 2026-12-07 (12 özel terim, oturumda satır içi) — CI secret `ECVT_PRIVATE_TERMS` girilene kadar CI'da SKIP
 - [x] `gate_check.py M6` PASS + tag `v1.3.0` · tag 2026-12-08, G6 7 PASS + G6-1b / G6-2 ücretli/private tarafta PASS (yerelde SKIP → INCOMPLETE); CI sızıntı kontrolü özel terimlerle temiz · release #115 (sürüm 1.3.0, CHANGELOG, README, landing); M7'ye taşınan: M5-T4a router n ≥ 10 · patch `v1.3.1` (#117, #118: c2 delta, c6 / c8 sınıflama; doğrulandı) · #116
 
-## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara
+## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara (başlangıç 8 Ara)
 
-- [ ] M7-T0 M6'dan taşınan: M5-T4a router kıyası n ≥ 10 (ücretli, `scripts/route_benchmark.py`; kural tabanlı router'ı geçmezse kural kalır) · #116
-- [ ] M7-T1 a09 Knowledge: izlenebilirlik hafızası, geçmiş değişikliklerden öğrenilmiş etki örüntüleri → impact mapper'a ipucu (bayrakla)
-- [ ] M7-T2 Knowledge ölçümü: ipuçlu ve ipuçsuz impact mapper, 5'er koşu
-- [ ] M7-T3 Sürekli doğrulama: `impact-on-pr.yml` (PR diff → etki listesi PR yorumu + yalnız etkilenen senaryoları koş; yorumdan akış görünümüne link) + main üzerinde zamanlanmış koşu
-- [ ] M7-T3a Graph düğümlerine `owner` / `department` alanı (yalnız şema; vizyon B için hazırlık)
-- [ ] M7-T4 README v2 + Mermaid mimari seti + case study (≤5 sayfa) + 60 sn video (ADR 0015'ten devreden)
+> Kararlar (Project 00, 2026-12-08; projeler 01 / 02 / 03 / 09 ve ölçüm oturumu cevapları): a09 basit, embedding yok; kazanılan zaman hibrit seçime ve case study / video kalitesine. Ölçümler n = 10 (ADR 0025). PR'da varsayılan walk ($0, secret yok). **v2.0.0 için G7 tam yeşil olmadan tag yok**; v2.0.0'da Proposed ADR kalmaz (#119). UI: Change Impact Flow `ecvt serve`'de (#92), Domain Map + akış Pages'te (`landing/map/`, #103) — ikisi de yapıldı.
+
+- [ ] M7-T0 Router kıyası n = 10 (`route_benchmark.py --set all`, v1 / v2 ayrı rapor) · önce (a) a01 prompt'u: kaldırılan öğe tek başına odak olamaz + kod guard'ı (seçilen odağın çağrılabilir adı yoksa ret), (b) sabit "always generate_delta" baseline'ı ve sınıf bazında doğruluk (c3 tek `ask_human`); model router hem kuralı hem sabiti geçmezse a01'in change router rolü ADR'la kaldırılır (soru kodla zaten üretiliyor, a08 basıyor) · sonuç "bu 8 değişiklikte" diye etiketlenir
+- [ ] M7-T0b a03 delta düzeltmeleri ($0): kaldırılan her operasyon için kodla üretilen "eski path → 404/405/410" senaryosu (#117 sonrası model bunu üretemiyor; c2-n4); `WireHttpStep.query` / `headers` açıklamasına tekrarlı ad cümlesi (karar PR'ı: a03 eval `--runs 3` regresyon + c2 n = 10 smoke; "regresyon yok" olarak yazılır); her delta'nın kategori dağılımı `run.json`'a
+- [ ] M7-T1 a09 Knowledge (ADR 0041): örüntü = (değişiklik tipi, item değişimi, yolun kenar tipleri, beklenti) imzası → gözlenen sonuç istatistiği; kaynak yalnız geçmiş `impact.json` + a07 `regression.json` (truth okunmaz, leave-one-change-out); ipucu modelden sonra kodla uygulanır, yalnız yükseltir (`untouched` → `rerun`, `decided_by: hint`), alıntıya dokunmaz; embedding yok · eval 16 vaka (≥ %80)
+- [ ] M7-T1b Hibrit seçim: walk adayları (recall) → model yalnız eler (precision); benchmark v1 / v2 ve IKYS'te walk / model / hibrit, n = 10
+- [ ] M7-T2 Knowledge ölçümü n = 10: ipuçlu / ipuçsuz aynı model çıktısında eşli; "ipucu precision" raporlu · IKYS'te zaman sıralı bölme (eskiden öğren, yenide test), yalnız toplu oran
+- [ ] M7-T3 Sürekli doğrulama `impact-on-pr.yml`: her PR'da walk ($0): etki yorumu + yalnız etkilenen senaryoların replay'i; `impact:model` etiketiyle model, koşu başına bütçe tavanı; delta yalnız etiket / ayarla, kontrat diff hash'iyle cache; fork PR'da secret kullanılmadığı test edilir; main'de zamanlanmış koşu
+- [ ] M7-T3a `owner` / `department` (ADR 0042, graph şeması 1.2): opsiyonel düğüm alanları, liste, her değer kaynağı ve güveniyle (`explicit` eşleme dosyası / `x-owner` / doküman `Owner:`; `inferred` yalnız `has_attribute` mirası); kaynak elle verilen eşleme dosyası (kurumsal hedefte private, yolu ayarlardan); a02 bu alanları üretmez; birim bazlı yetki modeli açıkça ertelendi
+- [ ] M7-T4 README v2 + Mermaid mimari seti + case study (≤ 5 sayfa) + 60 sn video · limitations: "IKYS recall üst sınırdır" · yayımlanan her rakam tek komutla yeniden üretilebilir
 - [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu
 
-Kapı G7
+Kapı G7 (tam yeşil olmadan tag yok)
 
-- [ ] Bir PR'daki API ve config değişikliği için etki yorumu otomatik düşer
-- [ ] a09 eval ≥ %80; Knowledge ölçümü raporlu
-- [ ] Video ve case study linkleri README'de çalışır
+- [ ] Bir PR'daki API ve config değişikliği için etki yorumu otomatik düşer; fork PR'ında secret kullanılmaz
+- [ ] a09 eval ≥ %80; Knowledge ölçümü (n = 10) raporlu; IKYS'te Knowledge açık / kapalı, zaman sıralı bölme
+- [ ] Hibrit seçim walk / model ile kıyaslı raporlu
+- [ ] Yayımlanan her rakam tek komutla yeniden üretilir
+- [ ] Video ve case study linkleri README'de çalışır; README limitations IKYS üst sınır notunu taşır
+- [ ] Proposed ADR yok
 - [ ] `gate_check.py M7` PASS + tag `v2.0.0`
 
 **Kesme kuralları:** M6 kayarsa Graphify adapter'ları (M6-T1a) M7'ye taşınır ve M6-T6 tek sayfalık akış görünümüne iner. 20 Aralık'ta G6 kapanmadıysa M7 daralır: a09 yalnız örüntü çıkarımı (embedding yok) + M7-T3 + M7-T4. G7, 30 Aralık'ı geçmez.
