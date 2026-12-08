@@ -21,6 +21,11 @@ new cases. It is keyed by a hash of the typed diff (`delta_hash` in `state.json`
 cached `<cache>/<hash>.jsonl` is reused, so pushing commits that leave the contract
 alone generates nothing new.
 
+`finish` diffs the replays on the base (`<out>/before/`) and the head (`<out>/replay/`)
+with a07 (`regression.json`), so a scenario that already failed on the base is not
+mistaken for one the PR broke. The folder is then a whole change flow, which a09
+(`ecvt knowledge`) can learn from.
+
 Everything lands in `<out>/comment.md` (one comment per PR, marked
 `<!-- ecvt-impact -->`) and `<out>/state.json`.
 """
@@ -184,8 +189,15 @@ def _verdicts(run_dir: Path) -> dict[str, str]:
             for s in read_scores_jsonl(path)} if path.is_file() else {}  # fmt: skip
 
 
-def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]] | None) -> str:
-    """The PR comment, in Markdown. No PR text is echoed back."""
+ORDER = ("newly_failing", "verdict_changed", "observation_changed", "newly_passing", "unchanged",
+         "only_before", "only_after")  # how a07's classes are listed: what needs a look first
+
+
+def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]] | None,
+           classes: dict[str, str] | None = None) -> str:  # fmt: skip
+    """The PR comment, in Markdown. No PR text is echoed back. With `classes` (a07's
+    diff of the base and head replays) a verdict reads `before → after`, and what
+    newly fails leads."""
     lines = [MARKER, f"### ECVT change impact — `{state.get('target', TARGET)}`", ""]
     if not state.get("changed"):
         lines += ["This PR changes none of the target's contract, settings or schema; no scenario is selected.",
@@ -201,23 +213,39 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
     if state.get("unreached"):
         why = "" if state.get("model") else " — a setting or rule names no operation until the model links it"
         lines += [f"**Reached by no scenario:** {', '.join(f'`{u}`' for u in state['unreached'])}{why}", ""]
+    classes = classes or {}
+    newly = sorted(s for s, c in classes.items() if c == "newly_failing")
+    if newly:
+        lines += [f"> **{len(newly)} newly failing on this PR** (they pass on the base): "
+                  + ", ".join(f"`{s}`" for s in newly), ""]  # fmt: skip
     if state.get("model_error"):
         lines += [f"> The model's classification failed; the walk's answer stands ({state['model_error'][:160]}).", ""]
     by_id = {s.id: s for s in impact.scenarios} if impact is not None else {}
     after = (replays or {}).get("after", {})
+    before = (replays or {}).get("before", {})
+    rank = {c: i for i, c in enumerate(ORDER)}
     for label, intro in (("invalidated", "**Invalidated** — rewrite before trusting them:"),
                          ("rerun", "**Re-run on this PR's head:**"), ("ambiguous", "**Ambiguous** — a person decides:")):
-        ids = [s for s, e in by_id.items() if e.label == label]
+        ids = sorted((s for s, e in by_id.items() if e.label == label),
+                     key=lambda s: (rank.get(classes.get(s, ""), len(ORDER)), s))  # fmt: skip
         if not ids:
             continue
         lines.append(intro)
         for sid in ids[:SHOWN]:
             verdict = f" — **{after[sid]}**" if sid in after else ""
-            lines.append(f"- `{sid}`{verdict} ({by_id[sid].decided_by}): {by_id[sid].reason}")
+            if sid in classes:
+                verdict = f" — {before.get(sid, '–')} → **{after.get(sid, '–')}**, {classes[sid].replace('_', ' ')}"
+            lines.append(f"- `{sid}`{verdict} · {by_id[sid].decided_by}: {by_id[sid].reason}")
         if len(ids) > SHOWN:
             lines.append(f"- … and {len(ids) - SHOWN} more (artifact `impact.json`)")
         lines.append("")
-    if after:
+    if classes:
+        tally = ", ".join(f"{sum(1 for c in classes.values() if c == k)} {k.replace('_', ' ')}"
+                          for k in ORDER if k in classes.values())  # fmt: skip
+        already = sum(1 for s, c in classes.items() if c == "unchanged" and after.get(s) != "pass")
+        lines += [f"**Replay, base → head:** {tally}" + (f" ({already} of them not passing on the base either)"
+                                                          if already else ""), ""]  # fmt: skip
+    elif after:
         tally = {v: sum(1 for x in after.values() if x == v) for v in sorted(set(after.values()))}
         lines += ["**Replay:** " + ", ".join(f"{n} {v}" for v, n in tally.items()), ""]
     d = state.get("delta")
@@ -244,10 +272,20 @@ def finish(args: argparse.Namespace) -> int:
     impact = None
     if (out / "impact.json").is_file():
         impact = ImpactRecord.model_validate_json((out / "impact.json").read_text(encoding="utf-8"))
-    replays = {"after": _verdicts(out / "replay"), "delta": _verdicts(out / "delta-replay")}
+    replays = {"before": _verdicts(out / "before"), "after": _verdicts(out / "replay"),
+               "delta": _verdicts(out / "delta-replay")}  # fmt: skip
+    classes: dict[str, str] = {}
+    if replays["before"] and replays["after"]:  # a07's diff: what this PR changed, not what was already failing
+        from agents.a07_regression.agent import diff_runs
+
+        report = diff_runs(out / "before", out / "replay", change="pr",
+                           impact=impact.model_dump(mode="json") if impact is not None else None)  # fmt: skip
+        report.write(out / "regression.json")
+        classes = {d.id: d.change for d in report.scenarios}
+        state["alarm"] = report.alarm
     state["replay"] = replays["after"]
     _save(out, state)
-    (out / "comment.md").write_text(render(state, impact, replays), encoding="utf-8")
+    (out / "comment.md").write_text(render(state, impact, replays, classes), encoding="utf-8")
     print((out / "comment.md").read_text(encoding="utf-8"))
     return 0
 

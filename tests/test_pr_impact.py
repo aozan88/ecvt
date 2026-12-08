@@ -56,7 +56,7 @@ def test_a_removed_operation_invalidates_by_rule_at_no_cost(repo, tmp_path):
     assert state["counts"]["invalidated"] == 5 and state["rerun"] == []
     assert (tmp_path / "out" / "change" / "before" / "openapi.json").read_bytes() == (WALLET / "openapi.json").read_bytes()
     comment = (tmp_path / "out" / "comment.md").read_text()
-    assert "`fz-22` (rule)" in comment and "Label `impact:model`" in comment
+    assert "`fz-22` · rule:" in comment and "Label `impact:model`" in comment
 
 
 def test_an_optional_field_selects_the_callers_to_replay(repo, tmp_path):
@@ -127,6 +127,33 @@ def test_finish_shows_the_replay_verdicts(repo, tmp_path, monkeypatch):
     comment = (out / "comment.md").read_text()
     assert "`fz-01` — **pass**" in comment and "`fz-03` — **fail**" in comment
     assert "**Replay:** 1 fail, 1 pass" in comment
+
+
+def test_finish_tells_what_the_pr_broke_from_what_already_failed(repo, tmp_path, monkeypatch):
+    """The demo PR (#127) listed 10 fails that fail on main too. With the base replay,
+    a07 classes each one, and only what passed on the base and fails now raises the alarm."""
+    from agents.a07_regression import agent as a07
+
+    shutil.copy(WALLET / "changes" / "c1-idempotency-key" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    out = tmp_path / "out"
+    _prepare(out)
+    before = {"fz-01": "pass", "fz-03": "fail", "fz-04": "pass"}
+    after = {"fz-01": "pass", "fz-03": "fail", "fz-04": "fail"}
+    runs = {"before": before, "replay": after}
+    monkeypatch.setattr(pr, "_verdicts", lambda run_dir: runs.get(run_dir.name, {}))
+
+    def obs(v):
+        return {s: a07.Observation(verdict=x, action_statuses=[200]) for s, x in v.items()}
+
+    monkeypatch.setattr(a07, "diff_runs", lambda b, a, **kw: a07.diff_observations(obs(before), obs(after), **kw))
+    assert pr.main(["finish", "--out", str(out)]) == 0
+    comment = (out / "comment.md").read_text()
+    assert "> **1 newly failing on this PR** (they pass on the base): `fz-04`" in comment
+    listed = [line for line in comment.splitlines() if line.startswith("- `fz-")]
+    assert listed[0].startswith("- `fz-04` — pass → **fail**, newly failing")  # what needs a look first
+    assert "- `fz-03` — fail → **fail**, unchanged" in comment
+    assert "**Replay, base → head:** 1 newly failing, 2 unchanged (1 of them not passing on the base either)" in comment
+    assert pr._state(out)["alarm"] is True and (out / "regression.json").is_file()
 
 
 # ------------------------------------------------------------------ the workflow's rules
