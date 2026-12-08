@@ -128,7 +128,7 @@ Kapı G6
 - [x] `ecvt impact` beş değişiklik tipinin hepsinde çalışır · G6-1a PASS (#105) · G6-1b PASS 2026-12-07 (80/80 koşu, $0.42, #111 sonrası; c6 delta 9/10 → 0/10, c8 model_error 3/10 → 0/10)
 - [x] IKYS change replay oranları raporlu · ADR 0038: M6-T4 ile (G6-2, `ECVT_PRIVATE_REPLAY`) · G6-2 PASS (n=7, P 0.582 / R 0.707) · #114
 - [x] Repoda, raporlarda ve Domain Map'te kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i) · G6-3a PASS (CI'da); G6-3b PASS 2026-12-07 (12 özel terim, oturumda satır içi) — CI secret `ECVT_PRIVATE_TERMS` girilene kadar CI'da SKIP
-- [ ] `gate_check.py M6` PASS + tag `v1.3.0` · release #PRNUM (sürüm 1.3.0, CHANGELOG, README, landing); M7'ye taşınan: c2 delta 9/10 hata (seçim korunuyor), c6 `classify_scenarios` 2/10, M5-T4a router n ≥ 10
+- [ ] `gate_check.py M6` PASS + tag `v1.3.0` · release #115 (sürüm 1.3.0, CHANGELOG, README, landing); M7'ye taşınan: c2 delta 9/10 hata (seçim korunuyor), c6 `classify_scenarios` 2/10, M5-T4a router n ≥ 10
 
 ## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara
 
