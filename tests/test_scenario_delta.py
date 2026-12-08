@@ -95,7 +95,7 @@ def test_the_count_is_enforced():
 def test_c2_prompt_lists_what_to_replace_and_accepts_the_new_path():
     client = FakeClient([_payload(_history("a"), _history("b"))])
     delta, _ = _delta("c2-history-endpoint", client)
-    assert all("GET /transactions" in s.traces.endpoints for s in delta.scenarios)
+    assert all("GET /transactions" in s.traces.endpoints for s in delta.scenarios if "-n" in s.id)
     coverage = client.messages.calls[0]["messages"][0]["content"].split("<existing_coverage>")[1]
     replaced = coverage.split("No longer valid")[1]
     assert all(f"- {i} " in replaced for i in ("fz-02", "fz-13", "fz-16", "fz-22", "fz-28"))
@@ -118,6 +118,28 @@ def test_c2_a_removed_operation_is_not_offered_as_callable():
     correction = str(client.messages.calls[1]["messages"][-1]["content"])
     assert "a touch(es) nothing in the focus" in correction
     assert removed not in correction.split("one of:")[1]
+
+
+def test_c2_a_removed_operation_gets_a_code_written_not_served_case():
+    """M7-T0b (Project 03): since #117 the model cannot call a removed operation, so the
+    labelled case "the removed path is no longer served" (c2-n4) could not be written.
+    Code adds it, outside the model's count, from an invalidated scenario's own request."""
+    client = FakeClient([_payload(_history("a"), _history("b"))])
+    delta, _ = _delta("c2-history-endpoint", client)
+    assert [s.id for s in delta.scenarios] == [
+        "c2-history-endpoint-n01", "c2-history-endpoint-n02", "c2-history-endpoint-r01"]
+    gone = delta.scenarios[-1]
+    assert (gone.action.method.value, gone.category.value) == ("GET", "negative")
+    assert gone.action.path.startswith("/accounts/{") and gone.action.path.endswith("}/transactions")
+    assert sorted(gone.expectation.expected_status) == [404, 405, 410]
+    assert gone.setup and not gone.expectation.probes  # the source's setup binds the path
+    assert gone.traces.endpoints == ["GET /accounts/{account_id}/transactions"]
+
+
+def test_no_removed_operation_adds_nothing():
+    client = FakeClient([_payload(_keyed("a"), _keyed("b", "k2"))])
+    delta, _ = _delta("c1-idempotency-key", client)
+    assert [s.id[-3:] for s in delta.scenarios] == ["n01", "n02"]
 
 
 # ------------------------------------------------------------------ settings

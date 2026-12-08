@@ -216,7 +216,7 @@ def arm_ecvt(
     impact.write(out / "impact.json")
     route = route_by_rules(record, impact)
     route.write(out / "route.json")
-    cost, new, delta_error = _cost(record.usage) + _cost(impact.usage), [], None
+    cost, new, delta_error, categories = _cost(record.usage) + _cost(impact.usage), [], None, {}
     rules = [{"element": i.element, "change": i.change, "section": i.section}  # graded against rule_sections
              for i in record.items if (i.element or "").startswith("rule:")]  # fmt: skip
     if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):
@@ -232,6 +232,7 @@ def arm_ecvt(
             cost += _cost(exc.usage.as_dict())
         else:
             write_scenarios_jsonl(out / "delta.jsonl", delta)
+            categories = {k: v for k, v in delta.category_counts().items() if v}
             cost += _cost(result.usage.as_dict())
             new = [{"title": s.title, "description": f"{s.rationale} Sends {s.action.method.value} {s.action.path}"
                     f" {json.dumps(s.action.body) if s.action.body else ''}; expects "
@@ -246,6 +247,7 @@ def arm_ecvt(
         "suspect": len(impact.suspect),
         "rules": rules,
         "delta_error": delta_error,
+        "delta_categories": categories,  # M7-T0b: which categories new cases came in
         "model_error": impact.model_error,
     }
 

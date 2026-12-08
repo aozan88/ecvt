@@ -20,6 +20,7 @@ It never sees the benchmark's labelled answers or its labelled new cases.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -37,7 +38,7 @@ from ecvt.graph import Graph
 from ecvt.impact import ImpactRecord
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredResult, structured_call
 from ecvt.openapi_reader import read_openapi
-from ecvt.schema import Scenario, ScenarioSet, ScenarioSetDraft, from_wire
+from ecvt.schema import Scenario, ScenarioSet, ScenarioSetDraft, Traces, from_wire
 from ecvt.untrusted import data_rule, fence
 
 DOC_RULE = data_rule("change_document", "the change as it was communicated")
@@ -209,6 +210,53 @@ def generate_delta(
     ]
     delta = ScenarioSet(
         target=target, spec_title=read_openapi(spec_path).title, model=model, delta_of=record.id,
-        scenarios=with_traces(scenarios, APIAdapter(spec_path).index()),
+        scenarios=with_traces(scenarios, APIAdapter(spec_path).index())
+        + removed_operation_scenarios(record, impact, existing),
     )  # fmt: skip
     return delta, result
+
+
+_PLACEHOLDER = re.compile(r"\{([^}]+)\}")
+
+
+def _same_route(path: str, template: str) -> bool:
+    a, b = path.split("?", 1)[0].strip("/").split("/"), template.strip("/").split("/")
+    return len(a) == len(b) and all(x == y or (x.startswith("{") and y.startswith("{")) for x, y in zip(a, b))
+
+
+def removed_operation_scenarios(record: ChangeRecord, impact: ImpactRecord, existing: list[Scenario]) -> list[Scenario]:
+    """One "no longer served" case per removed operation, written by code (M7-T0b).
+
+    The model cannot call a removed operation (#117: names are checked against the
+    contract after the change), yet "the old path is gone" is a case the change calls
+    for (c2's labelled c2-n4). The request is taken from an invalidated scenario that
+    calls it, with that scenario's setup, so its path parameters are real values and a
+    404 means the route is gone, not a missing record. None when no such scenario has
+    it. Outside the model's count; no model call."""
+    invalidated = {s.id for s in impact.scenarios if s.label == "invalidated"}
+    out: list[Scenario] = []
+    removed = [i.element.split(":", 1)[1] for i in record.items
+               if i.change == "removed" and (i.element or "").startswith("operation:")]  # fmt: skip
+    for name in removed:
+        method, template = name.split(" ", 1)
+        found = next(((s, step) for s in sorted(existing, key=lambda s: s.id) if s.id in invalidated
+                      for step in (*s.setup, s.action, *s.expectation.probes)
+                      if step.method.value == method and _same_route(step.path, template)
+                      and set(_PLACEHOLDER.findall(step.path)) <= {k for st in s.setup for k in (st.save or {})}),
+                     None)  # fmt: skip
+        if found is None:
+            continue
+        source, step = found
+        data = source.model_dump(mode="json", exclude={"traces"})
+        data.update(
+            id=f"{record.id}-r{len(out) + 1:02d}", category="negative", severity="medium", repeat=1, concurrency=1,
+            title=f"Removed {name} is no longer served",
+            rationale=f"The change removes {name}; the old path must not answer as before. "
+                      f"Request and setup from {source.id}.",
+            action={**step.model_dump(mode="json", exclude={"save"}), "name": "call_removed"},
+            expectation={"expected_status": [404, 405, 410],
+                         "expected_behavior": f"{name} is not served after the change.",
+                         "invariants": [], "probes": []},
+        )  # fmt: skip
+        out.append(Scenario.model_validate(data).model_copy(update={"traces": Traces(endpoints=[name])}))
+    return out
