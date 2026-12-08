@@ -195,6 +195,25 @@ def test_every_candidate_must_be_classified_once():
     assert {s.decided_by for s in im.scenarios if s.id in callers} == {"model"}
 
 
+@pytest.mark.parametrize(("document", "paraphrase", "source"), [
+    (lambda: ingest_change(CHANGES / "c6-owner-and-balance-constraints").evidence_text(),
+     "a negative initial balance is refused", "is refused (a negative initial balance"),
+    (lambda: (CHANGES / "c8-history-from-ledger" / "ledger-v2.md").read_text(encoding="utf-8"),
+     "The transaction history is answered from the ledger.", "is answered from the ledger"),
+])  # fmt: skip
+def test_a_paraphrased_quote_is_answered_with_the_closest_verbatim_text(document, paraphrase, source):
+    """M7-T0 (c6 2/10, c8 1/10, measured 2026-12-08): the model paraphrased the document
+    and was told only that the quote is not verbatim, three times. The correction now
+    gives the closest passage, verbatim, so it can be copied; the check is unchanged."""
+    from ecvt.impact import _quote_problem, _quoted
+
+    text = document()
+    why = _quote_problem(paraphrase, text, [])
+    assert why.startswith("not in the change document, verbatim; closest: ")
+    closest = why.split("closest: ", 1)[1][1:-1]
+    assert source in closest and _quoted(closest, text)
+
+
 def test_a_rejected_quote_is_named_in_the_correction():
     """M7-T0 (c6 failed 2/10 with "quote … verbatim, for fz-14"): the error named the
     scenario but not the quote, so neither the model nor the record showed what failed."""

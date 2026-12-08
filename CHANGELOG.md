@@ -16,7 +16,12 @@ All notable changes to ECVT are documented here. Format based on
   cannot send a repeated parameter, so the model drops that case instead of retrying it.
 - **A rejected classification quote is named** (c6 failed 2 of 10 with "quote … verbatim,
   for fz-14"): the error, the correction and `model_error` now show the quote itself,
-  as the link step already did. The cause of c6's failures is measured with it next.
+  as the link step already did.
+- **A paraphrased quote gets the closest passage back** (c6 2/10, c8 1/10, measured
+  2026-12-08 with the quotes named): the model paraphrased the document ("a negative
+  initial balance is refused" for "… is refused (a negative initial balance, …") and,
+  told only "not verbatim", paraphrased again. The correction now gives the document's
+  closest sentence or clause, verbatim, to copy. The check itself is unchanged.
 
 ## [1.3.0] — 2026-12-08
 M6 closes: Change Impact v2 on schema, decision and integration changes. A migration
