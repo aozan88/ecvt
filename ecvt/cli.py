@@ -587,7 +587,7 @@ def write_impact(args: argparse.Namespace) -> int:
                              ownership=ownership_map(), root=Path.cwd())  # fmt: skip
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
-                            model=args.model)  # fmt: skip
+                            model=args.model, selection=args.selection)  # fmt: skip
         if args.knowledge:  # after the model, by code: only ever raises untouched to rerun
             from agents.a09_knowledge.agent import Knowledge, hint_impact
 
@@ -865,6 +865,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--no-model", action="store_true", help="Rules and walk only: the document is not read."
     )
     impact.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For the link and interpret calls.")
+    impact.add_argument("--selection", choices=("model", "hybrid"), default="model",
+                        help="hybrid: the model only filters the walk's candidates, quoting why (M7-T1b).")  # fmt: skip
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
     impact.add_argument("--knowledge", help="a09's knowledge.json: past changes may raise the model's "
                         "untouched to rerun (ADR 0041); this change is left out of it.")  # fmt: skip
