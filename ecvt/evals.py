@@ -718,6 +718,40 @@ def adapt_regression(case: EvalCase, ctx: AdapterContext) -> Invocation:
     return Invocation(text=_render(obj), obj=obj, usage=usage)
 
 
+def adapt_knowledge(case: EvalCase, ctx: AdapterContext) -> Invocation:
+    """a09 on inline past flows and one current impact, by code ($0). The case's
+    `expected` block is never passed on."""
+    from agents.a09_knowledge.agent import Knowledge, apply_hints
+    from ecvt.impact import ImpactRecord
+
+    def flow_parts(flow: dict[str, Any]) -> tuple[dict, dict, dict[str, str]]:
+        change = {"id": flow["change"], "items": [{"element": e, "change": c} for e, c in flow.get("items", {}).items()]}
+        impact = {"change": flow["change"], "kind": flow["kind"], "scenarios": [
+            {**{k: v for k, v in s.items() if k not in ("expect", "outcome", "racy")},
+             "path": [{"type": t} for t in s.get("path", [])]} for s in flow["scenarios"]]}  # fmt: skip
+        return change, impact, {s["id"]: s["expect"] for s in flow["scenarios"]}
+
+    knowledge = Knowledge()
+    for flow in case.input.get("history") or []:
+        change, impact, expect = flow_parts(flow)
+        regression = {"scenarios": [{"id": s["id"], "change": s["outcome"], "racy": s.get("racy", False)}
+                                    for s in flow["scenarios"]]}  # fmt: skip
+        knowledge.observe(change, impact, regression, expect)
+    change, impact, expect = flow_parts(case.input["current"])
+    for s in impact["scenarios"]:
+        s.setdefault("reason", "")
+    record = ImpactRecord.model_validate({"change": impact["change"], "kind": impact["kind"],
+                                          "mode": "rules+model", "scenarios": impact["scenarios"]})  # fmt: skip
+    items = {i["element"]: i["change"] for i in change["items"]}
+    apply_hints(record, items, expect, knowledge, source="eval")
+    obj = {"labels": {s.id: s.label for s in record.scenarios},
+           "decided_by": {s.id: s.decided_by for s in record.scenarios},
+           "quotes": {s.id: s.quote for s in record.scenarios},
+           "hints": {s.id: s.hint for s in record.scenarios if s.hint},
+           "knowledge": record.knowledge}  # fmt: skip
+    return Invocation(text=_render(obj), obj=obj)
+
+
 def adapt_reporting(case: EvalCase, ctx: AdapterContext) -> Invocation:
     """a08 on a benchmark change's prediction flow (built here at $0), with an inline
     replay result when the case gives one. The case's `expected` block is never passed
@@ -776,6 +810,7 @@ ADAPTERS: dict[str, Adapter] = {
     "a06_evaluation": adapt_evaluation,
     "a07_regression": adapt_regression,
     "a08_reporting": adapt_reporting,
+    "a09_knowledge": adapt_knowledge,
 }
 
 

@@ -3,7 +3,10 @@
 > DRAFT — inherits from root `CLAUDE.md`. Full version later.
 
 ## Agent Role (v2.0, M7)
-After each run, capture lessons learned, recurring failure patterns, known issues, and a reusable prompt/test library.
+Learn from past change flows which kinds of link changed a replay, and hint the
+impact mapper — by code, after the model — to re-run what it would have left
+untouched (ADR 0041, M7-T1). No model call, no embedding. The wider library of
+lessons and known issues is not built yet.
 
 ## Scope Boundary
 This agent does ONE job (above). Orchestration, routing, and cross-agent
