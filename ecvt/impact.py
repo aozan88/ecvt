@@ -54,9 +54,9 @@ from ecvt.llm import (
 from ecvt.schema import Scenario
 from ecvt.untrusted import Suspect, data_rule, fence, scan, without_suspects
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1: `decided_by: hint`, `hint`, `knowledge` (a09, ADR 0041)
 Label = Literal["invalidated", "rerun", "ambiguous", "untouched"]
-DecidedBy = Literal["rule", "model", "walk"]
+DecidedBy = Literal["rule", "model", "walk", "hint"]
 CHANGE_SOURCE = "change"
 LINK_TOOL = "link_change"
 CLASSIFY_TOOL = "classify_scenarios"
@@ -117,6 +117,9 @@ class ScenarioImpact(BaseModel):
     elements: list[str] = Field(default_factory=list, description="Change elements it depends on.")
     path: list[dict[str, Any]] = Field(default_factory=list, description="Edges, scenario first.")
     quote: str | None = None
+    hint: dict[str, Any] | None = Field(
+        default=None, description="a09: the past changes that raised an untouched to rerun (ADR 0041)."
+    )
 
 
 class ImpactRecord(BaseModel):
@@ -136,6 +139,9 @@ class ImpactRecord(BaseModel):
         default_factory=list, description="Document lines flagged as written to a model (ADR 0030)."
     )
     scenarios: list[ScenarioImpact] = Field(default_factory=list)
+    knowledge: dict[str, Any] | None = Field(
+        default=None, description="a09's hints: the knowledge read, the change left out, how many applied."
+    )
     model_error: str | None = Field(
         default=None, description="The classification call failed: its candidates keep the walk's `rerun`."
     )

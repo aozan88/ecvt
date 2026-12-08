@@ -1,7 +1,64 @@
 {
-  "_comment": "DRAFT schema stub for knowledge. Iterate in Project 09.",
-  "knowledge_output": {
+  "_comment": "a09 makes no model call (ADR 0041). The shapes it writes: knowledge.json and an impact entry's hint.",
+  "knowledge": {
     "type": "object",
-    "properties": {}
+    "additionalProperties": false,
+    "required": [
+      "schema_version",
+      "sources",
+      "signatures"
+    ],
+    "properties": {
+      "schema_version": {
+        "type": "string"
+      },
+      "sources": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "signatures": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 2,
+            "maxItems": 2
+          }
+        }
+      }
+    }
+  },
+  "hint": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "signature",
+      "seen",
+      "changed",
+      "changes"
+    ],
+    "properties": {
+      "signature": {
+        "type": "string"
+      },
+      "seen": {
+        "type": "integer"
+      },
+      "changed": {
+        "type": "integer"
+      },
+      "changes": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
   }
 }

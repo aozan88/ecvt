@@ -588,6 +588,11 @@ def write_impact(args: argparse.Namespace) -> int:
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model)  # fmt: skip
+        if args.knowledge:  # after the model, by code: only ever raises untouched to rerun
+            from agents.a09_knowledge.agent import Knowledge, hint_impact
+
+            impact = hint_impact(impact, record, read_scenarios_jsonl(args.scenarios),
+                                 Knowledge.read(args.knowledge), source=str(args.knowledge))  # fmt: skip
         flow = bool(args.before_url or args.after_url)
         if flow and not (args.before_url and args.after_url):
             raise ValueError("--before-url and --after-url go together")
@@ -609,6 +614,23 @@ def write_impact(args: argparse.Namespace) -> int:
     except (StageError, GraphError, OSError, ValueError, KeyError) as exc:
         print(f"Could not map the impact: {exc}", file=sys.stderr)
         return 1
+    return 0
+
+
+def write_knowledge(args: argparse.Namespace) -> int:
+    """`ecvt knowledge`: a09's signature statistics from past change flows ($0)."""
+    from agents.a09_knowledge.agent import learn
+
+    flows: list[Path] = []
+    for given in map(Path, args.flows):
+        flows += [given] if (given / "impact.json").is_file() else sorted(p.parent for p in given.glob("*/regression.json"))
+    knowledge = learn(flows)
+    if not knowledge.sources:
+        print("No change flow with a replay (impact.json + regression.json) among the folders given.", file=sys.stderr)
+        return 1
+    out = knowledge.write(args.out)
+    print(f"{out}: {len(knowledge.signatures)} signatures from {len(knowledge.changes)} changes "
+          f"({len(knowledge.sources)} flows)")  # fmt: skip
     return 0
 
 
@@ -844,6 +866,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     impact.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For the link and interpret calls.")
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
+    impact.add_argument("--knowledge", help="a09's knowledge.json: past changes may raise the model's "
+                        "untouched to rerun (ADR 0041); this change is left out of it.")  # fmt: skip
     flow = impact.add_argument_group(
         "whole flow (M5-T6)", "with both URLs: route, replay the set on both versions, a07's diff"
     )
@@ -867,6 +891,13 @@ def build_parser() -> argparse.ArgumentParser:
     regression.add_argument("--fail-on-alarm", action="store_true", help="Exit 2 if anything newly fails.")
     regression.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
     regression.add_argument("-o", "--out", help="Default: <after>/regression.json.")
+
+    knowledge = sub.add_parser(
+        "knowledge", help="Learn from past change flows which links changed a replay (a09, M7-T1)."
+    )
+    knowledge.add_argument("flows", nargs="+", help="Change flow folders (with regression.json), or "
+                           "folders holding them (runs/).")  # fmt: skip
+    knowledge.add_argument("-o", "--out", default="runs/knowledge.json", help="Where to write it.")
 
     route = sub.add_parser(
         "route", help="Route a change: rerun_only, generate_delta or ask_human (M5-T4a)."
@@ -1004,6 +1035,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "route":
         return write_route(args)
+
+    if args.command == "knowledge":
+        return write_knowledge(args)
 
     if args.command == "delta":
         return write_delta(args)

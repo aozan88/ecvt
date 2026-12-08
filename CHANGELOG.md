@@ -6,6 +6,13 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- a09 Knowledge (M7-T1, ADR 0041 — Proposed): `ecvt knowledge <flows>` learns, per link
+  signature (change kind | item changes | path edge types | expectation), how often a
+  past replay changed (a07's `regression.json`; ground truth is never read).
+  `ecvt impact --knowledge` raises the model's `untouched` to `rerun`
+  (`decided_by: hint`) when ≥ 3 observations from ≥ 2 other changes changed in ≥ 50 %;
+  the mapped change is left out, nothing is lowered, quotes are kept. Impact schema
+  1.1. Eval: 16 python-check cases, 16/16 ($0).
 - `owner` / `department` on graph nodes (M7-T3a, ADR 0042 — Proposed; graph schema
   1.2): optional lists, each value with its source and confidence. Explicit from an
   ownership map (`ownership.map` / `ecvt graph --ownership`), the contract's
