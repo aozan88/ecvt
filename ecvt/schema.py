@@ -436,7 +436,8 @@ def _wire_map(value: Any, where: str) -> Any:
     names = [i["name"] for i in value]
     dupes = sorted({n for n in names if names.count(n) > 1})
     if dupes:
-        raise WireError(f"{where}: the same name appears twice: {', '.join(dupes)}")
+        raise WireError(f"{where}: the same name appears twice: {', '.join(dupes)}; each name is "
+                        "sent once, so a scenario cannot send a repeated parameter or header")
     return {i["name"]: i["value"] for i in value} or None
 
 

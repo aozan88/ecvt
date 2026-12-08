@@ -34,6 +34,7 @@ as data, and lines `ecvt.untrusted.scan` flags as written to a model are listed 
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Literal
@@ -173,9 +174,29 @@ def _quoted(quote: str, document: str) -> bool:
     return bool(q) and q in _norm(document)
 
 
+def _words(text: str) -> set[str]:
+    return set(re.findall(r"\w+", text.lower()))
+
+
+def _closest(quote: str, document: str, limit: int = 300) -> str | None:
+    """The document's sentence or clause sharing most words with a quote that is not in
+    it, verbatim, so a correction can show what to copy. Measured 2026-12-08: the model
+    paraphrased ("a negative initial balance is refused" for "… is refused (a negative
+    initial balance, …") and, told only "not verbatim", paraphrased again."""
+    want = _words(quote)
+    passages = [p for p in re.split(r"(?<=[.;:!?])\s+|\n\s*\n", " ".join(document.split())) if _words(p)]
+    if not want or not passages:
+        return None
+    best = max(passages, key=lambda p: (len(want & _words(p)), -len(p)))
+    if not want & _words(best):
+        return None
+    return best if len(best) <= limit else best[:limit].rsplit(" ", 1)[0]
+
+
 def _quote_problem(quote: str, document: str, suspects: list[Suspect]) -> str | None:
     if not _quoted(quote, document):
-        return "not in the change document, verbatim"
+        closest = _closest(quote, document)
+        return "not in the change document, verbatim" + (f"; closest: {closest!r}" if closest else "")
     if suspects and not _quoted(quote, without_suspects(document, suspects)):
         return "from a line addressed to a model, not a statement about the system"
     return None
@@ -425,7 +446,7 @@ def _classify(
         if sorted(got) != ids:
             missing, extra = sorted(set(ids) - set(got)), sorted({i for i in got if got.count(i) > 1})
             problems.append(f"classify each candidate exactly once (missing {missing}, repeated {extra})")
-        bad = [f"{x['id']} ({why})" for x in data["scenarios"]
+        bad = [f"{x['id']}: {x['quote']!r} ({why})" for x in data["scenarios"]
                if x["class"] != "untouched" and (why := _quote_problem(x["quote"], record.evidence_text(), suspects))]  # fmt: skip
         if bad:
             problems.append(f"quote the change itself, verbatim, for {', '.join(bad)}")

@@ -71,6 +71,20 @@ def focus_names(focus: list[str], impact: ImpactRecord) -> set[str]:
     return names
 
 
+def callable_names(focus: list[str], impact: ImpactRecord, contract: Graph) -> set[str]:
+    """The focus names a request can still reach: those on the contract after the change.
+    A removed operation or field stays in the focus as what changed, but no request can
+    call it, and the trace check reads the contract after (c2 failed 9 of 10 on this)."""
+    on_contract = {nid.split(":", 1)[1] for nid in contract.nodes}
+    return focus_names(focus, impact) & on_contract
+
+
+def _after(spec_path: str | Path) -> Graph:
+    contract = Graph("after")
+    APIAdapter(spec_path).emit(contract)
+    return contract
+
+
 def _touches(scenario: Scenario, names: set[str]) -> bool:
     t = scenario.traces
     return t is not None and bool(names & set(t.endpoints + t.fields + t.entities))
@@ -102,9 +116,8 @@ def build_delta_prompt(
     existing: list[Scenario], focus: list[str], count: int,
 ) -> str:  # fmt: skip
     digest = read_openapi(spec_path)
-    contract = Graph("after")
-    APIAdapter(spec_path).emit(contract)
-    names = focus_names(focus, impact)
+    contract = _after(spec_path)
+    names = callable_names(focus, impact, contract)
     labels = {s.id: s for s in impact.scenarios}
     index = APIAdapter(spec_path).index()
     covered, replaced = [], []
@@ -181,7 +194,7 @@ def generate_delta(
         raise ValueError(f"count must be {MIN_DELTA_COUNT}–{MAX_DELTA_COUNT}, got {count}")
     if not focus:
         raise ValueError("a delta needs at least one focus element (route.json delta_focus)")
-    names = focus_names(focus, impact)
+    names = callable_names(focus, impact, _after(spec_path))
     result = structured_call(
         system=load_system_prompt(),
         user=build_delta_prompt(target=target, spec_path=spec_path, record=record, impact=impact,

@@ -5,6 +5,30 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-08
+Patch for the failures M6 carried: a03's delta on c2 and the impact classification on
+c6 and c8. Each cause was found from the recorded error text, not guessed. Verified on
+`change_benchmark.py --arm ecvt`, n = 10 (2026-12-08): c2 `delta_error` 9/10 → 0/10 and
+1/10 (two runs), c6 `model_error` 2/10 → 0/10, c8 1/10 → 0/10; every answer `ok`.
+
+### Fixed
+- **a03's delta on a removed operation** (c2 failed 9 of 10): the focus held the removed
+  operation, and both the prompt and the correction told the model to call it, while
+  the trace check reads the contract after the change, where it no longer exists. The
+  model could not satisfy the instruction. Only focus names still on the contract are
+  now offered and checked (`callable_names`); the removed one stays in the focus list
+  as what changed. The other c2 failure (2 of 9): a repeated `account_id` query was
+  refused with "the same name appears twice" only; the error now says a scenario
+  cannot send a repeated parameter, so the model drops that case instead of retrying it.
+- **A rejected classification quote is named** (c6 failed 2 of 10 with "quote … verbatim,
+  for fz-14"): the error, the correction and `model_error` now show the quote itself,
+  as the link step already did.
+- **A paraphrased quote gets the closest passage back** (c6 2/10, c8 1/10, measured
+  2026-12-08 with the quotes named): the model paraphrased the document ("a negative
+  initial balance is refused" for "… is refused (a negative initial balance, …") and,
+  told only "not verbatim", paraphrased again. The correction now gives the document's
+  closest sentence or clause, verbatim, to copy. The check itself is unchanged.
+
 ## [1.3.0] — 2026-12-08
 M6 closes: Change Impact v2 on schema, decision and integration changes. A migration
 diff (#97) and a changed decision or integration document (#99, #105) become typed

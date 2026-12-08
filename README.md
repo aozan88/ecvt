@@ -74,7 +74,7 @@ Domain-agnostic, plugin-based. See [docs/02-architecture](docs/02-architecture/a
 
 ## Status
 
-**v1.3.0 — M0–M6 closed.** Seven of nine roles run: Manager (01), Domain Intelligence
+**v1.3.1 — M0–M6 closed.** Seven of nine roles run: Manager (01), Domain Intelligence
 (02), Scenario Generator (03), Execution (05), Evaluation (06), Regression (07) and
 Reporting (08), behind a plugin layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores
 rules, every run writes Dev + Business reports and can be traced to any OpenTelemetry
@@ -97,7 +97,8 @@ to G6-1b.
 M6 extends it to **schema, decision and integration changes**, and replays seven real
 changes of a private system (only aggregate rates published,
 [ikys-replay](docs/09-evaluation/ikys-replay.md)): selection P 0.582 / R 0.707 with the
-model, P 0.379 / R 1.0 for the model-free walk. a03's delta still fails on c2 (M7).
+model, P 0.379 / R 1.0 for the model-free walk. The delta and classification
+failures G6-1b left were fixed in 1.3.1 (n = 10: c2 0–1, c6 0, c8 0 failed runs).
 
 Gate G4 (2026-11-29, wallet-api, 10 runs each, judge-graded):
 

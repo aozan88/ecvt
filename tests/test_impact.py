@@ -195,6 +195,37 @@ def test_every_candidate_must_be_classified_once():
     assert {s.decided_by for s in im.scenarios if s.id in callers} == {"model"}
 
 
+@pytest.mark.parametrize(("document", "paraphrase", "source"), [
+    (lambda: ingest_change(CHANGES / "c6-owner-and-balance-constraints").evidence_text(),
+     "a negative initial balance is refused", "is refused (a negative initial balance"),
+    (lambda: (CHANGES / "c8-history-from-ledger" / "ledger-v2.md").read_text(encoding="utf-8"),
+     "The transaction history is answered from the ledger.", "is answered from the ledger"),
+])  # fmt: skip
+def test_a_paraphrased_quote_is_answered_with_the_closest_verbatim_text(document, paraphrase, source):
+    """M7-T0 (c6 2/10, c8 1/10, measured 2026-12-08): the model paraphrased the document
+    and was told only that the quote is not verbatim, three times. The correction now
+    gives the closest passage, verbatim, so it can be copied; the check is unchanged."""
+    from ecvt.impact import _quote_problem, _quoted
+
+    text = document()
+    why = _quote_problem(paraphrase, text, [])
+    assert why.startswith("not in the change document, verbatim; closest: ")
+    closest = why.split("closest: ", 1)[1][1:-1]
+    assert source in closest and _quoted(closest, text)
+
+
+def test_a_rejected_quote_is_named_in_the_correction():
+    """M7-T0 (c6 failed 2/10 with "quote … verbatim, for fz-14"): the error named the
+    scenario but not the quote, so neither the model nor the record showed what failed."""
+    callers = _transfer_callers()
+    bad = _rows(callers, {callers[0]: ("rerun", "VARCHAR(32)")})
+    good = _rows(callers, {callers[0]: ("rerun", "takes a new optional body field")})
+    client = FakeClient([_classify(bad), _classify(good)])
+    _map("c1-idempotency-key", client)
+    correction = str(client.messages.calls[1]["messages"][-1]["content"])
+    assert f"{callers[0]}: 'VARCHAR(32)' (not in the change document, verbatim)" in correction
+
+
 def test_a_failed_classification_keeps_the_walks_answer():
     """G6-1b: c8 failed 3 of 10 in classify_scenarios and lost its whole answer.
     Now the candidates keep `rerun`, the failure is recorded, and its cost counts."""
