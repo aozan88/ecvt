@@ -232,3 +232,15 @@ def test_strict_schema_refuses_an_object_that_could_only_be_empty():
                                                                  "minimum": 1, "default": 1}}})
     assert closed == {"type": "object", "additionalProperties": False, "required": ["n"],
                       "properties": {"n": {"type": "integer", "description": "(minimum: 1)"}}}
+
+
+def test_a_repeated_query_name_says_it_cannot_be_sent():
+    """M7-T0 (c2, 2 of 9 failures): a03 tried a repeated `account_id` and was told only
+    that the name appears twice, so it kept trying the same case."""
+    from ecvt.schema import WireError, _wire_map
+
+    with pytest.raises(WireError) as exc:
+        _wire_map([{"name": "account_id", "value": "a"}, {"name": "account_id", "value": "b"}], "action.query")
+    message = str(exc.value)
+    assert "the same name appears twice: account_id" in message
+    assert "each name is sent once" in message

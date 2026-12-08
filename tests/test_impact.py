@@ -195,6 +195,18 @@ def test_every_candidate_must_be_classified_once():
     assert {s.decided_by for s in im.scenarios if s.id in callers} == {"model"}
 
 
+def test_a_rejected_quote_is_named_in_the_correction():
+    """M7-T0 (c6 failed 2/10 with "quote … verbatim, for fz-14"): the error named the
+    scenario but not the quote, so neither the model nor the record showed what failed."""
+    callers = _transfer_callers()
+    bad = _rows(callers, {callers[0]: ("rerun", "VARCHAR(32)")})
+    good = _rows(callers, {callers[0]: ("rerun", "takes a new optional body field")})
+    client = FakeClient([_classify(bad), _classify(good)])
+    _map("c1-idempotency-key", client)
+    correction = str(client.messages.calls[1]["messages"][-1]["content"])
+    assert f"{callers[0]}: 'VARCHAR(32)' (not in the change document, verbatim)" in correction
+
+
 def test_a_failed_classification_keeps_the_walks_answer():
     """G6-1b: c8 failed 3 of 10 in classify_scenarios and lost its whole answer.
     Now the candidates keep `rerun`, the failure is recorded, and its cost counts."""
