@@ -132,7 +132,7 @@ Kapı G6
 
 ## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara
 
-- [ ] M7-T0 M6'dan taşınan: a03 delta c2'de 9/10 hata (seçim korunuyor, yeni case üretilmiyor); c6 `classify_scenarios` 2/10 (walk'un cevabı kalıyor); M5-T4a router kıyası n ≥ 10 (ücretli) · #PRNUM
+- [ ] M7-T0 M6'dan taşınan: a03 delta c2'de 9/10 hata (seçim korunuyor, yeni case üretilmiyor); c6 `classify_scenarios` 2/10 (walk'un cevabı kalıyor); M5-T4a router kıyası n ≥ 10 (ücretli) · #116
 - [ ] M7-T1 a09 Knowledge: izlenebilirlik hafızası, geçmiş değişikliklerden öğrenilmiş etki örüntüleri → impact mapper'a ipucu (bayrakla)
 - [ ] M7-T2 Knowledge ölçümü: ipuçlu ve ipuçsuz impact mapper, 5'er koşu
 - [ ] M7-T3 Sürekli doğrulama: `impact-on-pr.yml` (PR diff → etki listesi PR yorumu + yalnız etkilenen senaryoları koş; yorumdan akış görünümüne link) + main üzerinde zamanlanmış koşu
