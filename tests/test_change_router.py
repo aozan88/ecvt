@@ -119,6 +119,21 @@ def test_manager_answers_are_checked(bad, message):
     assert message in str(client.messages.calls[1]["messages"][-1]["content"])
 
 
+def test_manager_cannot_focus_only_on_a_removed_element():
+    """M7-T0 (Project 01): the focus enum offers c2's removed operation. Chosen alone it
+    leaves a03 nothing callable (#117), and its focus check would pass silently."""
+    from agents.a01_manager.change_router import load_router_prompt
+
+    removed, added = "operation:GET /accounts/{account_id}/transactions", "operation:GET /transactions"
+    record, impact = _walk("c2-history-endpoint")
+    client = FakeClient([_route("generate_delta", focus=[removed]), _route("generate_delta", focus=[removed, added])])
+    d = route_change(record, impact, router="manager", client=client)
+    assert d.delta_focus == [removed, added] and d.usage["calls"] == 2
+    correction = str(client.messages.calls[1]["messages"][-1]["content"])
+    assert "removed" in correction and added in correction
+    assert "a `removed` item in the typed diff is never callable" in " ".join(load_router_prompt().split())
+
+
 def test_router_input_lists_reached_scenarios_only():
     record, impact = _walk("c2-history-endpoint")
     text = render_router_input(record, impact)
@@ -164,10 +179,29 @@ def test_benchmark_offline_run(tmp_path, capsys):
     assert bench.main(["--runs", "1", "--no-model", "--label", "t", "--out-dir", str(tmp_path)]) == 0
     assert "rules: 3/5 median" in capsys.readouterr().out
     assert (tmp_path / "t" / "run-01" / "route-rules-c2-history-endpoint.json").exists()
-    rows = [[{"change": "c1", "router": r, "correct": ok, "impact_cost_usd": 0.1, "router_cost_usd": 0.01}
-             for r, ok in (("rules", False), ("manager", True))]]  # fmt: skip
+    rows = [[{"change": c, "router": r, "route": route, "expected": want, "correct": route == want,
+              "impact_cost_usd": 0.1, "router_cost_usd": 0.01}
+             for c, want in (("c1", "generate_delta"), ("c3", "ask_human"))
+             for r, route in (("rules", "rerun_only"), ("manager", want))]]  # fmt: skip
     summary = bench.summarize(rows, ["rules", "manager"])
-    assert summary["manager_wins"] is True and summary["impact_cost_usd"] == 0.1
+    assert summary["manager_wins"] is True and summary["impact_cost_usd"] == 0.2
+
+
+def test_the_manager_must_also_beat_always_generate_delta():
+    """M7-T0 (Project 01): no labelled change expects rerun_only, so a router that always
+    says generate_delta scores 7 of 8. The manager has to beat it as well as the rules,
+    and per-class accuracy shows whether the one ask_human (c3) was found."""
+    bench = _bench()
+    rows = [[{"change": c, "router": r, "route": route, "expected": want, "correct": route == want,
+              "impact_cost_usd": 0.0, "router_cost_usd": 0.0}
+             for c, want in (("c1", "generate_delta"), ("c3", "ask_human"))
+             for r, route in (("rules", "ask_human"), ("manager", "generate_delta"))]]  # fmt: skip
+    summary = bench.summarize(rows, ["rules", "manager"])
+    constant = summary["routers"]["always_generate_delta"]
+    assert constant["mean"] == 1 and summary["routers"]["manager"]["mean"] == 1
+    assert summary["manager_wins"] is False
+    assert summary["routers"]["manager"]["by_expected"] == {"ask_human": [0, 1], "generate_delta": [1, 1]}
+    assert summary["routers"]["rules"]["by_expected"] == {"ask_human": [1, 1], "generate_delta": [0, 1]}
 
 
 def test_benchmark_offline_run_on_set_v2(tmp_path, capsys):
@@ -180,4 +214,14 @@ def test_benchmark_offline_run_on_set_v2(tmp_path, capsys):
     assert routes["route-rules-c6-owner-and-balance-constraints.json"] == "generate_delta"
     assert routes["route-rules-c7-transfer-amount-bounds.json"] == "generate_delta"
     assert routes["route-rules-c8-history-from-ledger.json"] == "generate_delta"
+    bench.SET = "v1"
+
+
+def test_set_all_reports_v1_and_v2_apart(tmp_path, capsys):
+    bench = _bench()
+    assert bench.main(["--runs", "1", "--no-model", "--set", "all", "--label", "t", "--out-dir", str(tmp_path)]) == 0
+    summary = json.loads((tmp_path / "t" / "summary.json").read_text())
+    assert set(summary["by_set"]) == {"v1", "v2"}
+    assert summary["by_set"]["v1"]["rules"]["of"] == 5 and summary["by_set"]["v2"]["rules"]["of"] == 3
+    assert "this benchmark's 8 changes" in capsys.readouterr().out
     bench.SET = "v1"
