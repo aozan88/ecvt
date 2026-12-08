@@ -74,9 +74,9 @@ Domain-agnostic, plugin-based. See [docs/02-architecture](docs/02-architecture/a
 
 ## Status
 
-**v1.2.0 — M0–M5 closed.** Six of nine roles run: Manager (01), Domain Intelligence
-(02), Scenario Generator (03), Execution (05), Evaluation (06) and Regression (07),
-behind a plugin layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores
+**v1.3.0 — M0–M6 closed.** Seven of nine roles run: Manager (01), Domain Intelligence
+(02), Scenario Generator (03), Execution (05), Evaluation (06), Regression (07) and
+Reporting (08), behind a plugin layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores
 rules, every run writes Dev + Business reports and can be traced to any OpenTelemetry
 backend, and `ecvt serve` gives a browser UI and the n8n trigger.
 
@@ -93,6 +93,11 @@ and after. On five labelled changes, n = 10
 
 Gate G5 is not all green: a03's delta fails on c2 in 6 of 10 runs; that check moves
 to G6-1b.
+
+M6 extends it to **schema, decision and integration changes**, and replays seven real
+changes of a private system (only aggregate rates published,
+[ikys-replay](docs/09-evaluation/ikys-replay.md)): selection P 0.582 / R 0.707 with the
+model, P 0.379 / R 1.0 for the model-free walk. a03's delta still fails on c2 (M7).
 
 Gate G4 (2026-11-29, wallet-api, 10 runs each, judge-graded):
 
