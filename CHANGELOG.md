@@ -6,6 +6,15 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- Continuous validation on PRs (M7-T3): `.github/workflows/impact-on-pr.yml` and
+  `scripts/pr_impact.py`. On a PR that touches `examples/wallet-api/`, the contract,
+  settings and schema at the base commit are diffed against the head, the walk maps the
+  impact ($0), only the `rerun` scenarios are replayed on the head (rules only, $0), and
+  one comment is kept up to date (job summary for forks). The `impact:model` label adds
+  the model under a budget cap (`ECVT_PR_MAX_USD`, $0.25); `impact:delta` or
+  `ECVT_PR_DELTA=1` adds a03's new cases, cached by the typed diff's hash. The event is
+  `pull_request`; steps that name a secret require a same-repository PR, and a test holds
+  the workflow to that. A scheduled run replays the frozen set on main.
 - a09 Knowledge (M7-T1, ADR 0041 — Proposed): `ecvt knowledge <flows>` learns, per link
   signature (change kind | item changes | path edge types | expectation), how often a
   past replay changed (a07's `regression.json`; ground truth is never read).

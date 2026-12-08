@@ -1,0 +1,297 @@
+#!/usr/bin/env python3
+"""Continuous validation on a pull request (M7-T3): what a PR changes in a target's
+contract, settings or schema, which existing scenarios that reaches, and how those
+scenarios fare on the PR's head. Run by `.github/workflows/impact-on-pr.yml`.
+
+    python scripts/pr_impact.py prepare --base <sha> --title-file T --body-file B --out runs/pr
+    python scripts/pr_impact.py delta --out runs/pr --cache .ecvt-delta      # label / setting only
+    python scripts/pr_impact.py finish --out runs/pr                          # after the replays
+    python scripts/pr_impact.py summary --run runs/main                       # scheduled run on main
+
+`prepare` diffs the target's `openapi.json`, `config.yaml` and `schema.sql` at the base
+commit against the working tree into a change folder (`<out>/change/`), maps the impact
+and writes the scenarios to replay (`rerun.jsonl`: the `rerun` ones — `invalidated`
+ones are listed for rewriting, not replayed). The walk is the default and costs $0;
+`--model` (label `impact:model`) adds the model's link and classify calls, under
+`--max-usd`. The PR's title and body are the change document: outside text, fenced
+for the model as every change document is (ADR 0030).
+
+`delta` (label `impact:delta`, or the `ECVT_PR_DELTA` repository variable) asks a03 for
+new cases. It is keyed by a hash of the typed diff (`delta_hash` in `state.json`): a
+cached `<cache>/<hash>.jsonl` is reused, so pushing commits that leave the contract
+alone generates nothing new.
+
+Everything lands in `<out>/comment.md` (one comment per PR, marked
+`<!-- ecvt-impact -->`) and `<out>/state.json`.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+REPO_ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO_ROOT))
+
+MARKER = "<!-- ecvt-impact -->"
+TARGET = "examples/wallet-api"
+SCENARIOS = "examples/wallet-api/scenarios/frozen-v1.jsonl"
+SIDES = (("contract", "openapi.json"), ("config", "config.yaml"), ("schema", "schema.sql"))
+KIND = {"contract": "api", "config": "config", "schema": "schema"}
+SHOWN = 12  # scenarios listed per class in the comment
+
+
+def _git_show(base: str, path: str) -> bytes | None:
+    done = subprocess.run(["git", "show", f"{base}:{path}"], cwd=REPO_ROOT, capture_output=True, check=False)
+    return done.stdout if done.returncode == 0 else None
+
+
+def change_folder(base: str, target: str, title: str, body: str, out: Path, *, document_only: bool = False) -> Path | None:
+    """A change folder for what the PR changes in the target, or None when it changes
+    none of its contract, settings or schema (and `document_only` is off)."""
+    folder = out / "change"
+    data: dict[str, Any] = {"id": "pr", "title": title or "pull request",
+                            "document": (title + "\n\n" + body).strip() + "\n"}  # fmt: skip
+    for side, name in SIDES:
+        after = REPO_ROOT / target / name
+        before = _git_show(base, f"{target}/{name}")
+        if before is None or not after.is_file() or before == after.read_bytes():
+            continue
+        (folder / "before").mkdir(parents=True, exist_ok=True)
+        (folder / "before" / name).write_bytes(before)
+        data[side] = {"before": f"before/{name}", "after": str(after)}
+        data.setdefault("kind", KIND[side])
+    if "kind" not in data:
+        if not document_only:
+            return None
+        data["kind"] = "business_rule"  # only the PR text: the model links it, or nothing is reached
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "change.yaml").write_text(yaml.safe_dump(data, sort_keys=False, allow_unicode=True), encoding="utf-8")
+    return folder
+
+
+def delta_hash(record: Any) -> str:
+    items = [i.model_dump(mode="json", exclude={"rationale", "quote"}) for i in record.items]
+    return hashlib.sha256(json.dumps(items, sort_keys=True).encode()).hexdigest()[:16]
+
+
+def _state(out: Path) -> dict[str, Any]:
+    path = out / "state.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
+
+
+def _save(out: Path, state: dict[str, Any]) -> None:
+    (out / "state.json").write_text(json.dumps(state, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+
+
+def prepare(args: argparse.Namespace) -> int:
+    from ecvt.adapters import graph_before
+    from ecvt.changes import ingest_change
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl
+
+    out = Path(args.out)
+    out.mkdir(parents=True, exist_ok=True)
+    body = Path(args.body_file).read_text(encoding="utf-8") if args.body_file else ""
+    title = Path(args.title_file).read_text(encoding="utf-8").strip() if args.title_file else args.title
+    folder = change_folder(args.base, args.target, title, body, out, document_only=args.model and bool(body))
+    state: dict[str, Any] = {"target": args.target, "model": args.model, "max_usd": args.max_usd, "spent_usd": 0.0}
+    if folder is None:
+        state["changed"] = False
+        _save(out, state)
+        (out / "comment.md").write_text(render(state, None, None), encoding="utf-8")
+        print("no change to the target's contract, settings or schema")
+        return 0
+    record = ingest_change(folder, root=REPO_ROOT)
+    scenarios = read_scenarios_jsonl(REPO_ROOT / args.scenarios)
+    graph = graph_before(record, spec=REPO_ROOT / args.target / "openapi.json",
+                         scenarios=REPO_ROOT / args.scenarios, root=REPO_ROOT)  # fmt: skip
+    impact = map_impact(record, graph, scenarios, change_file=folder / "change.yaml", use_model=args.model)
+    if args.knowledge and Path(args.knowledge).is_file():
+        from agents.a09_knowledge.agent import Knowledge, hint_impact
+
+        impact = hint_impact(impact, record, scenarios, Knowledge.read(args.knowledge), source=args.knowledge)
+    impact.write(out / "impact.json")
+    record.write(out / "change.json")
+    rerun = set(impact.ids("rerun"))
+    (out / "rerun.jsonl").write_text("".join(s.model_dump_json(exclude_none=True) + "\n"
+                                             for s in scenarios if s.id in rerun), encoding="utf-8")  # fmt: skip
+    state.update(changed=True, kind=record.kind, diffed=record.diffed, items=len(record.items),
+                 counts=impact.counts(), rerun=sorted(rerun), delta_hash=delta_hash(record),
+                 spent_usd=round(float((impact.usage or {}).get("cost_usd") or 0.0), 6),
+                 unreached=impact.unreached, model_error=impact.model_error)  # fmt: skip
+    _save(out, state)
+    (out / "comment.md").write_text(render(state, impact, None), encoding="utf-8")
+    print(f"{out}: {impact.counts()}; replay {len(rerun)}; delta key {state['delta_hash']}")
+    return 0
+
+
+def delta(args: argparse.Namespace) -> int:
+    from agents.a03_scenario_generator.delta import generate_delta
+    from ecvt.changes import ChangeRecord
+    from ecvt.impact import ImpactRecord
+    from ecvt.llm import StructuredCallError
+    from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
+
+    out, cache = Path(args.out), Path(args.cache)
+    state = _state(out)
+    if not state.get("changed") or not state.get("delta_hash"):
+        print("no change, no delta")
+        return 0
+    cached = cache / f"{state['delta_hash']}.jsonl"
+    if cached.is_file():
+        (out / "delta.jsonl").write_bytes(cached.read_bytes())
+        state["delta"] = {"from": "cache", "count": sum(1 for line in cached.read_text().splitlines() if line.strip())}
+    elif state["spent_usd"] >= state["max_usd"]:
+        state["delta"] = {"from": "skipped", "reason": f"the ${state['max_usd']} cap is spent"}
+    else:
+        record = ChangeRecord.model_validate_json((out / "change.json").read_text(encoding="utf-8"))
+        impact = ImpactRecord.model_validate_json((out / "impact.json").read_text(encoding="utf-8"))
+        from agents.a01_manager.change_router import _focus_candidates
+
+        try:
+            made, result = generate_delta(spec_path=REPO_ROOT / state["target"] / "openapi.json",
+                                          target=state["target"], record=record, impact=impact,
+                                          existing=read_scenarios_jsonl(REPO_ROOT / args.scenarios),
+                                          focus=_focus_candidates(record, impact), count=args.count)  # fmt: skip
+        except StructuredCallError as exc:
+            state["spent_usd"] = round(state["spent_usd"] + float(exc.usage.as_dict().get("cost_usd") or 0), 6)
+            state["delta"] = {"from": "failed", "reason": exc.explain("generate_delta")[:300]}
+        else:
+            cache.mkdir(parents=True, exist_ok=True)
+            write_scenarios_jsonl(cached, made)
+            (out / "delta.jsonl").write_bytes(cached.read_bytes())
+            state["spent_usd"] = round(state["spent_usd"] + float(result.usage.as_dict().get("cost_usd") or 0), 6)
+            state["delta"] = {"from": "generated", "count": len(made.scenarios)}
+    _save(out, state)
+    print(f"delta: {state['delta']}")
+    return 0
+
+
+def _verdicts(run_dir: Path) -> dict[str, str]:
+    from ecvt.scoring import read_scores_jsonl
+
+    path = run_dir / "scores.jsonl"
+    return {s.scenario_id: s.verdict.value if hasattr(s.verdict, "value") else str(s.verdict)
+            for s in read_scores_jsonl(path)} if path.is_file() else {}  # fmt: skip
+
+
+def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]] | None) -> str:
+    """The PR comment, in Markdown. No PR text is echoed back."""
+    lines = [MARKER, f"### ECVT change impact — `{state.get('target', TARGET)}`", ""]
+    if not state.get("changed"):
+        lines += ["This PR changes none of the target's contract, settings or schema; no scenario is selected.",
+                  "", _footer(state)]  # fmt: skip
+        return "\n".join(lines) + "\n"
+    mode = "rules + model" if state.get("model") else "rules + walk, no model"
+    cost = f"${state['spent_usd']:.4f} of the ${state['max_usd']} cap" if state.get("model") else "$0"
+    changed = ", ".join(state["diffed"]) or "the PR text only"
+    lines += [f"**Changed:** {changed} — {state['items']} typed item(s) · **mode:** {mode} · **cost:** {cost}", ""]
+    counts = state["counts"]
+    lines += ["| invalidated | rerun | ambiguous | untouched |", "|---|---|---|---|",
+              f"| {counts['invalidated']} | {counts['rerun']} | {counts['ambiguous']} | {counts['untouched']} |", ""]  # fmt: skip
+    if state.get("unreached"):
+        why = "" if state.get("model") else " — a setting or rule names no operation until the model links it"
+        lines += [f"**Reached by no scenario:** {', '.join(f'`{u}`' for u in state['unreached'])}{why}", ""]
+    if state.get("model_error"):
+        lines += [f"> The model's classification failed; the walk's answer stands ({state['model_error'][:160]}).", ""]
+    by_id = {s.id: s for s in impact.scenarios} if impact is not None else {}
+    after = (replays or {}).get("after", {})
+    for label, intro in (("invalidated", "**Invalidated** — rewrite before trusting them:"),
+                         ("rerun", "**Re-run on this PR's head:**"), ("ambiguous", "**Ambiguous** — a person decides:")):
+        ids = [s for s, e in by_id.items() if e.label == label]
+        if not ids:
+            continue
+        lines.append(intro)
+        for sid in ids[:SHOWN]:
+            verdict = f" — **{after[sid]}**" if sid in after else ""
+            lines.append(f"- `{sid}`{verdict} ({by_id[sid].decided_by}): {by_id[sid].reason}")
+        if len(ids) > SHOWN:
+            lines.append(f"- … and {len(ids) - SHOWN} more (artifact `impact.json`)")
+        lines.append("")
+    if after:
+        tally = {v: sum(1 for x in after.values() if x == v) for v in sorted(set(after.values()))}
+        lines += ["**Replay:** " + ", ".join(f"{n} {v}" for v, n in tally.items()), ""]
+    d = state.get("delta")
+    if d:
+        new = (replays or {}).get("delta", {})
+        tally = ", ".join(f"{sum(1 for x in new.values() if x == v)} {v}" for v in sorted(set(new.values())))
+        reason = f" — {d['reason']}" if d.get("reason") else ""
+        ran = f"; on the head: {tally}" if tally else ""
+        lines += [f"**New cases (a03 delta):** {d.get('count', 0)} ({d['from']}){reason}{ran}", ""]
+    lines.append(_footer(state))
+    return "\n".join(lines) + "\n"
+
+
+def _footer(state: dict[str, Any]) -> str:
+    hint = "" if state.get("model") else " Label `impact:model` to let the model read the PR text (budget-capped)."
+    return f"<sub>ECVT M7-T3 · walk by default.{hint} Artifacts: `impact.json`, `state.json`.</sub>"
+
+
+def finish(args: argparse.Namespace) -> int:
+    from ecvt.impact import ImpactRecord
+
+    out = Path(args.out)
+    state = _state(out)
+    impact = None
+    if (out / "impact.json").is_file():
+        impact = ImpactRecord.model_validate_json((out / "impact.json").read_text(encoding="utf-8"))
+    replays = {"after": _verdicts(out / "replay"), "delta": _verdicts(out / "delta-replay")}
+    state["replay"] = replays["after"]
+    _save(out, state)
+    (out / "comment.md").write_text(render(state, impact, replays), encoding="utf-8")
+    print((out / "comment.md").read_text(encoding="utf-8"))
+    return 0
+
+
+def summary(args: argparse.Namespace) -> int:
+    """The scheduled run on main: the whole frozen set's verdicts, as Markdown."""
+    verdicts = _verdicts(Path(args.run))
+    if not verdicts:
+        print(f"no scores in {args.run}", file=sys.stderr)
+        return 1
+    failing = sorted(s for s, v in verdicts.items() if v != "pass")
+    tally = ", ".join(f"{sum(1 for v in verdicts.values() if v == x)} {x}" for x in sorted(set(verdicts.values())))
+    print(f"### ECVT on main — `{args.target}`\n\n{len(verdicts)} scenarios: {tally}.\n")
+    if failing:
+        print("Not passing: " + ", ".join(f"`{s}` ({verdicts[s]})" for s in failing) + "\n")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p = sub.add_parser("prepare")
+    p.add_argument("--base", required=True, help="The PR's base commit.")
+    p.add_argument("--title", default="")
+    p.add_argument("--title-file", help="The PR title, as a file (CI: never on the command line).")
+    p.add_argument("--body-file", help="The PR body, as a file (never on the command line).")
+    p.add_argument("--target", default=TARGET)
+    p.add_argument("--scenarios", default=SCENARIOS)
+    p.add_argument("--model", action="store_true", help="Label impact:model: link and classify calls.")
+    p.add_argument("--knowledge", help="a09's knowledge.json, when there is one.")
+    p.add_argument("--max-usd", type=float, default=0.25, help="Budget cap of one run.")
+    p.add_argument("--out", default="runs/pr")
+    d = sub.add_parser("delta")
+    d.add_argument("--out", default="runs/pr")
+    d.add_argument("--cache", default=".ecvt-delta")
+    d.add_argument("--scenarios", default=SCENARIOS)
+    d.add_argument("--count", type=int, default=6)
+    f = sub.add_parser("finish")
+    f.add_argument("--out", default="runs/pr")
+    s = sub.add_parser("summary")
+    s.add_argument("--run", required=True)
+    s.add_argument("--target", default=TARGET)
+    args = parser.parse_args(argv)
+    return {"prepare": prepare, "delta": delta, "finish": finish, "summary": summary}[args.cmd](args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

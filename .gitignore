@@ -52,3 +52,4 @@ runs/
 
 # Spend settings for one machine (ADR 0031)
 ecvt-settings.local.yaml
+.ecvt-delta/
