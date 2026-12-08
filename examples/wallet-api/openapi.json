@@ -198,6 +198,19 @@
                     "amount": {
                         "type": "number",
                         "title": "Amount"
+                    },
+                    "idempotency_key": {
+                        "anyOf": [
+                            {
+                                "type": "string",
+                                "maxLength": 64,
+                                "minLength": 1
+                            },
+                            {
+                                "type": "null"
+                            }
+                        ],
+                        "title": "Idempotency Key"
                     }
                 },
                 "type": "object",
