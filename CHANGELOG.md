@@ -11,6 +11,22 @@ All notable changes to ECVT are documented here. Format based on
   ownership map (`ownership.map` / `ecvt graph --ownership`), the contract's
   `x-owner` / `x-department`, or a document's `Owner:` / `Department:` line; inferred
   only from an entity to its attributes. `ecvt change` does not count them as a change.
+- a03 delta (M7-T0b): every operation the change removes gets one code-written negative
+  case — the existing scenario's call on the old route, expecting 404/405/410 — because a
+  removed operation is not on the contract after the change and the model cannot name it.
+- The category spread of each delta (`delta_categories`) in the change benchmark's answer
+  and in the flow's `delta/run.json`.
+
+### Changed
+- **Change router comparison, before M7-T0's paid run** (Project 01): the manager's
+  prompt says a removed element is never callable, and code refuses a `generate_delta`
+  whose focus holds only removed elements while a callable one was offered (otherwise
+  a03's focus check passes silently). `route_benchmark.py` adds a free constant
+  `always_generate_delta` baseline, accuracy per expected route (c3 is the one
+  `ask_human`), v1 / v2 apart with `--set all`, and `manager_wins` only above both the
+  rules and the constant. Offline walk: rules 6/8, constant 7/8.
+- `WireHttpStep.query` / `headers` say each name is sent once, so the model no longer
+  plans a repeated parameter or header that cannot be sent.
 
 ## [1.3.1] — 2026-12-08
 Patch for the failures M6 carried: a03's delta on c2 and the impact classification on

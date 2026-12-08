@@ -244,3 +244,12 @@ def test_a_repeated_query_name_says_it_cannot_be_sent():
     message = str(exc.value)
     assert "the same name appears twice: account_id" in message
     assert "each name is sent once" in message
+
+
+def test_the_wire_query_and_headers_say_a_name_is_sent_once():
+    """M7-T0b (Project 03): the rule sits where the model fills the field."""
+    from ecvt.schema import WireHttpStep
+
+    fields = WireHttpStep.model_fields
+    assert "a repeated parameter cannot be sent" in fields["query"].description
+    assert "a repeated header cannot be sent" in fields["headers"].description
