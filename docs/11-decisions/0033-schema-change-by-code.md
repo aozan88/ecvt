@@ -1,6 +1,6 @@
 # ADR 0033 — A schema change is read by code from DDL or Alembic migrations, no model and no dependency
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: c6 read from SQL and Alembic gives the same record; G6-1a/1b PASS)
 **Date:** 2026-12-03
 **Context:** M6-T1 turns a DB schema change into a typed change record. ADR 0027 sent
 "M6's schema, decision and integration documents" down the LLM path. A migration,

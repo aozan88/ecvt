@@ -1,6 +1,6 @@
 # ADR 0040 — Methods of the code are graph nodes; a changed line belongs to its method (amends ADR 0028)
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: the C# adapter and code commits carried the IKYS replay, 7 changes, G6-2)
 **Date:** 2026-12-04
 **Context:** M6-T4 replays real changes of IKYS (ADR 0038), an ASP.NET + MediatR
 system. Its change → fix chains are calculation code: none of the six chosen moves the

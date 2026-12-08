@@ -1,6 +1,6 @@
 # ADR 0031 — Nothing that costs the owner money starts unless a setting allows it; measurement sizes are settings
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: every paid run since M5 went through `spend.*` / `ECVT_ALLOW_MEASUREMENT`; G5/G6 paid checks SKIP with spend off)
 **Date:** 2026-12-03
 **Context:** ECVT is public, and its page is open to whoever reaches it. Every `POST /runs`
 from that page, and every measurement script run with the owner's key, spends the

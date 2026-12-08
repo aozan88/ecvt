@@ -1,6 +1,6 @@
 # ADR 0018 — a05 Execution is deterministic code; its prompt and tool files are N/A
 
-**Status:** Proposed (v1.0.1, 2026-11-27)
+**Status:** Accepted (owner, 2026-12-08: a05 has made no model call since M3-T1; every replay since, a07 included, runs it as code)
 **Date:** 2026-11-27
 **Context:** The agent standard (`docs/ecvt-agent-standards-v1.md`) gives every
 agent five files: `SKILL.md`, `system_prompt.md`, `tools.json`, `agent.py`,
