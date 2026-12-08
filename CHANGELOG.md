@@ -176,7 +176,8 @@ Measured on five labelled changes, n = 10 (`docs/09-evaluation/change-impact-v1.
 ECVT selection P 0.643 / R 0.776, new-case R 0.739, $0.018 a run; Claude Code + Opus
 P 1.0 / R 0.655, new-case R 0.805, $0.56 a run. Two harness defects lower both raw
 rows; corrected, ECVT R 0.931 and Opus R 0.828. Gate G5 is not all green: a03's
-delta fails on c2 in 6 of 10 runs (G5-1b, G5-2).
+delta fails on c2 in 6 of 10 runs (G5-1b, G5-2). It was tagged with those checks open, under
+ROADMAP's carry-over rule; they were closed in 1.3.0 and 1.3.1.
 
 ### Added
 - **a07 eval set** (14 cases): eleven graded by code (`agents/a07_regression/eval_checks.py`)
