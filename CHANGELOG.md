@@ -5,6 +5,12 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [1.3.1] — 2026-12-08
+Patch for the failures M6 carried: a03's delta on c2 and the impact classification on
+c6 and c8. Each cause was found from the recorded error text, not guessed. Verified on
+`change_benchmark.py --arm ecvt`, n = 10 (2026-12-08): c2 `delta_error` 9/10 → 0/10 and
+1/10 (two runs), c6 `model_error` 2/10 → 0/10, c8 1/10 → 0/10; every answer `ok`.
+
 ### Fixed
 - **a03's delta on a removed operation** (c2 failed 9 of 10): the focus held the removed
   operation, and both the prompt and the correction told the model to call it, while
