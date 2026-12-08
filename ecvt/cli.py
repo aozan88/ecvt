@@ -527,14 +527,16 @@ def write_graph(args: argparse.Namespace) -> int:
     """`ecvt graph`: build the canonical domain graph by code — no model call."""
     from ecvt.adapters import build_graph
     from ecvt.graph import GraphError
+    from ecvt.settings import ownership_map
 
     try:
         spec = _spec_path(args.target)
         target_dir = spec.parent
         config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
+        owners = args.ownership or ownership_map()
         graph = build_graph(target_dir.name, spec=spec, config=config, scenarios=args.scenarios,
                             schema=args.schema, docs=args.docs, integration_docs=args.integration_docs,
-                            root=Path.cwd())  # fmt: skip
+                            ownership=owners, root=Path.cwd())  # fmt: skip
         out = graph.write(args.out)
     except (StageError, GraphError, OSError, ValueError) as exc:
         print(f"Could not build the graph: {exc}", file=sys.stderr)
@@ -575,12 +577,14 @@ def write_impact(args: argparse.Namespace) -> int:
     from ecvt.impact import map_impact
     from ecvt.llm import StructuredCallError
     from ecvt.schema import read_scenarios_jsonl
+    from ecvt.settings import ownership_map
 
     try:
         change_dir = Path(args.change)
         record = ingest_change(change_dir, root=Path.cwd(), read_documents=not args.no_model,
                                model=args.model)  # fmt: skip
-        graph = graph_before(record, spec=_spec_path(args.target), scenarios=args.scenarios, root=Path.cwd())
+        graph = graph_before(record, spec=_spec_path(args.target), scenarios=args.scenarios,
+                             ownership=ownership_map(), root=Path.cwd())  # fmt: skip
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model)  # fmt: skip
@@ -813,6 +817,7 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order.")
     graph.add_argument("--docs", nargs="+", help="Decision records (Markdown): sections and what they name.")
     graph.add_argument("--integration-docs", nargs="+", help="Integration documents, read the same way.")
+    graph.add_argument("--ownership", help="Ownership map (YAML; default: ownership.map in the settings, ADR 0042).")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
 
     change = sub.add_parser(

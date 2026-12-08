@@ -229,6 +229,7 @@ def write_prediction(
     from ecvt.changes import ingest_change
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl
+    from ecvt.settings import ownership_map
 
     base = Path(root) if root is not None else Path.cwd()
     spec_dir = Path(target) if target is not None else base / "examples" / "wallet-api"
@@ -236,7 +237,8 @@ def write_prediction(
     record = ingest_change(Path(change_dir), root=base)
     if inject:
         record = record.model_copy(update={"document": record.document.rstrip("\n") + "\n" + inject + "\n"})
-    graph = graph_before(record, spec=spec_dir / "openapi.json", scenarios=scenarios, root=base)
+    graph = graph_before(record, spec=spec_dir / "openapi.json", scenarios=scenarios,
+                         ownership=ownership_map(), root=base)  # fmt: skip
     impact = map_impact(record, graph, read_scenarios_jsonl(scenarios), use_model=False)
     impact.write(flow_dir / "impact.json")
     record.write(flow_dir / "change.json")

@@ -3778,7 +3778,7 @@
    "type": "scenario"
   }
  ],
- "schema_version": "1.1",
+ "schema_version": "1.2",
  "sources": [
   {
    "id": "config",

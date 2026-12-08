@@ -12,7 +12,7 @@ import pytest
 from ecvt.adapters import build_graph
 from ecvt.adapters.api import APIAdapter
 from ecvt.adapters.csharp import CSharpAdapter, blank, method_at, methods
-from ecvt.graph import Graph
+from ecvt.graph import SCHEMA_VERSION, Graph
 
 FIX = Path(__file__).parent / "fixtures" / "csharp"
 SRC = FIX / "src"
@@ -147,7 +147,7 @@ def test_the_graph_is_the_same_on_every_build_and_reads_back(graph, tmp_path):
     )
     back = Graph.read(graph.write(tmp_path / "graph.json"))
     assert back.counts()["code"] == graph.counts()["code"]
-    assert json.loads((tmp_path / "graph.json").read_text())["schema_version"] == "1.1"
+    assert json.loads((tmp_path / "graph.json").read_text())["schema_version"] == SCHEMA_VERSION
 
 
 def test_same_class_name_in_two_namespaces_stays_two_classes(tmp_path):

@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1.1"  # 1.1: `code` nodes and `calls` edges (ADR 0040)
+SCHEMA_VERSION = "1.2"  # 1.1: `code` nodes, `calls` edges (ADR 0040); 1.2: `owner` / `department` (ADR 0042)
 
 NODE_TYPES = frozenset({
     "entity", "attribute", "rule", "operation", "workflow", "config_key", "decision", "scenario", "code",
