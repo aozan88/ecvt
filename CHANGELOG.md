@@ -11,7 +11,12 @@ All notable changes to ECVT are documented here. Format based on
   the trace check reads the contract after the change, where it no longer exists. The
   model could not satisfy the instruction. Only focus names still on the contract are
   now offered and checked (`callable_names`); the removed one stays in the focus list
-  as what changed.
+  as what changed. The other c2 failure (2 of 9): a repeated `account_id` query was
+  refused with "the same name appears twice" only; the error now says a scenario
+  cannot send a repeated parameter, so the model drops that case instead of retrying it.
+- **A rejected classification quote is named** (c6 failed 2 of 10 with "quote … verbatim,
+  for fz-14"): the error, the correction and `model_error` now show the quote itself,
+  as the link step already did. The cause of c6's failures is measured with it next.
 
 ## [1.3.0] — 2026-12-08
 M6 closes: Change Impact v2 on schema, decision and integration changes. A migration

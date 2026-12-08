@@ -425,7 +425,7 @@ def _classify(
         if sorted(got) != ids:
             missing, extra = sorted(set(ids) - set(got)), sorted({i for i in got if got.count(i) > 1})
             problems.append(f"classify each candidate exactly once (missing {missing}, repeated {extra})")
-        bad = [f"{x['id']} ({why})" for x in data["scenarios"]
+        bad = [f"{x['id']}: {x['quote']!r} ({why})" for x in data["scenarios"]
                if x["class"] != "untouched" and (why := _quote_problem(x["quote"], record.evidence_text(), suspects))]  # fmt: skip
         if bad:
             problems.append(f"quote the change itself, verbatim, for {', '.join(bad)}")
