@@ -1,6 +1,6 @@
 # ADR 0037 — Domain Map draws with Cytoscape.js, vendored, no build step
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: the Domain Map ships in `ecvt serve` and on Pages; G6-4 checks it is current)
 **Date:** 2026-12-03
 **Context:** M6-T6 shows the domain graph a change impact was mapped on (`graph.json`:
 operations, fields, settings, rules, tables, scenarios) with filters by node type and

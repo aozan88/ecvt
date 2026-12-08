@@ -1,6 +1,6 @@
 # ADR 0038 — IKYS is the owner's own system; its replay runs, documents are sanitised first
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: the replay ran with no change in the IKYS repository; only aggregate rates entered ECVT, G6-2)
 **Date:** 2026-12-03
 **Context:** ADR 0032 kept every institution's system private until IKYS's ownership
 was decided, and held M6-T4 and G6's replay item until then. The owner decided on

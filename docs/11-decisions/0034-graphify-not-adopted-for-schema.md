@@ -1,6 +1,6 @@
 # ADR 0034 — Graphify is not adopted for schema changes; no `ecvt[graphify]` extra for now
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: ECVT reads schemas with its own `SQLAdapter`; no Graphify dependency)
 **Date:** 2026-12-03
 **Context:** ROADMAP M6-T1a asked for a spike. Could Graphify (`graphifyy[sql]`), behind
 a thin layer that maps its graph onto ECVT's `graph.json` (ADR 0028), read schema

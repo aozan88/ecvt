@@ -1,6 +1,6 @@
 # ADR 0039 — A changed document line belongs to its section; the walk starts there (amends ADR 0035)
 
-**Status:** Proposed
+**Status:** Accepted (owner, 2026-12-08: benchmark v2 walk selection R 0.417 → 1.0 at $0)
 **Date:** 2026-12-03
 **Context:** M6-T3 measured DocAdapter's effect on benchmark v2 as zero. The adapter
 (M6-T2a) makes each section of a decision or integration document a node and links
