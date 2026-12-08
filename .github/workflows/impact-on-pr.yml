@@ -1,0 +1,158 @@
+# Continuous validation (M7-T3): on every PR that touches the target, ECVT maps what the
+# change reaches and replays only those scenarios on the PR's head; on main, a
+# scheduled run replays the whole frozen set. scripts/pr_impact.py does the work.
+#
+# Cost: the walk and the replays are $0 (rules only, no judge). The model reads the PR
+# text only with the `impact:model` label, and a03 writes new cases only with
+# `impact:delta` (or the ECVT_PR_DELTA=1 repository variable), under a budget cap
+# (ECVT_PR_MAX_USD, default $0.25). A delta is cached by the hash of the typed diff.
+#
+# Forks: the event is `pull_request`, never `pull_request_target`, so a fork's code
+# never runs with this repository's secrets or a write token. Every step that names a
+# secret also requires SAME_REPO, and a fork's result goes to the job summary only.
+# tests/test_pr_impact.py holds this file to those rules.
+name: impact-on-pr
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+    paths: ["examples/wallet-api/**"]
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: impact-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  TARGET: examples/wallet-api
+
+jobs:
+  pr:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    env:
+      SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+      USE_MODEL: ${{ contains(github.event.pull_request.labels.*.name, 'impact:model') || contains(github.event.pull_request.labels.*.name, 'impact:delta') }}
+      WANT_DELTA: ${{ contains(github.event.pull_request.labels.*.name, 'impact:delta') || vars.ECVT_PR_DELTA == '1' }}
+      MAX_USD: ${{ vars.ECVT_PR_MAX_USD || '0.25' }}
+      BASE_SHA: ${{ github.event.pull_request.base.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+
+      - name: PR text to files (outside text never goes into a command line)
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          printf '%s' "$PR_TITLE" > "$RUNNER_TEMP/pr-title.txt"
+          printf '%s' "$PR_BODY" > "$RUNNER_TEMP/pr-body.md"
+
+      - name: Impact — walk ($0)
+        if: env.USE_MODEL != 'true' || env.SAME_REPO != 'true'
+        run: |
+          python scripts/pr_impact.py prepare --base "$BASE_SHA" --title-file "$RUNNER_TEMP/pr-title.txt" \
+            --body-file "$RUNNER_TEMP/pr-body.md" --out runs/pr
+
+      - name: Impact — model (label impact:model, same-repo PRs only)
+        if: env.USE_MODEL == 'true' && env.SAME_REPO == 'true'
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          python scripts/pr_impact.py prepare --base "$BASE_SHA" --title-file "$RUNNER_TEMP/pr-title.txt" \
+            --body-file "$RUNNER_TEMP/pr-body.md" --out runs/pr --model --max-usd "$MAX_USD"
+
+      - name: Delta cache key
+        id: key
+        run: echo "hash=$(python -c 'import json; print(json.load(open("runs/pr/state.json")).get("delta_hash", ""))')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v4
+        if: env.WANT_DELTA == 'true' && env.SAME_REPO == 'true' && steps.key.outputs.hash != ''
+        with:
+          path: .ecvt-delta
+          key: ecvt-delta-${{ steps.key.outputs.hash }}
+
+      - name: Delta — new cases (label impact:delta or ECVT_PR_DELTA, same-repo PRs only)
+        if: env.WANT_DELTA == 'true' && env.SAME_REPO == 'true' && steps.key.outputs.hash != ''
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: python scripts/pr_impact.py delta --out runs/pr --cache .ecvt-delta
+
+      - name: Start the PR's target
+        run: |
+          uvicorn app:app --app-dir "$TARGET" --port 8000 > runs/pr/app.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://localhost:8000/openapi.json > /dev/null && break; sleep 1; done
+
+      - name: Replay what the change reaches (rules only, $0)
+        run: |
+          if [ -s runs/pr/rerun.jsonl ]; then
+            ecvt run --target "$TARGET" --scenarios runs/pr/rerun.jsonl --base-url http://localhost:8000 \
+              --out-dir runs/pr/replay --no-judge
+          fi
+          if [ -s runs/pr/delta.jsonl ]; then
+            ecvt run --target "$TARGET" --scenarios runs/pr/delta.jsonl --base-url http://localhost:8000 \
+              --out-dir runs/pr/delta-replay --no-judge
+          fi
+
+      - name: Write the comment
+        run: |
+          python scripts/pr_impact.py finish --out runs/pr > /dev/null
+          cat runs/pr/comment.md >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Post or update the comment (same-repo PRs; a fork's token cannot write)
+        if: env.SAME_REPO == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.body | startswith("<!-- ecvt-impact -->")) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@runs/pr/comment.md > /dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@runs/pr/comment.md > /dev/null
+          fi
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecvt-impact-pr-${{ github.event.pull_request.number }}
+          path: runs/pr/
+          if-no-files-found: ignore
+
+  main:
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Replay the frozen set on main (rules only, $0)
+        run: |
+          mkdir -p runs/main
+          uvicorn app:app --app-dir "$TARGET" --port 8000 > runs/main-app.log 2>&1 &
+          for i in $(seq 30); do curl -sf http://localhost:8000/openapi.json > /dev/null && break; sleep 1; done
+          ecvt run --target "$TARGET" --scenarios "$TARGET/scenarios/frozen-v1.jsonl" \
+            --base-url http://localhost:8000 --out-dir runs/main --no-judge
+          python scripts/pr_impact.py summary --run runs/main >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ecvt-main-${{ github.run_id }}
+          path: runs/main/
+          if-no-files-found: ignore

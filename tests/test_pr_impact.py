@@ -1,0 +1,169 @@
+"""Continuous validation on a PR (M7-T3): the change folder from git, the walk's
+comment, the delta's cache and budget, and the workflow's fork rules."""
+
+import importlib.util
+import json
+import shutil
+import subprocess
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+WALLET = ROOT / "examples" / "wallet-api"
+WORKFLOW = ROOT / ".github" / "workflows" / "impact-on-pr.yml"
+
+spec = importlib.util.spec_from_file_location("pr_impact", ROOT / "scripts" / "pr_impact.py")
+pr = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(pr)
+
+
+@pytest.fixture
+def repo(tmp_path, monkeypatch):
+    """A git checkout with the wallet target at its base commit."""
+    root = tmp_path / "repo"
+    target = root / "examples" / "wallet-api"
+    (target / "scenarios").mkdir(parents=True)
+    for name in ("openapi.json", "config.yaml", "schema.sql"):
+        shutil.copy(WALLET / name, target / name)
+    shutil.copy(WALLET / "scenarios" / "frozen-v1.jsonl", target / "scenarios")
+    git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run([*git, "commit", "-qm", "base"], cwd=root, check=True)
+    monkeypatch.setattr(pr, "REPO_ROOT", root)
+    return root
+
+
+def _prepare(out: Path, *extra: str) -> dict:
+    assert pr.main(["prepare", "--base", "HEAD", "--title", "t", "--out", str(out), *extra]) == 0
+    return json.loads((out / "state.json").read_text())
+
+
+def test_a_pr_that_changes_nothing_in_the_target_selects_nothing(repo, tmp_path):
+    state = _prepare(tmp_path / "out")
+    assert state["changed"] is False
+    comment = (tmp_path / "out" / "comment.md").read_text()
+    assert comment.startswith(pr.MARKER) and "changes none of the target's" in comment
+
+
+def test_a_removed_operation_invalidates_by_rule_at_no_cost(repo, tmp_path):
+    shutil.copy(WALLET / "changes" / "c2-history-endpoint" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    state = _prepare(tmp_path / "out")
+    assert state["kind"] == "api" and state["diffed"] == ["contract"] and state["spent_usd"] == 0.0
+    assert state["counts"]["invalidated"] == 5 and state["rerun"] == []
+    assert (tmp_path / "out" / "change" / "before" / "openapi.json").read_bytes() == (WALLET / "openapi.json").read_bytes()
+    comment = (tmp_path / "out" / "comment.md").read_text()
+    assert "`fz-22` (rule)" in comment and "Label `impact:model`" in comment
+
+
+def test_an_optional_field_selects_the_callers_to_replay(repo, tmp_path):
+    shutil.copy(WALLET / "changes" / "c1-idempotency-key" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    state = _prepare(tmp_path / "out")
+    rerun = [json.loads(line)["id"] for line in (tmp_path / "out" / "rerun.jsonl").read_text().splitlines()]
+    assert rerun == state["rerun"] and len(rerun) == 22
+
+
+def test_a_setting_without_the_model_is_named_as_unreached(repo, tmp_path):
+    shutil.copy(WALLET / "changes" / "c3-transfer-fee" / "config.yaml", repo / "examples/wallet-api/config.yaml")
+    state = _prepare(tmp_path / "out")
+    assert state["unreached"] == ["config_key:transfer_fee_pct"]
+    assert (tmp_path / "out" / "rerun.jsonl").read_text() == ""
+    assert "names no operation until the model links it" in (tmp_path / "out" / "comment.md").read_text()
+
+
+def test_the_pr_text_alone_is_a_change_only_for_the_model(repo, tmp_path):
+    assert pr.change_folder("HEAD", "examples/wallet-api", "t", "Self transfers are refused.", tmp_path) is None
+    folder = pr.change_folder("HEAD", "examples/wallet-api", "t", "Self transfers are refused.", tmp_path,
+                              document_only=True)  # fmt: skip
+    data = yaml.safe_load((folder / "change.yaml").read_text())
+    assert data["kind"] == "business_rule" and "Self transfers are refused." in data["document"]
+
+
+def _changed(out: Path, spent: float = 0.0, cap: float = 0.25) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    pr._save(out, {"changed": True, "target": "examples/wallet-api", "delta_hash": "abc", "spent_usd": spent,
+                   "max_usd": cap})  # fmt: skip
+    (out / "change.json").write_text(json.dumps({"id": "pr", "kind": "api", "title": "t", "document": "t"}))
+    (out / "impact.json").write_text(json.dumps({"change": "pr", "kind": "api", "mode": "rules-only"}))
+
+
+def test_the_delta_is_cached_by_the_diff_hash_and_capped(tmp_path, monkeypatch):
+    from agents.a03_scenario_generator import delta as a03
+    from ecvt.schema import Scenario, ScenarioSet
+    from tests.test_schema import make_scenario
+
+    made = ScenarioSet(target="t", spec_title="s", model="m",
+                       scenarios=[Scenario.model_validate(make_scenario("pr-n01", "edge"))])  # fmt: skip
+    calls = []
+
+    def fake(**kw):
+        calls.append(kw)
+        return made, SimpleNamespace(usage=SimpleNamespace(as_dict=lambda: {"cost_usd": 0.01}))
+
+    monkeypatch.setattr(a03, "generate_delta", fake)
+    out, cache = tmp_path / "out", tmp_path / "cache"
+    _changed(out)
+    assert pr.main(["delta", "--out", str(out), "--cache", str(cache)]) == 0
+    assert pr._state(out)["delta"] == {"from": "generated", "count": 1} and (cache / "abc.jsonl").is_file()
+    assert pr._state(out)["spent_usd"] == 0.01
+    _changed(out)
+    assert pr.main(["delta", "--out", str(out), "--cache", str(cache)]) == 0
+    assert pr._state(out)["delta"] == {"from": "cache", "count": 1} and len(calls) == 1  # no second call
+    _changed(out, spent=0.3)
+    assert pr.main(["delta", "--out", str(out), "--cache", str(tmp_path / "empty")]) == 0
+    assert pr._state(out)["delta"]["from"] == "skipped" and len(calls) == 1
+
+
+def test_finish_shows_the_replay_verdicts(repo, tmp_path, monkeypatch):
+    shutil.copy(WALLET / "changes" / "c1-idempotency-key" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    out = tmp_path / "out"
+    _prepare(out)
+    scores = {"fz-01": "pass", "fz-03": "fail"}
+    monkeypatch.setattr(pr, "_verdicts", lambda run_dir: scores if run_dir.name == "replay" else {})
+    assert pr.main(["finish", "--out", str(out)]) == 0
+    comment = (out / "comment.md").read_text()
+    assert "`fz-01` — **pass**" in comment and "`fz-03` — **fail**" in comment
+    assert "**Replay:** 1 fail, 1 pass" in comment
+
+
+# ------------------------------------------------------------------ the workflow's rules
+
+
+def _workflow() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text())
+
+
+def test_the_workflow_never_runs_a_fork_with_secrets():
+    wf = _workflow()
+    events = wf.get("on", wf.get(True))  # YAML 1.1 reads `on` as True
+    assert "pull_request" in events and "pull_request_target" not in events
+    assert wf["permissions"] == {"contents": "read"}
+    for name, job in wf["jobs"].items():
+        for step in job["steps"]:
+            text = json.dumps(step)
+            if "secrets." in text:
+                assert "env.SAME_REPO == 'true'" in step.get("if", ""), (name, step.get("name"))
+    pr_job = wf["jobs"]["pr"]
+    assert pr_job["env"]["SAME_REPO"] == "${{ github.event.pull_request.head.repo.full_name == github.repository }}"
+    [post] = [s for s in pr_job["steps"] if "comments" in s.get("run", "")]
+    assert "env.SAME_REPO == 'true'" in post["if"]  # a fork's token cannot write; it gets the summary
+
+
+def test_the_workflow_keeps_pr_text_out_of_commands():
+    for job in _workflow()["jobs"].values():
+        for step in job["steps"]:
+            run = step.get("run", "")
+            assert "github.event.pull_request.title" not in run and "github.event.pull_request.body" not in run
+
+
+def test_the_model_and_the_delta_need_their_labels():
+    steps = {s.get("name", ""): s for s in _workflow()["jobs"]["pr"]["steps"]}
+    model = steps["Impact — model (label impact:model, same-repo PRs only)"]
+    assert "env.USE_MODEL == 'true'" in model["if"] and "--model --max-usd" in model["run"]
+    walk = steps["Impact — walk ($0)"]
+    assert "--model" not in walk["run"] and "secrets" not in json.dumps(walk)
+    env = _workflow()["jobs"]["pr"]["env"]
+    assert "'impact:model'" in env["USE_MODEL"] and "'impact:delta'" in env["WANT_DELTA"]
