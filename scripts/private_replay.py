@@ -32,6 +32,7 @@ A single service may also be given as top-level `contract`, `code`, `scenarios`.
   python scripts/private_replay.py MANIFEST --suggest    # $0: what the fixes reach, to label
   python scripts/private_replay.py MANIFEST              # $0: the walk, no model
   python scripts/private_replay.py MANIFEST --model --runs 3 --rates rates.json   # paid
+  python scripts/private_replay.py MANIFEST --model --hybrid --runs 10                # paid, M7-T1b
 
 Selection is `invalidated` + `rerun`, as in the change benchmark. Results go to
 `--out` (default: `replay/` beside the manifest), never inside this repository.
@@ -118,7 +119,7 @@ def selection(impact) -> list[str]:
 
 
 def replay_change(m: dict[str, Any], change: dict[str, Any], *, use_model: bool, tmp: Path,
-                  client: Any = None) -> dict[str, Any]:  # fmt: skip
+                  client: Any = None, how: str = "model") -> dict[str, Any]:  # fmt: skip
     from ecvt.code_changes import code_record
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl
@@ -128,7 +129,7 @@ def replay_change(m: dict[str, Any], change: dict[str, Any], *, use_model: bool,
     record = code_record(m["repo"], change["commit"], paths=svc["code"], id=change["id"], base=base)
     graph = graph_at(m, change["service"], base or f"{change['commit']}^", tmp)
     impact = map_impact(record, graph, read_scenarios_jsonl(svc["scenarios"]), use_model=use_model,
-                        client=client)  # fmt: skip
+                        client=client, selection=how)  # fmt: skip
     return {"record": record, "impact": impact, "selected": selection(impact),
             "cost_usd": float((impact.usage or {}).get("cost_usd") or 0.0)}  # fmt: skip
 
@@ -195,6 +196,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--model", action="store_true", help="Classify with the model (paid; spend.measurement)."
     )
+    parser.add_argument(
+        "--hybrid", action="store_true", help="With --model: the model only filters the walk's candidates (M7-T1b)."
+    )
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--only", nargs="*", help="Change ids to replay (default: all).")
     parser.add_argument(
@@ -203,6 +207,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--rates", type=Path, help="Also write the aggregate rates here (G6-2).")
     args = parser.parse_args(argv)
 
+    if args.hybrid and not args.model:
+        parser.error("--hybrid filters with the model: give --model too")
     m = load_manifest(args.manifest)
     out = outside_repo(args.out or args.manifest.parent / "replay")
     if args.only:
@@ -236,7 +242,8 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"stopped: ${spent:.2f} spent, measurement.max_usd is ${ceiling:.2f}")
                 break
             r = replay_change(
-                m, change, use_model=args.model, tmp=tmp / f"run-{run}", client=client
+                m, change, use_model=args.model, tmp=tmp / f"run-{run}", client=client,
+                how="hybrid" if args.hybrid else "model",
             )
             spent += r["cost_usd"]
             where = out / f"run-{run}" / change["id"]

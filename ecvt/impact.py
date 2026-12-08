@@ -23,6 +23,12 @@ Three steps, code first:
    the document. Without a model (`use_model=False`, the walk-only arm), they are
    `rerun`: they touch what changed, and nothing read the document.
 
+**Hybrid selection** (`selection="hybrid"`, M7-T1b): step 3 becomes a filter. The
+walk's candidates stay `rerun` (recall); the model may only take one out
+(`untouched`) by quoting the words that put it outside the change, or mark it
+`invalidated` by quoting what it contradicts (precision). No `ambiguous`: in doubt,
+the candidate stays.
+
 Quotes are checked against the document by code; a link or a class without words
 from the document is sent back as a correction. Ground truth is never read here.
 
@@ -101,10 +107,38 @@ class but untouched, quote the document's words your decision rests on, verbatim
 """
 
 
+FILTER_SYSTEM = """\
+You narrow a list of test scenarios a change may affect.
+
+You get the change document as it was communicated, the typed diff code took from
+the contract or settings, and candidate scenarios. Code walked the system's graph
+from what the change touches and reached every candidate (its link is shown); the
+contract alone did not decide it. Each candidate stays on the re-run list unless
+the document puts it outside the change.
+
+For every candidate, exactly once:
+- rerun (the default): it reaches what changed and the document does not rule it
+  out. No quote needed; give an empty string.
+- untouched: the document limits the change so that this scenario's requests and
+  expectations are outside it. Quote, verbatim, the words that set that limit.
+  Without such words, keep it as rerun: when in doubt, keep.
+- invalidated: as written it can no longer test what it states: a request it sends,
+  or an expectation it states, contradicts what the document now says. Quote those
+  words, verbatim.
+
+Judge each scenario by its own requests and expectations (status, behaviour,
+invariants), not by the change in general. Give one sentence of reason.
+
+{RULE}
+"""
+FILTER_TOOL = "filter_candidates"
+Selection = Literal["model", "hybrid"]
+
 _DOC_RULE = (data_rule("change_document", "the change as it was communicated") + "\n"
              + data_rule("document_diff", "the line diff of a decision or integration document"))  # fmt: skip
 LINK_SYSTEM = LINK_SYSTEM.replace("{RULE}", _DOC_RULE)
 CLASSIFY_SYSTEM = CLASSIFY_SYSTEM.replace("{RULE}", _DOC_RULE)
+FILTER_SYSTEM = FILTER_SYSTEM.replace("{RULE}", _DOC_RULE)
 
 
 class ScenarioImpact(BaseModel):
@@ -128,7 +162,7 @@ class ImpactRecord(BaseModel):
     schema_version: str = SCHEMA_VERSION
     change: str
     kind: str
-    mode: Literal["rules+model", "rules-only"]
+    mode: Literal["rules+model", "rules+filter", "rules-only"]
     model: str | None = None
     usage: dict[str, Any] | None = None
     inferred_edges: list[dict[str, Any]] = Field(default_factory=list)
@@ -427,11 +461,13 @@ def _rule(item: ChangeItem, s: Scenario, path: list[Edge], graph: Graph) -> tupl
 
 def _classify(
     record: ChangeRecord, candidates: dict[str, _Decision], scenarios: dict[str, Scenario],
-    client: Any, model: str, suspects: list[Suspect],
+    client: Any, model: str, suspects: list[Suspect], hybrid: bool = False,
 ) -> tuple[dict[str, dict[str, Any]], StructuredResult]:  # fmt: skip
     ids = sorted(candidates)
+    classes = ["rerun", "untouched", "invalidated"] if hybrid else list(_RANK)
+    quoted = (lambda c: c != "rerun") if hybrid else (lambda c: c != "untouched")
     tool = {
-        "name": CLASSIFY_TOOL,
+        "name": FILTER_TOOL if hybrid else CLASSIFY_TOOL,
         "description": "Return one class per candidate scenario.",
         "strict": True,
         "input_schema": {
@@ -440,7 +476,7 @@ def _classify(
                 "type": "object", "additionalProperties": False,
                 "required": ["id", "class", "reason", "quote"],
                 "properties": {"id": {"type": "string", "enum": ids},
-                               "class": {"type": "string", "enum": list(_RANK)},
+                               "class": {"type": "string", "enum": classes},
                                "reason": {"type": "string"},
                                "quote": {"type": "string"}}}}},
         },
@@ -453,7 +489,7 @@ def _classify(
             missing, extra = sorted(set(ids) - set(got)), sorted({i for i in got if got.count(i) > 1})
             problems.append(f"classify each candidate exactly once (missing {missing}, repeated {extra})")
         bad = [f"{x['id']}: {x['quote']!r} ({why})" for x in data["scenarios"]
-               if x["class"] != "untouched" and (why := _quote_problem(x["quote"], record.evidence_text(), suspects))]  # fmt: skip
+               if quoted(x["class"]) and (why := _quote_problem(x["quote"], record.evidence_text(), suspects))]  # fmt: skip
         if bad:
             problems.append(f"quote the change itself, verbatim, for {', '.join(bad)}")
         if problems:
@@ -469,7 +505,7 @@ def _classify(
         blocks.append(f"### {sid}\nlink: {link}\n{json.dumps(body, ensure_ascii=False)}")
     user = (_fenced(record) + f"\n\nTyped diff:\n{diff}\n\n"
             f"Candidates ({len(ids)}):\n\n" + "\n\n".join(blocks))  # fmt: skip
-    result = structured_call(system=CLASSIFY_SYSTEM, user=user, tool=tool, validate=validate,
+    result = structured_call(system=FILTER_SYSTEM if hybrid else CLASSIFY_SYSTEM, user=user, tool=tool, validate=validate,
                              client=client, model=model, max_tokens=8192)  # fmt: skip
     return {x["id"]: x for x in result.data["scenarios"]}, result
 
@@ -486,13 +522,16 @@ def map_impact(
     use_model: bool = True,
     client: Any | None = None,
     model: str = DEFAULT_SUBAGENT_MODEL,
+    selection: Selection = "model",
 ) -> ImpactRecord:
     """Classify every scenario of `scenarios` for one change. `graph` is the system
-    before the change with those scenarios in it; inferred links are added to it."""
+    before the change with those scenarios in it; inferred links are added to it.
+    `selection="hybrid"` makes the model a filter of the walk's candidates (M7-T1b)."""
+    hybrid = selection == "hybrid"
     by_id = {s.id: s for s in scenarios}
     calls: list[StructuredResult | StructuredCallError] = []
     impact = ImpactRecord(change=record.id, kind=record.kind,
-                          mode="rules+model" if use_model else "rules-only",
+                          mode=("rules+filter" if hybrid else "rules+model") if use_model else "rules-only",
                           model=model if use_model else None)  # fmt: skip
     suspects = scan(record.evidence_text())
     impact.suspect = [s.as_dict() for s in suspects]
@@ -540,10 +579,10 @@ def map_impact(
     answers: dict[str, dict[str, Any]] = {}
     if candidates and use_model:
         try:
-            answers, result = _classify(record, candidates, by_id, client, model, suspects)
+            answers, result = _classify(record, candidates, by_id, client, model, suspects, hybrid)
             calls.append(result)
         except StructuredCallError as exc:  # recall first: the walk's answer stands, the failure is kept
-            impact.model_error = exc.explain(CLASSIFY_TOOL)
+            impact.model_error = exc.explain(FILTER_TOOL if hybrid else CLASSIFY_TOOL)
             calls.append(exc)  # its usage is still spent
 
     for s in scenarios:

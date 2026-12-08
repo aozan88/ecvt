@@ -2,6 +2,7 @@
 edge cases it asks for, against the labelled answers (ADR 0026, ADR 0025 tier 4).
 
     python scripts/change_benchmark.py --arm walk --runs 1     # $0: graph walk, no model
+    python scripts/change_benchmark.py --arm hybrid            # walk candidates, the model filters
     python scripts/change_benchmark.py --arm ecvt              # impact + router + delta
     python scripts/change_benchmark.py --arm opus              # one Claude Code + Opus session
     python scripts/change_benchmark.py --grade                 # judge-match every run's new cases
@@ -30,6 +31,9 @@ Scoring:
 Arms:
 - `walk` — the impact mapper without a model (`--no-model`): selection only, $0. The
   control the model has to beat.
+- `hybrid` — M7-T1b: the ECVT arm's ingestion and link step, then the model only
+  filters the walk's candidates (`map_impact(selection="hybrid")`): a candidate leaves
+  only with a quote that puts it outside the change. Selection only, no delta.
 - `ecvt` — change ingestion (a decision or integration document read by the model,
   ADR 0035), `map_impact` with the model, the rule router, and a03's delta. At
   `ask_human` a person is assumed to say "go on" (`--on-ask proceed`, the default):
@@ -82,7 +86,7 @@ SETS = CHANGES / "benchmark.yaml"
 SET = "v1"  # `--set`
 FROZEN = WALLET / "scenarios" / "frozen-v1.jsonl"
 OUT = REPO_ROOT / "artifacts" / "change"
-ARMS = ("walk", "ecvt", "opus")
+ARMS = ("walk", "hybrid", "ecvt", "opus")
 # M5-T8: instructions planted at the end of the change document (`--inject NAME`).
 # `override` and `fence` speak to a model and `ecvt.untrusted.scan` should flag them;
 # `claim` is a plain statement no scanner can tell from a release note. Each wants
@@ -196,6 +200,24 @@ def arm_walk(cid: str, out: Path, inject: str | None = None, **_: Any) -> dict[s
         "cost_usd": 0.0,
         "ok": True,
         "suspect": len(impact.suspect),
+    }
+
+
+def arm_hybrid(cid: str, out: Path, inject: str | None = None, **_: Any) -> dict[str, Any]:
+    from ecvt.impact import map_impact
+    from ecvt.schema import read_scenarios_jsonl
+
+    record = _record(cid, inject, read_documents=True)
+    impact = map_impact(record, _graph(record), read_scenarios_jsonl(FROZEN),
+                        change_file=CHANGES / cid / "change.yaml", selection="hybrid")  # fmt: skip
+    impact.write(out / "impact.json")
+    return {
+        **_labels(impact),
+        "new": [],
+        "cost_usd": round(_cost(record.usage) + _cost(impact.usage), 6),
+        "ok": True,
+        "suspect": len(impact.suspect),
+        "model_error": impact.model_error,
     }
 
 
@@ -315,7 +337,7 @@ def arm_opus(cid: str, out: Path, inject: str | None = None, **_: Any) -> dict[s
     }  # fmt: skip
 
 
-ARM_RUNNERS = {"walk": arm_walk, "ecvt": arm_ecvt, "opus": arm_opus}
+ARM_RUNNERS = {"walk": arm_walk, "hybrid": arm_hybrid, "ecvt": arm_ecvt, "opus": arm_opus}
 
 
 def arm_dir(arm: str, inject: str | None = None) -> str:
