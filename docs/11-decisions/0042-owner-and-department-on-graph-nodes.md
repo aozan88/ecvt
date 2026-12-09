@@ -1,6 +1,6 @@
 # ADR 0042 — Owner and department are optional, sourced node fields (amends ADR 0028)
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-09: a schema decision with no figure to wait for; built in #123 and tested, the wallet has no owners)
 **Date:** 2026-12-08
 **Context:** An impact answer says which scenarios a change touches, not whom to tell.
 An enterprise target (IKYS, ADR 0038) has teams and departments, and M7's PR comment

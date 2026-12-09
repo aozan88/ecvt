@@ -1,6 +1,6 @@
 # ADR 0041 — a09 learns link signatures from past replays; its hints only raise untouched to rerun
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-09, M7-B: on the wallet no hint fires, 0 of 26 signatures, so selection is unchanged and nothing is lowered, as the decision requires; whether hints pay is left to the IKYS time-split measurement, and the thresholds stay constants until it says otherwise)
 **Date:** 2026-12-08
 **Context:** The impact mapper (ADR 0029) asks the model only what the contract leaves
 open, and the model's `untouched` is where recall leaks: on M5–M6 the misses were
