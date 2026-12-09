@@ -6,6 +6,11 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- Gate G7 (`gates/M7.yaml`): the PR workflow's tests and a live run, a09's eval, the
+  Knowledge and hybrid reports, `reproduce.py --check` with no figure pending, README
+  links with the case study and a video that answers, no Proposed ADR, then the 2.0.0
+  release. The IKYS Knowledge split is read from `ECVT_PRIVATE_KNOWLEDGE` (aggregate
+  rates only) and SKIPs without it.
 - README v2 and the published figures (M7-T4): `scripts/reproduce.py <figure>` chains a
   figure's measure, grade and report steps into one command (prints them, `--run` runs
   them behind the scripts' spend gate); `--check`, held by a test, fails when a doc in
