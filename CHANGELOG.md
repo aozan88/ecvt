@@ -6,6 +6,11 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- Gate G7 (`gates/M7.yaml`): the PR workflow's tests and a live run, a09's eval, the
+  Knowledge and hybrid reports, `reproduce.py --check` with no figure pending, README
+  links with the case study and a video that answers, no Proposed ADR, then the 2.0.0
+  release. The IKYS Knowledge split is read from `ECVT_PRIVATE_KNOWLEDGE` (aggregate
+  rates only) and SKIPs without it.
 - Continuous validation on PRs (M7-T3): `.github/workflows/impact-on-pr.yml` and
   `scripts/pr_impact.py`. On a PR that touches `examples/wallet-api/`, the contract,
   settings and schema at the base commit are diffed against the head, the walk maps the

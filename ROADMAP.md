@@ -142,7 +142,7 @@ Kapı G6
 - [x] M7-T3 Sürekli doğrulama `impact-on-pr.yml`: her PR'da walk ($0): etki yorumu + yalnız etkilenen senaryoların replay'i; `impact:model` etiketiyle model, koşu başına bütçe tavanı; delta yalnız etiket / ayarla, kontrat diff hash'iyle cache; fork PR'da secret kullanılmadığı test edilir; main'de zamanlanmış koşu — #126 (iş akışı yalnız `examples/wallet-api/**` değişen PR'da tetiklenir; ilk canlı koşu merge sonrası) · demo #127; base replay + a07 diff #128
 - [x] M7-T3a `owner` / `department` (ADR 0042, graph şeması 1.2): opsiyonel düğüm alanları, liste, her değer kaynağı ve güveniyle (`explicit` eşleme dosyası / `x-owner` / doküman `Owner:`; `inferred` yalnız `has_attribute` mirası); kaynak elle verilen eşleme dosyası (kurumsal hedefte private, yolu ayarlardan); a02 bu alanları üretmez; birim bazlı yetki modeli açıkça ertelendi — #123
 - [ ] M7-T4 README v2 + Mermaid mimari seti + case study (≤ 5 sayfa) + 60 sn video · limitations: "IKYS recall üst sınırdır" · yayımlanan her rakam tek komutla yeniden üretilebilir
-- [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu
+- [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu · kapı dosyası `gates/M7.yaml` (14 kontrol; 2026-12-09: 4 PASS, rapor / video / ADR / sürüm bekleniyor) — #PRNUM
 
 Kapı G7 (tam yeşil olmadan tag yok)
 

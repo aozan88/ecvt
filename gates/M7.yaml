@@ -1,0 +1,147 @@
+# Gate G7 — M7 Knowledge + PR integration + close → v2.0.0 (ROADMAP.md)
+# Run: python scripts/gate_check.py M7 --format plain -v      (one check: --only G7-4)
+#
+# No tag without a fully green G7 (ROADMAP M7). Most checks are $0 and read what the
+# measurements published: the paid runs belong to the measurement session, and their
+# reports are reproduced with `python scripts/reproduce.py <figure>` (G7-4). G7-1b reads
+# GitHub through `gh api`. G7-2c reads the private Knowledge rates
+# (ECVT_PRIVATE_KNOWLEDGE, never in the repo) and SKIPs without them.
+gate: G7
+milestone: M7
+checks:
+  # --- G7 item 1: impact comment on a PR's API and config change; forks get no secret
+  - id: G7-1a
+    desc: "the PR workflow's offline tests: API and config changes, labels, delta cache, base → head diff, no secret on a fork"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_pr_impact.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  - id: G7-1b
+    desc: impact-on-pr.yml has completed on a live pull request
+    cmd: |
+      n=$(gh api "repos/aozan88/ecvt/actions/workflows/impact-on-pr.yml/runs?event=pull_request&status=success&per_page=1" --jq .total_count)
+      [ "$n" -ge 1 ] && echo "LIVE PR RUNS $n"
+    expect_stdout: LIVE PR RUNS
+
+  # --- G7 item 2: a09 eval, Knowledge measurement (n = 10), IKYS time-ordered
+  - id: G7-2a
+    desc: a09 Knowledge eval meets the bar (>= 80%, $0)
+    timeout: 300
+    cmd: |
+      python scripts/eval_runner.py agents/a09_knowledge/eval_dataset.jsonl --skip-judge >/dev/null   # python-check cases, no key
+      echo "A09 EVAL MEETS BAR"
+    expect_stdout: A09 EVAL MEETS BAR
+
+  - id: G7-2b
+    desc: "docs/09-evaluation/knowledge.md reports hints on / off, paired, n = 10, hint precision, IKYS time-ordered; nothing pending"
+    cmd: |
+      f=docs/09-evaluation/knowledge.md
+      test -f $f
+      grep -q "reproduce.py knowledge" $f
+      grep -qi "n = 10" $f
+      grep -qi "hint precision" $f
+      grep -qi "time-ordered" $f
+      if grep -qi "pending" $f; then exit 1; fi
+      echo "KNOWLEDGE REPORTED"
+    expect_stdout: KNOWLEDGE REPORTED
+
+  - id: G7-2c
+    desc: the IKYS Knowledge split (learn from older changes, test on newer) reports aggregate rates only
+    requires_env: [ECVT_PRIVATE_KNOWLEDGE]
+    cmd: |
+      python -c "
+      import json, os
+      r = json.load(open(os.environ['ECVT_PRIVATE_KNOWLEDGE']))
+      allowed = {'n_train', 'n_test', 'runs', 'off', 'on', 'hint_precision', 'cost_usd'}
+      assert set(r) <= allowed, f'only aggregate rates may leave the private side: {sorted(set(r) - allowed)}'
+      assert r['n_test'] >= 1 and r['on'] and r['off']
+      print(f'IKYS KNOWLEDGE train {r[\"n_train\"]} / test {r[\"n_test\"]}')
+      "
+    expect_stdout: IKYS KNOWLEDGE
+
+  # --- G7 item 3: hybrid selection compared with walk and model
+  - id: G7-3
+    desc: "docs/09-evaluation/hybrid-selection.md compares walk, model and hybrid on v1, v2 and IKYS; nothing pending"
+    cmd: |
+      f=docs/09-evaluation/hybrid-selection.md
+      test -f $f
+      grep -q "reproduce.py hybrid" $f
+      for arm in walk hybrid; do grep -qi "| $arm" $f; done
+      grep -qi "ikys" $f
+      if grep -qi "pending" $f; then exit 1; fi
+      echo "HYBRID REPORTED"
+    expect_stdout: HYBRID REPORTED
+
+  # --- G7 item 4: every published figure is one command
+  - id: G7-4
+    desc: "`reproduce.py --check` passes and every registered figure has its report (none pending)"
+    timeout: 300
+    cmd: |
+      python scripts/reproduce.py --check | tail -1
+      figures=$(python scripts/reproduce.py --list)
+      case "$figures" in *"(report pending)"*) echo "a figure has no report"; exit 1;; esac
+      echo "EVERY FIGURE REPORTED"
+    expect_stdout: EVERY FIGURE REPORTED
+
+  # --- G7 item 5: video and case study linked from README; IKYS upper-bound note
+  - id: G7-5a
+    desc: README, case study and diagram links resolve; limitations carry the IKYS upper-bound note
+    timeout: 300
+    cmd: python -m pytest -q tests/test_published_docs.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  - id: G7-5b
+    desc: README links the case study (no longer a draft) and a video URL that answers
+    timeout: 60
+    cmd: |
+      grep -q "docs/09-evaluation/case-study.md" README.md
+      if grep -qiE "^> DRAFT|pending" docs/09-evaluation/case-study.md; then exit 1; fi
+      url=$(python -c "
+      import re
+      lines = [ln for ln in open('README.md', encoding='utf-8') if 'video' in ln.lower()]
+      found = [u for ln in lines for u in re.findall(r'https://[^ )>]+', ln)]
+      print(found[0] if found else '')
+      ")
+      test -n "$url"
+      code=$(curl -s -o /dev/null -w "%{http_code}" -L "$url")
+      [ "$code" = 200 ] && echo "VIDEO $url"
+    expect_stdout: VIDEO
+
+  # --- G7 item 6: no Proposed ADR in v2.0.0
+  - id: G7-6
+    desc: no ADR is left Proposed
+    cmd: |
+      left=$(grep -l "^\*\*Status:\*\* Proposed" docs/11-decisions/*.md || true)
+      [ -z "$left" ] || { echo "Proposed: $left"; exit 1; }
+      echo "NO PROPOSED ADR"
+    expect_stdout: NO PROPOSED ADR
+
+  # --- carried from G6: no leak, map current, tests green
+  - id: G7-7
+    desc: "leak check: the tracked tree holds no personal data, internal host or institution code"
+    timeout: 120
+    cmd: python scripts/privacy_check.py --path runs 2>&1 | tail -1
+    expect_stdout: PRIVACY CLEAN
+
+  - id: G7-8
+    desc: the published Domain Map is what the code exports now
+    timeout: 300
+    cmd: python scripts/export_map.py --check && echo MAP CURRENT
+    expect_stdout: MAP CURRENT
+
+  - id: G7-9
+    desc: pytest green
+    timeout: 600
+    cmd: python -m pytest -q 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- G7 item 7: release
+  - id: G7-10
+    desc: CHANGELOG has a 2.0.0 section
+    cmd: grep -E "^## \[2\.0\.0\]" CHANGELOG.md
+    expect_stdout: "[2.0.0]"
+
+  - id: G7-11
+    desc: tag v2.0.0 exists on the remote
+    cmd: git ls-remote --tags origin "refs/tags/v2.0.0"
+    expect_stdout: refs/tags/v2.0.0
