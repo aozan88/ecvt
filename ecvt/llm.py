@@ -210,6 +210,9 @@ thread went on generating, and the Manager's retry started a second one beside i
 `to_thread` call reaches the stage; a thread pool must copy it explicitly."""
 
 
+REFUSAL_NOTE = " (the API stopped the reply: refusal)"
+
+
 class StructuredCallError(RuntimeError):
     """The model never produced output that satisfied the validator."""
 
@@ -217,6 +220,12 @@ class StructuredCallError(RuntimeError):
         super().__init__(message)
         self.attempts = attempts
         self.usage = usage
+
+    @property
+    def refused(self) -> bool:
+        """Every attempt was stopped by the API with `refusal`: the model would not
+        answer this input at all, so another try on the same model cannot help."""
+        return bool(self.attempts) and all(a.endswith(REFUSAL_NOTE) for a in self.attempts)
 
     def explain(self, what: str, limit: int = 1200) -> str:
         """A failure message that says what was wrong, not just how often.
@@ -611,7 +620,7 @@ def structured_call(
             # M7-B: the eval judge's replies stopped with `refusal` partway through the tool
             # input, and the validator then reported a missing field ("must be a boolean,
             # got None"). Say what happened; a correction of a refused reply cannot help.
-            failures[-1] += " (the API stopped the reply: refusal)"
+            failures[-1] += REFUSAL_NOTE
         if attempt == max_attempts:
             break
         if cut or refused:

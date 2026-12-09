@@ -45,6 +45,12 @@ from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredCallError, Usage, load_en
 from ecvt.settings import gate
 
 PASS_THRESHOLD = 0.80
+
+# M7-C: Haiku 5.5 stopped the a03 judge's reply with `refusal` on every attempt for
+# whole cases (sg-006, sg-008: 0/3), and Haiku has no server-side refusal fallback.
+# A case the judge will not read is unmeasured, not failed, so it is graded once on
+# this model instead. Priced and reported on its own (`judge_fallback_usage`).
+JUDGE_FALLBACK_MODEL = os.environ.get("ECVT_JUDGE_FALLBACK_MODEL", "claude-sonnet-5-5")
 MIN_CASES = 10
 REQUIRED_FIELDS = ("id", "input", "category", "scoring")
 KNOWN_SCORING = ("schema-valid", "keyword-match", "python-check", "llm-judge")
@@ -134,6 +140,8 @@ class EvalReport:
     skipped: list[tuple[str, str]] = field(default_factory=list)
     """(case_id, reason) for cases that could not be run — counted as neither
     pass nor fail, and called out, because a silent skip inflates the rate."""
+    fallback_usage: Usage | None = None
+    """Judge calls made on JUDGE_FALLBACK_MODEL; a different price from `usage`."""
 
     @property
     def pass_rate(self) -> float | None:
@@ -167,7 +175,12 @@ class EvalReport:
                 for r in self.results
             ],
             "usage": self.usage.as_dict(),
+            **_fallback_dict(self.fallback_usage),
         }
+
+
+def _fallback_dict(usage: Usage | None) -> dict[str, Any]:
+    return {"judge_fallback_usage": usage.as_dict()} if usage is not None and usage.calls else {}
 
 
 # --- dataset ---------------------------------------------------------------
@@ -329,6 +342,8 @@ def score_llm_judge(
     model: str = DEFAULT_SUBAGENT_MODEL,
     usage: Usage | None = None,
     max_chars: int = 200_000,
+    fallback_model: str | None = JUDGE_FALLBACK_MODEL,
+    fallback_usage: Usage | None = None,
 ) -> CaseResult:
     def result(passed: bool, detail: str) -> CaseResult:
         return CaseResult(case.id, case.scoring, case.category, passed, detail)
@@ -381,25 +396,43 @@ def score_llm_judge(
         "Call grade."
     )
 
-    try:
-        call = structured_call(
+    def grade(on: str) -> Any:
+        return structured_call(
             system=JUDGE_SYSTEM,
             user=user,
             tool=tool,
             validate=lambda d: _require_bool(d, "satisfies_rubric"),
             client=client,
-            model=model,
+            model=on,
             max_tokens=2048,
         )
+
+    note = ""
+    try:
+        call = grade(model)
     except StructuredCallError as exc:
         if usage is not None:
             _merge(usage, exc.usage)
-        return result(False, exc.explain("grader produced no verdict")[:DETAIL_CHARS])
-
-    if usage is not None:
-        _merge(usage, call.usage)
+        why = exc.explain("grader produced no verdict")
+        if not (exc.refused and fallback_model and fallback_model != model):
+            return result(False, why[:DETAIL_CHARS])
+        try:
+            call = grade(fallback_model)
+        except StructuredCallError as again:
+            if fallback_usage is not None:
+                _merge(fallback_usage, again.usage)
+            return result(
+                False,
+                f"{why}; fallback {again.explain(fallback_model)}"[:DETAIL_CHARS],
+            )
+        if fallback_usage is not None:
+            _merge(fallback_usage, call.usage)
+        note = f"[graded by {fallback_model}: {model} refused every attempt] "
+    else:
+        if usage is not None:
+            _merge(usage, call.usage)
     passed = bool(call.data["satisfies_rubric"])
-    return result(passed, str(call.data.get("reason", ""))[:DETAIL_CHARS])
+    return result(passed, (note + str(call.data.get("reason", "")))[:DETAIL_CHARS])
 
 
 def _require_bool(data: dict[str, Any], key: str) -> dict[str, Any]:
@@ -861,7 +894,8 @@ def run_dataset(
         cases = [c for c in cases if c.id == only]
 
     usage = Usage(model=ctx.model)
-    report = EvalReport(agent=agent, results=[], usage=usage)
+    fallback = Usage(model=JUDGE_FALLBACK_MODEL)
+    report = EvalReport(agent=agent, results=[], usage=usage, fallback_usage=fallback)
 
     if adapter is None:
         report.skipped = [(c.id, f"no adapter for {agent}") for c in cases]
@@ -893,7 +927,10 @@ def run_dataset(
                 report.results.append(score_python_check(case, inv))
             else:
                 report.results.append(
-                    score_llm_judge(case, inv, client=ctx.client, model=ctx.model, usage=usage)
+                    score_llm_judge(
+                        case, inv, client=ctx.client, model=ctx.model, usage=usage,
+                        fallback_usage=fallback,
+                    )
                 )
         except Unmeasurable as exc:
             report.skipped.append((case.id, f"unmeasurable: {exc}"[:200]))
@@ -951,6 +988,7 @@ class RepeatedReport:
     runs: list[EvalReport]
     tallies: list[CaseTally]
     usage: Usage
+    fallback_usage: Usage | None = None
 
     @property
     def pooled(self) -> tuple[int, int]:
@@ -1012,6 +1050,7 @@ class RepeatedReport:
             "stable_fail": [t.case_id for t in self.by_verdict(STABLE_FAIL)],
             "skipped": [{"run": i, "case": c, "reason": r} for i, c, r in self.skipped],
             "usage": self.usage.as_dict(),
+            **_fallback_dict(self.fallback_usage),
             "per_run": [r.as_dict() for r in self.runs],
         }
 
@@ -1041,10 +1080,13 @@ def run_dataset_repeated(
 
     reports: list[EvalReport] = []
     usage = Usage(model=ctx.model)
+    fallback = Usage(model=JUDGE_FALLBACK_MODEL)
     for _ in range(runs):
         report = run_dataset(dataset_path, ctx=ctx, only=only, skip_judge=skip_judge)
         reports.append(report)
         _merge(usage, report.usage)
+        if report.fallback_usage is not None:
+            _merge(fallback, report.fallback_usage)
         for result in report.results:
             tally = tallies.setdefault(
                 result.case_id, CaseTally(result.case_id, result.scoring, result.category)
@@ -1055,7 +1097,10 @@ def run_dataset_repeated(
             else:
                 tally.last_failure = result.detail
 
-    return RepeatedReport(agent=agent, runs=reports, tallies=list(tallies.values()), usage=usage)
+    return RepeatedReport(
+        agent=agent, runs=reports, tallies=list(tallies.values()), usage=usage,
+        fallback_usage=fallback,
+    )
 
 
 def render_repeated_report(report: RepeatedReport, verbose: bool = False) -> str:
@@ -1092,6 +1137,8 @@ def render_repeated_report(report: RepeatedReport, verbose: bool = False) -> str
         lines.append(f"  SKIP  run {i}  {case_id}  {reason}")
     if report.usage.calls:
         lines.append(f"  usage: {json.dumps(report.usage.as_dict())}")
+    if report.fallback_usage is not None and report.fallback_usage.calls:
+        lines.append(f"  judge fallback usage: {json.dumps(report.fallback_usage.as_dict())}")
     return "\n".join(lines)
 
 
@@ -1115,6 +1162,8 @@ def render_report(report: EvalReport, verbose: bool = False) -> str:
         lines.append(f"  SKIP  {case_id}  {reason}")
     if report.usage.calls:
         lines.append(f"  usage: {json.dumps(report.usage.as_dict())}")
+    if report.fallback_usage is not None and report.fallback_usage.calls:
+        lines.append(f"  judge fallback usage: {json.dumps(report.fallback_usage.as_dict())}")
     return "\n".join(lines)
 
 
