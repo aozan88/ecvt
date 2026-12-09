@@ -22,6 +22,8 @@ case was matched. Cells are median (min–max) over runs.
 
 ## Result — clean documents
 
+<!-- reproduce: python scripts/reproduce.py change-impact-v1 -->
+
 <!-- python scripts/change_benchmark.py --report --markdown <file> -->
 
 | arm | n | selection P | selection R | invalidated R | rerun R | new R | bug cases /5 | flagged /5 | cost $/run |

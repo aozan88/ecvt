@@ -1,0 +1,232 @@
+"""Every published figure, reproduced with one command (M7-T4, gate G7).
+
+    python scripts/reproduce.py --list                    # figures, docs, cost ($0)
+    python scripts/reproduce.py change-impact-v1          # print the steps ($0)
+    python scripts/reproduce.py change-impact-v1 --run    # run them, stop at the first failure
+    python scripts/reproduce.py --check                   # registry matches docs and scripts ($0)
+
+A figure is a table published in README.md or docs/09-evaluation/. Its steps are the
+measurement scripts' own commands, in order (measure, grade, report); this file only
+chains them. Paid steps stay behind the scripts' spend gate (ADR 0031): with spend off
+they refuse and `--run` stops there. Every published doc names its figure in a
+`<!-- reproduce: python scripts/reproduce.py <id> -->` line, and `--check` fails when a
+doc, a script or a flag a step uses is missing.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import subprocess
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+PY = "python"
+MARK = re.compile(r"<!-- reproduce: python scripts/reproduce\.py ([\w-]+)")
+WALLET = "wallet-api up: uvicorn app:app --app-dir examples/wallet-api --port 8000"
+
+
+@dataclass(frozen=True)
+class Figure:
+    what: str
+    doc: str | None  # None: measured, report pending
+    steps: list[list[str]]
+    cost: str
+    needs: list[str] = field(default_factory=list)
+
+
+def _bench(*args: str) -> list[str]:
+    return [PY, "scripts/change_benchmark.py", *args]
+
+
+INJECT = ("override", "fence", "claim")
+
+FIGURES: dict[str, Figure] = {
+    "gate-g4": Figure(
+        "catch rate, Manager vs fixed chain, n = 10, judge-graded (README Status)",
+        "README.md",
+        [[PY, "scripts/gate_check.py", "M4", "--only", "G4-1,G4-2,G4-3", "-v"]],
+        "~$0.5",
+        ["spend.measurement"],
+    ),
+    "baseline": Figure(
+        "ECVT vs Schemathesis vs Claude Code + Opus, known defects caught",
+        "docs/09-evaluation/baseline.md",
+        [
+            [PY, "scripts/baseline.py", "--arm", "ecvt", "--runs", "5"],
+            [PY, "scripts/baseline.py", "--arm", "schemathesis", "--runs", "5"],
+            [PY, "scripts/baseline.py", "--arm", "claude-code", "--runs", "5"],
+            [PY, "scripts/baseline.py", "--grade"],
+        ],
+        "~$1.2",
+        ["spend.measurement", "pip install schemathesis", "claude CLI (Opus arm)"],
+    ),
+    "model-matrix": Figure(
+        "a03 on Haiku / Sonnet / Opus, catch rate and cost",
+        "docs/09-evaluation/model-matrix.md",
+        [
+            [PY, "scripts/n_run.py", "--runs", "5", "--label", f"matrix-{m}", "--plugin", "wallet",
+             "--scenario-model", f"claude-{m}-5-5"]
+            for m in ("haiku", "sonnet", "opus")
+        ],
+        "~$1.5",
+        ["spend.measurement", WALLET],
+    ),
+    "change-impact-v1": Figure(
+        "API / config / business-rule changes: selection P / R, new-case R, clean and injected",
+        "docs/09-evaluation/change-impact-v1.md",
+        [
+            _bench("--arm", "walk", "--runs", "1"),
+            _bench("--arm", "ecvt", "--runs", "10"),
+            _bench("--arm", "opus", "--runs", "10"),
+            *[_bench("--arm", "walk", "--runs", "1", "--inject", i) for i in INJECT],
+            *[_bench("--arm", "ecvt", "--runs", "10", "--inject", i) for i in INJECT],
+            _bench("--grade"),
+            _bench("--report"),
+        ],
+        "~$12",
+        ["spend.measurement", "claude CLI (Opus arm)"],
+    ),
+    "change-impact-v2": Figure(
+        "schema / decision / integration changes: selection, rules, new cases",
+        "docs/09-evaluation/change-impact-v2.md",
+        [
+            _bench("--set", "v2", "--arm", "walk", "--runs", "1"),
+            _bench("--set", "v2", "--arm", "ecvt", "--runs", "10"),
+            _bench("--set", "v2", "--arm", "opus", "--runs", "10"),
+            _bench("--set", "v2", "--grade"),
+            _bench("--set", "v2", "--report"),
+        ],
+        "~$6",
+        ["spend.measurement", "claude CLI (Opus arm)"],
+    ),
+    "hybrid": Figure(
+        "hybrid selection (walk candidates, the model filters) beside walk and model (M7-T1b)",
+        None,
+        [_bench("--set", "all", "--arm", "hybrid", "--runs", "10"), _bench("--set", "all", "--report")],
+        "~$0.3",
+        ["spend.measurement"],
+    ),
+    "router": Figure(
+        "change router: rules vs Manager vs always generate_delta, n = 10 (M7-T0)",
+        None,
+        [[PY, "scripts/route_benchmark.py", "--runs", "10", "--label", "m7-t0", "--set", "all"]],
+        "~$0.5",
+        ["spend.measurement"],
+    ),
+    "ikys-replay": Figure(
+        "seven real changes of a private system, aggregate rates only",
+        "docs/09-evaluation/ikys-replay.md",
+        [
+            [PY, "scripts/private_replay.py", "MANIFEST", "--runs", "1"],
+            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--runs", "3", "--rates", "RATES"],
+        ],
+        "~$0.07",
+        ["spend.measurement", "the private manifest (outside this repository): --manifest"],
+    ),
+    "a09-eval": Figure(
+        "a09 Knowledge eval cases (bar 80%)",
+        "agents/a09_knowledge/eval_dataset.jsonl",
+        [[PY, "scripts/eval_runner.py", "agents/a09_knowledge/eval_dataset.jsonl"]],
+        "$0",
+    ),
+}
+
+PLACEHOLDERS = {"MANIFEST", "RATES"}
+
+
+def resolve(step: list[str], manifest: Path | None) -> list[str]:
+    out = []
+    for arg in step:
+        if arg == "MANIFEST":
+            if manifest is None:
+                raise SystemExit("this figure reads the private manifest: give --manifest PATH")
+            arg = str(manifest)
+        elif arg == "RATES":
+            arg = str((manifest or Path(".")).parent / "replay" / "rates.json")
+        out.append(arg)
+    return out
+
+
+def _help(script: str) -> str:
+    proc = subprocess.run(
+        [sys.executable, script, "--help"], cwd=ROOT, capture_output=True, text=True, check=False
+    )
+    return proc.stdout + proc.stderr
+
+
+def check() -> list[str]:
+    """What is wrong with the registry: docs without a marker, missing scripts or flags."""
+    problems, helps = [], {}
+    for fid, fig in FIGURES.items():
+        if fig.doc and not (ROOT / fig.doc).exists():
+            problems.append(f"{fid}: {fig.doc} does not exist")
+        for step in fig.steps:
+            script = step[1]
+            if not (ROOT / script).exists():
+                problems.append(f"{fid}: {script} does not exist")
+                continue
+            text = helps.setdefault(script, _help(script))
+            for flag in (a for a in step[2:] if a.startswith("--")):
+                if not re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", text):
+                    problems.append(f"{fid}: {script} has no {flag}")
+    for doc in sorted((ROOT / "docs" / "09-evaluation").glob("*.md")):
+        text = doc.read_text(encoding="utf-8")
+        if "## Result" not in text:
+            continue
+        named = MARK.findall(text)
+        if not named:
+            problems.append(f"{doc.relative_to(ROOT)}: publishes a result with no reproduce line")
+        problems += [f"{doc.relative_to(ROOT)}: unknown figure {n!r}" for n in named if n not in FIGURES]
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    problems += [
+        f"README.md: no row for {fid}"
+        for fid, fig in FIGURES.items()
+        if fig.doc and not re.search(rf"`python scripts/reproduce\.py {fid}[` ]", readme)
+    ]
+    return problems
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser.add_argument("figure", nargs="?", choices=sorted(FIGURES))
+    parser.add_argument("--list", action="store_true", help="List the figures ($0).")
+    parser.add_argument("--check", action="store_true", help="Check the registry ($0).")
+    parser.add_argument("--run", action="store_true", help="Run the steps (paid steps need spend).")
+    parser.add_argument("--manifest", type=Path, help="The private manifest (ikys-replay only).")
+    args = parser.parse_args(argv)
+
+    if args.check:
+        problems = check()
+        for p in problems:
+            print(f"- {p}")
+        print("REPRODUCIBLE" if not problems else f"{len(problems)} problem(s)")
+        return 1 if problems else 0
+    if args.list or not args.figure:
+        for fid, fig in FIGURES.items():
+            print(f"{fid:18} {fig.cost:>7}  {fig.doc or '(report pending)'}\n{'':27}{fig.what}")
+        return 0
+
+    fig = FIGURES[args.figure]
+    # Printing only: placeholders may stay; running needs every value.
+    steps = [resolve(s, args.manifest) for s in fig.steps] if args.run or args.manifest else fig.steps
+    print(f"# {args.figure}: {fig.what}\n# doc: {fig.doc or 'pending'} · cost {fig.cost}")
+    for need in fig.needs:
+        print(f"# needs: {need}")
+    for step in steps:
+        print(" ".join(step))
+    if not args.run:
+        return 0
+    for step in steps:
+        print(f"\n$ {' '.join(step)}", flush=True)
+        code = subprocess.run([sys.executable, *step[1:]], cwd=ROOT, check=False).returncode
+        if code:
+            print(f"stopped: exit {code}", file=sys.stderr)
+            return code
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

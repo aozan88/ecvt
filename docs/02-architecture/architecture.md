@@ -5,6 +5,9 @@
 > (a02) — are all live on `main` (PRs #25, #26); M3 adds the plugin layer
 > (M3-T1 #37, M3-T2 #38) the ecvt-eval MCP server (M3-T3) and the Dev + Business reports (M3-T4) and the n8n trigger (M3-T5); 1.0.1 adds the browser UI on `ecvt serve` (ADR 0016); M4-T3 makes the Manager a planner (ADR 0020). Stage contracts, context passing and error
 > handling: [`pipeline.md`](pipeline.md).
+>
+> **v2 (M5–M7):** change flow, domain graph, PR workflow and selection are drawn in
+> [`diagrams/`](diagrams/README.md); this text predates them.
 
 ## 1. System context
 

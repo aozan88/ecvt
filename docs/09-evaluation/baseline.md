@@ -19,6 +19,8 @@ same rubric, every arm.
 
 ## Result
 
+<!-- reproduce: python scripts/reproduce.py baseline -->
+
 | Arm | Defects caught (min / median / max) | Findings / run | Outside the list | False positives | Cost / run | Time / run |
 |---|---|---|---|---|---|---|
 | ECVT | 4 / **7** / 7 | 9 | 2 | 0 | **$0.0075** | 30 s |

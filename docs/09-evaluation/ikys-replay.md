@@ -30,6 +30,8 @@
 
 ## Result
 
+<!-- reproduce: python scripts/reproduce.py ikys-replay -->
+
 | arm | n changes | runs | selection P | selection R | cost |
 |---|---|---|---|---|---|
 | walk | 7 | 1 | 0.379 | 1.0 | $0 |

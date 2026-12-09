@@ -6,6 +6,19 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- Gate G7 (`gates/M7.yaml`): the PR workflow's tests and a live run, a09's eval, the
+  Knowledge and hybrid reports, `reproduce.py --check` with no figure pending, README
+  links with the case study and a video that answers, no Proposed ADR, then the 2.0.0
+  release. The IKYS Knowledge split is read from `ECVT_PRIVATE_KNOWLEDGE` (aggregate
+  rates only) and SKIPs without it.
+- README v2 and the published figures (M7-T4): `scripts/reproduce.py <figure>` chains a
+  figure's measure, grade and report steps into one command (prints them, `--run` runs
+  them behind the scripts' spend gate); `--check`, held by a test, fails when a doc in
+  `docs/09-evaluation/` publishes a result without a `reproduce` line, or a step names a
+  script or flag that does not exist. README v2: change impact and PR usage, agents as
+  built, results with a reproduce table, limitations with the IKYS upper-bound note.
+  Five Mermaid views in `docs/02-architecture/diagrams/` and a case study draft
+  (`docs/09-evaluation/case-study.md`; its M7 section waits for the measurements).
 - Continuous validation on PRs (M7-T3): `.github/workflows/impact-on-pr.yml` and
   `scripts/pr_impact.py`. On a PR that touches `examples/wallet-api/`, the contract,
   settings and schema at the base commit are diffed against the head, the walk maps the
@@ -52,6 +65,9 @@ All notable changes to ECVT are documented here. Format based on
   the validator's last error (`explain()`): the M7 measurement's c8 failures
   (`state_rule_changes`, 2 of 9 runs) and a03's sg-006 grade said only "no valid output in
   3 attempts".
+- The PR comment says a reason shared by several scenarios once, in the list's heading
+  (`3 of 4: walk — …`); a line repeats only its own. The demo PR repeated the walk's
+  one reason on 22 lines.
 - **Change router comparison, before M7-T0's paid run** (Project 01): the manager's
   prompt says a removed element is never callable, and code refuses a `generate_delta`
   whose focus holds only removed elements while a callable one was offered (otherwise
