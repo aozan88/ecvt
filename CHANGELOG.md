@@ -18,6 +18,14 @@ All notable changes to ECVT are documented here. Format based on
   precision from the pool's 0.265 to 0.808 at recall 0.768 (89 labelled scenarios
   dropped, mostly c3 and c8); Knowledge gives no hint on the wallet (0 of 26
   signatures, as expected); a03 eval 73 %, below its 80 % bar, all misses judged.
+- M7-C wallet measurements, after #139 (`hybrid-selection.md`, `knowledge.md`,
+  `change-impact-m7.md` § M7-C; on these 8 changes, n = 10):
+  - **Hybrid**: P / R 0.401 / 0.951, against ECVT's 0.600 / 0.890. It dropped 606
+    candidates, 25 of them labelled (c8 20).
+  - **Knowledge**: n = 10, 0 hints, `hintable` 0.
+  - **Router**: `rules+check` check failures fell from 7 to 1, `ingestion_failed` was 0,
+    and `check_wins` is still false.
+  - **a03 eval**: 93 % with the judge fallback (#140); 73 % without it.
 
 ### Added
 - `scripts/knowledge_benchmark.py` (M7-T2, $0): the frozen set replayed before and after

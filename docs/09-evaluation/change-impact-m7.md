@@ -171,3 +171,48 @@ sg-001…003, 005, 007, 009, 010: 3 / 3 · sg-004: 1 / 3 · sg-006, sg-008: 0 / 
 miss is a judged case. sg-006 still gets no verdict ("satisfies_rubric must be a
 boolean, got None"); sg-008's judge text reads like a pass but scores a fail; the
 runner keeps no full reasons. $0.109.
+
+## M7-C (2026-12)
+
+> Measured 2026-12-09 after #139: `artifacts/route/m7c-router/` and
+> `artifacts/a03-m7c.json`. Wallet only, **on these 8 changes**. Selection and
+> Knowledge are reported in [hybrid-selection](hybrid-selection.md) and
+> [knowledge](knowledge.md).
+
+### Router (ADR 0043, n = 10)
+
+<!-- reproduce: python scripts/reproduce.py router -->
+
+| router | v1 /5 median | v2 /3 median | all /8 median (mean) | `ask_human` right (c3) | `generate_delta` right | $ (10 runs) |
+|---|---|---|---|---|---|---|
+| rules | 4 | 2.5 | 6.5 (6.0) | 4 / 10 | 56 / 70 | 0 |
+| rules + check | 2.5 | 1.5 | 4 (4.0) | 7 / 10 | 33 / 70 | 0.096 |
+| always `generate_delta` | 4 | 3 | 7 (7.0) | 0 / 10 | 70 / 70 | 0 |
+
+`check_wins` is **false** again. The check ran on 80 routes:
+- It asked in 79 and failed in 1. M7-B failed in 7: c7 3, c8 4. The one M7-C failure
+  is on c8, a quote with words added: "… answered with 404 on the transaction
+  history." The quote fix in #139 closed the diff-mark failures.
+- It asks where it should not: c2 10, c1 9, c6 8, c8 6 runs.
+- `ingestion_failed` was 0, and the run finished in one invocation.
+
+The rules alone vary from run to run (min 3, max 7), because they read the change record
+the model ingests. Impact cost was $0.210. ADR 0043 is unchanged.
+
+### a03 eval (3 runs)
+
+<!-- reproduce: python scripts/reproduce.py a03-eval -->
+
+| | pooled | runs |
+|---|---|---|
+| before #140 | 73 % (22 / 30) | 80 / 60 / 80 % |
+| with #140 | **93 % (28 / 30)** | 100 / 100 / 80 %, **meets the 80 % bar** |
+
+- **Before #140**, 7 of the 8 misses were the Haiku judge's replies stopped with
+  `refusal` on every attempt (sg-006 3, sg-008 3, sg-004 1). They are not a03 output.
+- **With #140**, such a case is graded once on `claude-sonnet-5-5`. That happened 4
+  times, and all 4 passed.
+- **The 2 remaining misses** are Haiku verdicts, both in run 3:
+  - sg-006: two concurrency scenarios were judged to be one defect idea.
+  - sg-007: the output invented `POST /nodes` setup writes on a read-only spec.
+- **Cost**: Haiku $0.103, fallback $0.070.
