@@ -16,6 +16,8 @@ states for a decision or integration document, against the rules labelled in
 
 ## Result — clean documents
 
+<!-- reproduce: python scripts/reproduce.py change-impact-v2 -->
+
 <!-- python scripts/change_benchmark.py --set v2 --report --markdown <file> -->
 
 | arm | n | selection P | selection R | rerun R | new R | rule P | rule R | bug cases /3 | cost $/run |
