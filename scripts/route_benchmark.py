@@ -12,12 +12,14 @@ That is scoring code: it reads `truth.yaml`, which no agent or core module does.
 
     # $0, offline: walk-only impact, rule router (no model anywhere)
     python scripts/route_benchmark.py --runs 1 --no-model --label walk-rules
-    # the comparison: impact with the model, both routers, n >= 10 (needs ANTHROPIC_API_KEY)
+    # the comparison: impact with the model, rules and rules+check, n >= 10 (needs ANTHROPIC_API_KEY)
     python scripts/route_benchmark.py --runs 10 --label m7-t0 --set all
 
-The rule router stays the default unless the manager's mean is higher than both the
-rules' and a constant `always_generate_delta` router's, which scores every change
-whose label expects new cases (M7-T0; no labelled change expects rerun_only). Results: artifacts/route/<label>/ (per run: impact and route files;
+Routers (ADR 0043): `rules` (code, $0) and `rules+check` (the rules with one open-case
+call, capped by router.max_usd), beside a constant `always_generate_delta` that scores
+every change whose label expects new cases (no labelled change expects rerun_only).
+`check_wins` only when rules+check beats both. M7-T0 compared a model router
+(`manager`), which tied the constant and was removed. Results: artifacts/route/<label>/ (per run: impact and route files;
 summary.json) and a summary on stdout.
 """
 
@@ -41,7 +43,7 @@ from ecvt.changes import ingest_change
 from ecvt.impact import map_impact
 from ecvt.llm import load_env
 from ecvt.schema import read_scenarios_jsonl
-from ecvt.settings import gate
+from ecvt.settings import gate, load_settings
 
 WALLET = REPO_ROOT / "examples" / "wallet-api"
 CHANGES = WALLET / "changes"
@@ -86,7 +88,8 @@ def run_once(out: Path, *, use_model: bool, routers: list[str], scenarios_path: 
         impact.write(out / f"impact-{cid}.json")
         want = expected_route(yaml.safe_load((folder / "truth.yaml").read_text(encoding="utf-8")))
         for router in routers:
-            decision = route_change(record, impact, router=router)
+            decision = route_change(record, impact, router=router, scenarios=scenarios,
+                                    max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
             decision.write(out / f"route-{router}-{cid}.json")
             rows.append({"change": cid, "router": router, "route": decision.route, "expected": want,
                          "correct": decision.route == want, "impact": impact.counts(),
@@ -133,9 +136,9 @@ def summarize(runs: list[list[dict[str, Any]]], routers: list[str]) -> dict[str,
         }  # fmt: skip
     seen = {(i, r["change"]): r["impact_cost_usd"] for i, rows in enumerate(runs) for r in rows}
     out["impact_cost_usd"] = round(sum(seen.values()), 6)
-    if {"rules", "manager"} <= set(routers):
+    if {"rules", "rules+check"} <= set(routers):
         mean = {r: out["routers"][r]["mean"] for r in names}
-        out["manager_wins"] = mean["manager"] > mean["rules"] and mean["manager"] > mean[CONSTANT]
+        out["check_wins"] = mean["rules+check"] > mean["rules"] and mean["rules+check"] > mean[CONSTANT]
     return out
 
 
@@ -144,7 +147,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--runs", type=int, default=10)
     parser.add_argument("--label", required=True)
     parser.add_argument("--no-model", action="store_true", help="Walk-only impact; implies --routers rules.")
-    parser.add_argument("--routers", default="rules,manager")
+    parser.add_argument("--routers", default="rules,rules+check")
     parser.add_argument("--scenarios", default=str(FROZEN))
     parser.add_argument("--set", dest="set_name", choices=("v1", "v2", "all"), default="v1",
                         help="Benchmark set (changes/benchmark.yaml); default v1.")  # fmt: skip
@@ -172,8 +175,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {name}: " + "; ".join(f"{r} {s['median']}/{s['of']}" for r, s in routers_in_set.items()))
     print(f"(on this benchmark's {len(change_ids())} changes; n covers run-to-run variance, not the "
           "small, unbalanced set of changes)")  # fmt: skip
-    print(f"impact ${summary['impact_cost_usd']}" + (f"; manager wins: {summary['manager_wins']}"
-                                                     if "manager_wins" in summary else ""))  # fmt: skip
+    print(f"impact ${summary['impact_cost_usd']}" + (f"; rules+check wins: {summary['check_wins']}"
+                                                     if "check_wins" in summary else ""))  # fmt: skip
     return 0
 
 
