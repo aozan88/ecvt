@@ -8,9 +8,10 @@
 A figure is a table published in README.md or docs/09-evaluation/. Its steps are the
 measurement scripts' own commands, in order (measure, grade, report); this file only
 chains them. Paid steps stay behind the scripts' spend gate (ADR 0031): with spend off
-they refuse and `--run` stops there. Every published doc names its figure in a
-`<!-- reproduce: python scripts/reproduce.py <id> -->` line, and `--check` fails when a
-doc, a script or a flag a step uses is missing.
+they refuse and `--run` stops there. Every measurement doc names its figures in
+`<!-- reproduce: python scripts/reproduce.py <id> -->` lines (the README and the case
+study only cite them), and `--check` fails when a doc, a script or a flag a step uses
+is missing.
 """
 
 from __future__ import annotations
@@ -103,18 +104,43 @@ FIGURES: dict[str, Figure] = {
         ["spend.measurement", "claude CLI (Opus arm)"],
     ),
     "hybrid": Figure(
-        "hybrid selection (walk candidates, the model filters) beside walk and model (M7-T1b)",
-        None,
-        [_bench("--set", "all", "--arm", "hybrid", "--runs", "10"), _bench("--set", "all", "--report")],
-        "~$0.3",
+        "M7 selection: walk / ECVT / hybrid and hybrid's candidate pool, v1 + v2, n = 10",
+        "docs/09-evaluation/change-impact-m7.md",
+        [
+            _bench("--set", "all", "--out", "artifacts/change-m7", "--arm", "walk", "--runs", "1"),
+            _bench("--set", "all", "--out", "artifacts/change-m7", "--arm", "ecvt", "--runs", "10"),
+            _bench("--set", "all", "--out", "artifacts/change-m7", "--arm", "hybrid", "--runs", "10"),
+            _bench("--set", "all", "--out", "artifacts/change-m7", "--grade"),
+            _bench("--set", "all", "--out", "artifacts/change-m7", "--report"),
+        ],
+        "~$1.3",
         ["spend.measurement"],
     ),
     "router": Figure(
-        "change router: rules vs Manager vs always generate_delta, n = 10 (M7-T0)",
-        None,
+        "change router on the 8 changes, n = 10 (M7-T0 measured the removed manager; "
+        "today: rules, rules+check, the constant — ADR 0043)",
+        "docs/09-evaluation/change-impact-m7.md",
         [[PY, "scripts/route_benchmark.py", "--runs", "10", "--label", "m7-t0", "--set", "all"]],
-        "~$0.5",
+        "~$0.4",
         ["spend.measurement"],
+    ),
+    "a03-eval": Figure(
+        "a03 eval, 3 runs (M7-T0b regression check)",
+        "docs/09-evaluation/change-impact-m7.md",
+        [[PY, "scripts/eval_runner.py", "agents/a03_scenario_generator/eval_dataset.jsonl", "--runs", "3",
+          "--out", "artifacts/a03-m7.json"]],
+        "~$0.11",
+        ["spend.measurement"],
+    ),
+    "ikys-m7": Figure(
+        "IKYS model and hybrid, n = 10, aggregate rates only",
+        "docs/09-evaluation/change-impact-m7.md",
+        [
+            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--runs", "10", "--rates", "RATES"],
+            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--hybrid", "--runs", "10", "--rates", "RATES_HYBRID"],
+        ],
+        "~$0.33",
+        ["spend.measurement", "the private manifest (outside this repository): --manifest"],
     ),
     "ikys-replay": Figure(
         "seven real changes of a private system, aggregate rates only",
@@ -134,7 +160,9 @@ FIGURES: dict[str, Figure] = {
     ),
 }
 
-PLACEHOLDERS = {"MANIFEST", "RATES"}
+PLACEHOLDERS = {"MANIFEST", "RATES", "RATES_HYBRID"}
+# Docs that only cite figures published elsewhere (each linked to its source doc).
+NOT_FIGURES = {"README.md", "case-study.md"}
 
 
 def resolve(step: list[str], manifest: Path | None) -> list[str]:
@@ -144,8 +172,9 @@ def resolve(step: list[str], manifest: Path | None) -> list[str]:
             if manifest is None:
                 raise SystemExit("this figure reads the private manifest: give --manifest PATH")
             arg = str(manifest)
-        elif arg == "RATES":
-            arg = str((manifest or Path(".")).parent / "replay" / "rates.json")
+        elif arg in ("RATES", "RATES_HYBRID"):
+            name = "rates.json" if arg == "RATES" else "rates-hybrid.json"
+            arg = str((manifest or Path(".")).parent / "replay" / name)
         out.append(arg)
     return out
 
@@ -173,12 +202,11 @@ def check() -> list[str]:
                 if not re.search(rf"(?<![\w-]){re.escape(flag)}(?![\w-])", text):
                     problems.append(f"{fid}: {script} has no {flag}")
     for doc in sorted((ROOT / "docs" / "09-evaluation").glob("*.md")):
-        text = doc.read_text(encoding="utf-8")
-        if "## Result" not in text:
+        if doc.name in NOT_FIGURES:
             continue
-        named = MARK.findall(text)
-        if not named:
-            problems.append(f"{doc.relative_to(ROOT)}: publishes a result with no reproduce line")
+        named = MARK.findall(doc.read_text(encoding="utf-8"))
+        if not named:  # every measurement doc publishes figures, whatever its headings say
+            problems.append(f"{doc.relative_to(ROOT)}: publishes figures with no reproduce line")
         problems += [f"{doc.relative_to(ROOT)}: unknown figure {n!r}" for n in named if n not in FIGURES]
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     problems += [

@@ -74,3 +74,16 @@ def test_relative_links_resolve(doc):
 def test_readme_carries_the_ikys_upper_bound_note():
     limits = (ROOT / "README.md").read_text(encoding="utf-8").split("## Limitations", 1)[1]
     assert "IKYS recall is an upper bound" in limits
+
+
+def test_a_measurement_doc_needs_a_reproduce_line_whatever_its_headings(tmp_path, monkeypatch):
+    """change-impact-m7.md published four tables under other headings than `## Result`,
+    and the first check let it through."""
+    docs = tmp_path / "docs" / "09-evaluation"
+    docs.mkdir(parents=True)
+    (docs / "new-figures.md").write_text("## Router comparison\n\n| a | b |\n|---|---|\n| 1 | 2 |\n")
+    (docs / "case-study.md").write_text("cites figures only\n")
+    (tmp_path / "README.md").write_text("")
+    monkeypatch.setattr(rp, "ROOT", tmp_path)
+    monkeypatch.setattr(rp, "FIGURES", {})
+    assert rp.check() == ["docs/09-evaluation/new-figures.md: publishes figures with no reproduce line"]

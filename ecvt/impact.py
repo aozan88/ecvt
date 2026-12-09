@@ -24,10 +24,12 @@ Three steps, code first:
    `rerun`: they touch what changed, and nothing read the document.
 
 **Hybrid selection** (`selection="hybrid"`, M7-T1b): step 3 becomes a filter. The
-walk's candidates stay `rerun` (recall); the model may only take one out
-(`untouched`) by quoting the words that put it outside the change, or mark it
-`invalidated` by quoting what it contradicts (precision). No `ambiguous`: in doubt,
-the candidate stays.
+walk's candidates stay `rerun` (recall) unless the model takes one out: `untouched`
+by quoting the words that state what changes and naming why the scenario's requests
+lie outside them, or `invalidated` by quoting what it contradicts (precision). No
+`ambiguous`; a failed call keeps every candidate. M7 measured the first wording ("when
+in doubt, keep") dropping 1 candidate in 80 change-runs, so a candidate now stays only
+when the model can name what the change can move in it.
 
 Quotes are checked against the document by code; a link or a class without words
 from the document is sent back as a correction. Ground truth is never read here.
@@ -117,17 +119,22 @@ contract alone did not decide it. Each candidate stays on the re-run list unless
 the document puts it outside the change.
 
 For every candidate, exactly once:
-- rerun (the default): it reaches what changed and the document does not rule it
-  out. No quote needed; give an empty string.
-- untouched: the document limits the change so that this scenario's requests and
-  expectations are outside it. Quote, verbatim, the words that set that limit.
-  Without such words, keep it as rerun: when in doubt, keep.
+- rerun: its requests or expectations can observe what the document changes. No
+  quote needed; give an empty string.
+- untouched: what the document changes cannot show in this scenario. A link to a
+  changed element is not enough to keep it: the walk also reaches scenarios that only
+  call a changed operation to set up a state, or send requests the changed rule does
+  not cover (other values, another case, another field), or state no expectation the
+  change can move. Quote, verbatim, the words that state what changes, and say in the
+  reason which of this scenario's requests or expectations lie outside them.
 - invalidated: as written it can no longer test what it states: a request it sends,
   or an expectation it states, contradicts what the document now says. Quote those
   words, verbatim.
 
 Judge each scenario by its own requests and expectations (status, behaviour,
-invariants), not by the change in general. Give one sentence of reason.
+invariants), not by the link that reached it. Keep it as rerun only when you can name
+the request or expectation the change can move; when you cannot, it is untouched.
+Give one sentence of reason.
 
 {RULE}
 """

@@ -66,6 +66,18 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- **Hybrid filter, before the IKYS measurement.** M7 measured its model dropping one
+  candidate in 80 change-runs ("when in doubt, keep"). The filter now keeps a candidate
+  only when it can name the request or expectation the change can move; `untouched`
+  quotes what changes and says why the scenario lies outside it (setup-only calls,
+  requests the rule does not cover). A failed call still keeps every candidate.
+- **The fair control for hybrid** (`change_benchmark.py --report`, $0): a `candidates`
+  arm derived from each hybrid run's own `impact.json` — every candidate its filter saw,
+  kept — i.e. the walk with the link step. The `walk` arm maps without it and is no
+  control (M7: v1 walk R 0.241, hybrid 1.0).
+- `reproduce.py`: the M7 figures (`hybrid`, `router`, `a03-eval`, `ikys-m7`) are
+  registered, and every measurement doc in `docs/09-evaluation/` needs a reproduce line,
+  whatever its headings (`change-impact-m7.md` had none and passed).
 - **The change router (ADR 0043 — Proposed).** a01's model router (`manager`,
   `router_prompt.md`, `--router manager`) is removed: in M7-T0 it tied a constant
   `generate_delta` and never asked a person. The default with a model is `rules+check`:
