@@ -237,7 +237,7 @@ def arm_ecvt(
         record, _graph(record), scenarios, change_file=CHANGES / cid / "change.yaml"
     )
     impact.write(out / "impact.json")
-    router = "rules" if impact.mode == "rules-only" else "rules+check"  # ADR 0043: with a model, the check
+    router = "rules"  # ADR 0043 (M7-B): the pipeline routes by the rules; the check is opt-in
     route = route_change(record, impact, router=router, scenarios=scenarios,
                          max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
     route.write(out / "route.json")

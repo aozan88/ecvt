@@ -41,7 +41,7 @@ from agents.a01_manager.change_router import route_change
 from ecvt.adapters import graph_before
 from ecvt.changes import ingest_change
 from ecvt.impact import map_impact
-from ecvt.llm import load_env
+from ecvt.llm import StructuredCallError, load_env
 from ecvt.schema import read_scenarios_jsonl
 from ecvt.settings import gate, load_settings
 
@@ -70,6 +70,7 @@ def change_ids() -> list[str]:
     return sorted({c for ids in data.values() for c in ids}) if SET == "all" else list(data[SET])
 
 
+FAILED: list[dict[str, Any]] = []  # changes whose ingestion failed: out of that run for every router
 CONSTANT = "always_generate_delta"  # no labelled change expects rerun_only (Project 01, 2026-12-08)
 
 
@@ -82,7 +83,13 @@ def run_once(out: Path, *, use_model: bool, routers: list[str], scenarios_path: 
     rows = []
     for cid in change_ids():
         folder = CHANGES / cid
-        record = ingest_change(folder, root=REPO_ROOT, read_documents=use_model)
+        try:
+            record = ingest_change(folder, root=REPO_ROOT, read_documents=use_model)
+        except StructuredCallError as exc:  # M7-B: one failed read stopped the whole benchmark
+            FAILED.append({"run": out.name, "change": cid, "error": exc.explain("ingest"),
+                           "cost_usd": _cost(exc.usage.as_dict())})  # fmt: skip
+            print(f"{out.name} {cid}: ingestion failed, left out of this run for every router", flush=True)
+            continue
         graph = graph_before(record, spec=WALLET / "openapi.json", scenarios=scenarios_path, root=REPO_ROOT)
         impact = map_impact(record, graph, scenarios, change_file=folder / "change.yaml", use_model=use_model)
         impact.write(out / f"impact-{cid}.json")
@@ -115,7 +122,7 @@ def _score(runs: list[list[dict[str, Any]]], router: str) -> dict[str, Any]:
             hit = by_expected.setdefault(r.get("expected", "?"), [0, 0])
             hit[0], hit[1] = hit[0] + r["correct"], hit[1] + 1
     return {
-        "correct_per_run": per_run, "of": len(mine[0]) if mine else 0,
+        "correct_per_run": per_run, "of": max((len(rows) for rows in mine), default=0),
         "min": min(per_run), "median": statistics.median(per_run), "max": max(per_run),
         "mean": round(statistics.mean(per_run), 3), "correct_by_change": per_change,
         "by_expected": dict(sorted(by_expected.items())),
@@ -135,7 +142,8 @@ def summarize(runs: list[list[dict[str, Any]]], routers: list[str]) -> dict[str,
             for name, ids in _sets().items()
         }  # fmt: skip
     seen = {(i, r["change"]): r["impact_cost_usd"] for i, rows in enumerate(runs) for r in rows}
-    out["impact_cost_usd"] = round(sum(seen.values()), 6)
+    out["impact_cost_usd"] = round(sum(seen.values()) + sum(f["cost_usd"] for f in FAILED), 6)
+    out["ingestion_failed"] = list(FAILED)
     if {"rules", "rules+check"} <= set(routers):
         mean = {r: out["routers"][r]["mean"] for r in names}
         out["check_wins"] = mean["rules+check"] > mean["rules"] and mean["rules+check"] > mean[CONSTANT]
@@ -175,6 +183,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"  {name}: " + "; ".join(f"{r} {s['median']}/{s['of']}" for r, s in routers_in_set.items()))
     print(f"(on this benchmark's {len(change_ids())} changes; n covers run-to-run variance, not the "
           "small, unbalanced set of changes)")  # fmt: skip
+    if FAILED:
+        print(f"ingestion failed {len(FAILED)}x (left out of those runs): "
+              + ", ".join(f"{f['run']}/{f['change'][:2]}" for f in FAILED))  # fmt: skip
     print(f"impact ${summary['impact_cost_usd']}" + (f"; rules+check wins: {summary['check_wins']}"
                                                      if "check_wins" in summary else ""))  # fmt: skip
     return 0

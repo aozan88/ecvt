@@ -37,8 +37,9 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ecvt.changes import ChangeRecord
-from ecvt.impact import ImpactRecord
+from ecvt.impact import ImpactRecord, _closest
 from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredCallError, _load_pricing, structured_call
+from ecvt.rule_changes import unmark
 from ecvt.untrusted import data_rule, fence
 
 AGENT_DIR = Path(__file__).resolve().parent
@@ -249,7 +250,8 @@ def route_with_check(
         why = "no price for the model" if cost is None else f"estimate ${cost:.4f} over router.max_usd ${max_usd}"
         return plain.model_copy(update={"check": f"skipped: {why}"})
 
-    evidence = _norm(record.evidence_text())
+    source = record.evidence_text()
+    evidence = _norm(source)
 
     def validate(data: dict[str, Any]) -> dict[str, Any]:
         got = [x["id"] for x in data["scenarios"]]
@@ -257,8 +259,10 @@ def route_with_check(
         for x in data["scenarios"]:
             if x["verdict"] == "open" and not (x["case"].strip() and x["quote"].strip()):
                 problems.append(f"{x['id']}: an open case needs its case and the rule's quote")
-            elif x["verdict"] == "open" and _norm(x["quote"].strip().strip("\"'“”")) not in evidence:
-                problems.append(f"{x['id']}: quote {x['quote']!r} is not in the change, verbatim")
+            elif x["verdict"] == "open" and _norm(unmark(x["quote"]).strip().strip("\"'“”")) not in evidence:
+                closest = _closest(x["quote"], source)  # M7-B: the check paraphrased; show what to copy
+                problems.append(f"{x['id']}: quote {x['quote']!r} is not in the change, verbatim"
+                                + (f"; closest: {closest!r}" if closest else ""))
         if problems:
             raise ValueError("; ".join(problems))
         return data

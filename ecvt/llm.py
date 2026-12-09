@@ -577,6 +577,7 @@ def structured_call(
 
         block = _tool_use_block(response, names)
         cut = getattr(response, "stop_reason", None) == "max_tokens"
+        refused = getattr(response, "stop_reason", None) == "refusal"
         if block is None:
             failures.append(f"attempt {attempt}: no {label} tool call in response")
         else:
@@ -606,9 +607,14 @@ def structured_call(
             # — a judge that writes its reason first can run out on a long comparison.
             failures[-1] += f" (cut off at max_tokens={budget})"
             budget = min(budget * 2, ceiling)
+        if refused:
+            # M7-B: the eval judge's replies stopped with `refusal` partway through the tool
+            # input, and the validator then reported a missing field ("must be a boolean,
+            # got None"). Say what happened; a correction of a refused reply cannot help.
+            failures[-1] += " (the API stopped the reply: refusal)"
         if attempt == max_attempts:
             break
-        if cut:
+        if cut or refused:
             messages = [{"role": "user", "content": user}]
         elif _stuck(failures):
             # The same rejection twice in a row: the correction turn is not

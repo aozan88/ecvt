@@ -212,6 +212,14 @@ def test_judge_pass_and_fail():
     assert usage.calls == 1
 
 
+def test_the_judges_tool_is_strict():
+    """Strict like every other tool (M7-B)."""
+    client = FakeClient([grade(True)])
+    score_llm_judge(case(scoring="llm-judge", rubric="r"), Invocation(text="x"), client=client)
+    tool = client.messages.calls[0]["tools"][0]
+    assert tool["strict"] is True and tool["input_schema"]["additionalProperties"] is False
+
+
 def test_judge_sees_the_rubric_and_the_output():
     fake = FakeClient([grade(True)])
     score_llm_judge(

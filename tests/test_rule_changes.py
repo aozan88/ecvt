@@ -257,3 +257,23 @@ def test_a_model_rule_is_walked_from_its_section_and_keeps_its_own_name():
     assert sorted(im.ids("rerun")) == ["fz-02", "fz-13", "fz-16", "fz-22", "fz-28"]
     assert {e for s in im.scenarios for e in s.elements} == {"rule:history-from-ledger"}
     assert im.unreached == []
+
+
+def test_a_quote_copied_with_the_diffs_markers_is_the_documents_words():
+    """M7-B: the model quoted a removed line with its `-`, cut short, and two added lines
+    with the `+` between them; three attempts failed on markers the document never had."""
+    removed = {"rule": "self-transfer-accepted", "change": "removed", "before": "Accepted.", "after": "",
+               "rationale": "No longer holds.", "quote": "- A transfer whose source and destination are the same"}  # fmt: skip
+    across = {**SELF, "quote": "is refused with\n+ 422, whatever the amount"}
+    client = FakeClient([_rules(removed, across)])
+    changes, *_ = _read(client)
+    assert {c["rule"]: c["pointer"] for c in changes} == {"self-transfer-accepted": "/before/7",
+                                                         "self-transfer-refused": "/after/7"}  # fmt: skip
+    assert len(client.messages.calls) == 1
+
+
+def test_unmark_takes_only_line_markers():
+    from ecvt.rule_changes import unmark
+
+    assert unmark("- a line\n+ the next") == " a line\n the next"
+    assert unmark("a-b + c, 10 - 2") == "a-b + c, 10 - 2"

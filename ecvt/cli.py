@@ -643,12 +643,13 @@ def _replay(args: argparse.Namespace, scenarios: str | Path, base_url: str, out_
 
 
 def _route(args: argparse.Namespace, record: Any, impact: Any) -> Any:
-    """The route of a change (ADR 0043): with a model, the rules and the open-case
-    check, capped by router.max_usd; with --no-model, the rules alone."""
+    """The route of a change (ADR 0043): the rules; the open-case check only when asked
+    for (`--router rules+check`), capped by router.max_usd. M7-B: the check found the one
+    open change every time but asked a person where the rules did not."""
     from agents.a01_manager.change_router import route_change
     from ecvt.settings import load_settings
 
-    router = args.router or ("rules" if getattr(args, "no_model", False) else "rules+check")
+    router = args.router or "rules"
     scenarios = read_scenarios_jsonl(args.scenarios) if router == "rules+check" else None
     return route_change(record, impact, router=router, scenarios=scenarios, model=args.model,
                         max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
@@ -886,7 +887,7 @@ def build_parser() -> argparse.ArgumentParser:
     flow.add_argument("--before-url", help="Where the system before the change runs.")
     flow.add_argument("--after-url", help="Where the system after the change runs.")
     flow.add_argument("--router", choices=("rules", "rules+check"),
-                      help="Default: rules+check with a model (ADR 0043), rules with --no-model.")  # fmt: skip
+                      help="Default: rules; rules+check adds the open-case call (ADR 0043).")  # fmt: skip
     flow.add_argument("--judge", action="store_true", help="Grade the replays with the judge too.")
     flow.add_argument("--explain", action="store_true", help="a07 explains the changes (one call).")
     flow.add_argument("--delta", action="store_true", help="Generate and run the delta if routed so.")

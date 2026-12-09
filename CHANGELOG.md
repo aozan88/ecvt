@@ -80,6 +80,12 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- The change router defaults to `rules` again (ADR 0043, now Accepted): M7-B measured
+  `rules+check` at 5.5 / 8 against the rules' 6.0 and the constant's 7.0; the check found
+  c3 every time but asked a person on c2 in every run. `--router rules+check` keeps it.
+- The hybrid filter keeps a candidate unless a quote puts it outside the change: a
+  scenario that expects a refusal still re-runs, and a sentence that only announces the
+  change drops nothing (M7-B dropped 89 labelled scenarios, all of c8's).
 - A change that fails in the change benchmark records what its failed calls cost
   (M7: c8's two ingestion failures showed $0 and left the session total short). Its
   cause is still open: the next run records the validator's last error (`explain()`).
@@ -129,6 +135,22 @@ All notable changes to ECVT are documented here. Format based on
   rules and the constant. Offline walk: rules 6/8, constant 7/8.
 - `WireHttpStep.query` / `headers` say each name is sent once, so the model no longer
   plans a repeated parameter or header that cannot be sent.
+
+### Fixed
+- A quote copied with the diff's `-` / `+` line markers is checked as the document's
+  words (`ecvt.rule_changes.unmark`), in rule reading, the impact mapper and the router's
+  check; M7-B's 4 failed ingestions of c7 / c8 were all such quotes. The check's
+  correction now shows the closest verbatim passage, as the impact mapper's does.
+- `route_benchmark.py` leaves a change whose ingestion fails out of that run, for every
+  router, and lists it in `summary.json` (`ingestion_failed`, with its spend), instead
+  of stopping the benchmark.
+- `knowledge_benchmark.py derive` keeps a failed change's answer in the `knowledge`
+  arm, so `change_benchmark.py --report` no longer fails on it.
+- A reply the API stops with `refusal` is named in the failure ("the API stopped the
+  reply: refusal") and retried as a fresh request, not a correction. In M7-B's a03 eval
+  6 of 8 misses were judge replies refused partway through the tool input, reported as
+  "satisfies_rubric must be a boolean, got None". The judge's `grade` tool is now strict
+  like the others; that alone did not stop the refusals.
 
 ## [1.3.1] — 2026-12-08
 Patch for the failures M6 carried: a03's delta on c2 and the impact classification on

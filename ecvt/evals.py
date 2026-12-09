@@ -353,8 +353,12 @@ def score_llm_judge(
     tool = {
         "name": "grade",
         "description": "Return the grade for this one case. Use it for every response.",
+        # strict, like every other tool. M7-B's `satisfies_rubric: null` misses were not a
+        # loose schema but replies the API stopped with `refusal` (see structured_call).
+        "strict": True,
         "input_schema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
                 "reason": {
                     "type": "string",
