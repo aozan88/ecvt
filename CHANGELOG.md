@@ -15,6 +15,10 @@ All notable changes to ECVT are documented here. Format based on
   `ECVT_PR_DELTA=1` adds a03's new cases, cached by the typed diff's hash. The event is
   `pull_request`; steps that name a secret require a same-repository PR, and a test holds
   the workflow to that. A scheduled run replays the frozen set on main.
+  The selected scenarios are replayed on the base too, and a07's diff tells what the PR
+  newly broke from what already failed (the demo PR, #127, listed 10 fails that fail on
+  main as well); newly failing ones lead the comment. The PR folder is then a whole
+  change flow a09 can learn from.
 - Hybrid selection (M7-T1b): `map_impact(selection="hybrid")` / `ecvt impact
   --selection hybrid` makes the model a filter of the walk's candidates (mode
   `rules+filter`). A candidate stays `rerun` unless the model quotes the words that put

@@ -1,5 +1,6 @@
 # Continuous validation (M7-T3): on every PR that touches the target, ECVT maps what the
-# change reaches and replays only those scenarios on the PR's head; on main, a
+# change reaches and replays only those scenarios on the base and the PR's head (a07
+# tells what the PR newly broke from what already failed); on main, a
 # scheduled run replays the whole frozen set. scripts/pr_impact.py does the work.
 #
 # Cost: the walk and the replays are $0 (rules only, no judge). The model reads the PR
@@ -91,14 +92,20 @@ jobs:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python scripts/pr_impact.py delta --out runs/pr --cache .ecvt-delta
 
-      - name: Start the PR's target
+      - name: Start the target at the base and at the PR's head
         run: |
+          git worktree add --detach "$RUNNER_TEMP/base" "$BASE_SHA"
+          uvicorn app:app --app-dir "$RUNNER_TEMP/base/$TARGET" --port 8001 > runs/pr/app-base.log 2>&1 &
           uvicorn app:app --app-dir "$TARGET" --port 8000 > runs/pr/app.log 2>&1 &
-          for i in $(seq 30); do curl -sf http://localhost:8000/openapi.json > /dev/null && break; sleep 1; done
+          for port in 8000 8001; do
+            for i in $(seq 30); do curl -sf "http://localhost:$port/openapi.json" > /dev/null && break; sleep 1; done
+          done
 
-      - name: Replay what the change reaches (rules only, $0)
+      - name: Replay what the change reaches, on the base and the head (rules only, $0)
         run: |
           if [ -s runs/pr/rerun.jsonl ]; then
+            ecvt run --target "$RUNNER_TEMP/base/$TARGET" --scenarios runs/pr/rerun.jsonl \
+              --base-url http://localhost:8001 --out-dir runs/pr/before --no-judge
             ecvt run --target "$TARGET" --scenarios runs/pr/rerun.jsonl --base-url http://localhost:8000 \
               --out-dir runs/pr/replay --no-judge
           fi
