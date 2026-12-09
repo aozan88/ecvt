@@ -363,7 +363,7 @@ def _link(
         + f"Operations and attributes:\n{_render_targets(graph, targets)}\n"
     )
     result = structured_call(system=LINK_SYSTEM, user=user, tool=tool, validate=validate,
-                             client=client, model=model, max_tokens=2048)  # fmt: skip
+                             client=client, model=model, max_tokens=4096)  # fmt: skip
     return result.data["links"], result
 
 
@@ -506,7 +506,7 @@ def _classify(
     user = (_fenced(record) + f"\n\nTyped diff:\n{diff}\n\n"
             f"Candidates ({len(ids)}):\n\n" + "\n\n".join(blocks))  # fmt: skip
     result = structured_call(system=FILTER_SYSTEM if hybrid else CLASSIFY_SYSTEM, user=user, tool=tool, validate=validate,
-                             client=client, model=model, max_tokens=8192)  # fmt: skip
+                             client=client, model=model, max_tokens=16384)  # fmt: skip
     return {x["id"]: x for x in result.data["scenarios"]}, result
 
 

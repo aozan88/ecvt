@@ -111,7 +111,7 @@ def summarize(
 
     user = source + f"\n\nWrite the report's prose in {language_name(lang)} (`{lang}`)."
     result = structured_call(system=load_system_prompt(), user=user, tool=build_summary_tool(elements),
-                             validate=validate, client=client, model=model, max_tokens=4096)  # fmt: skip
+                             validate=validate, client=client, model=model, max_tokens=8192)  # fmt: skip
     data = result.data
     order = {e: i for i, e in enumerate(elements)}
     data["rules"] = sorted(data["rules"], key=lambda r: order.get(r["element"], 0))

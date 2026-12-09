@@ -261,7 +261,7 @@ def judge_scenario(
                 validate=JudgeOutput.model_validate,
                 client=client,
                 model=model,
-                max_tokens=2048,
+                max_tokens=4096,
             )
     except StructuredCallError as exc:
         _merge_usage(own_usage, exc.usage)

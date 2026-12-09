@@ -385,12 +385,12 @@ def score_llm_judge(
             validate=lambda d: _require_bool(d, "satisfies_rubric"),
             client=client,
             model=model,
-            max_tokens=1024,
+            max_tokens=2048,
         )
     except StructuredCallError as exc:
         if usage is not None:
             _merge(usage, exc.usage)
-        return result(False, f"grader produced no verdict: {exc}"[:DETAIL_CHARS])
+        return result(False, exc.explain("grader produced no verdict")[:DETAIL_CHARS])
 
     if usage is not None:
         _merge(usage, call.usage)
@@ -470,7 +470,8 @@ def adapt_scenario_generator(case: EvalCase, ctx: AdapterContext) -> Invocation:
     except FileNotFoundError as exc:
         return Invocation(text=f"spec not found: {exc}", error=str(exc))
     except StructuredCallError as exc:
-        return Invocation(text=str(exc), error=str(exc), usage=exc.usage)
+        why = exc.explain(type(exc).__name__)
+        return Invocation(text=why, error=why, usage=exc.usage)
 
     payload = {"scenarios": [s.model_dump(mode="json", exclude_none=True) for s in scenario_set.scenarios]}
     return Invocation(text=_render(payload), obj=payload, usage=result.usage)
@@ -503,7 +504,8 @@ def adapt_domain_intelligence(case: EvalCase, ctx: AdapterContext) -> Invocation
     except (FileNotFoundError, ValueError) as exc:
         return Invocation(text=f"cannot read spec: {exc}", error=str(exc))
     except StructuredCallError as exc:
-        return Invocation(text=str(exc), error=str(exc), usage=exc.usage)
+        why = exc.explain(type(exc).__name__)
+        return Invocation(text=why, error=why, usage=exc.usage)
 
     payload = res.payload()
     tool = res.call.tool_name or "emit_domain_model"

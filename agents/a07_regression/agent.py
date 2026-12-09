@@ -243,7 +243,7 @@ def explain(
     user = (fence("change_document", document) + "\n\nThe same scenarios were replayed before and "
             f"after the change. {len(changed)} changed:\n" + fence("observations", "\n".join(blocks)))  # fmt: skip
     result = structured_call(system=load_system_prompt(), user=user, tool=build_explain_tool(ids),
-                             validate=validate, client=client, model=model, max_tokens=4096)  # fmt: skip
+                             validate=validate, client=client, model=model, max_tokens=8192)  # fmt: skip
     why = {x["id"]: x["why"] for x in result.data["scenarios"]}
     scenarios = [d.model_copy(update={"why": why.get(d.id)}) for d in report.scenarios]
     return report.model_copy(update={"scenarios": scenarios, "summary": result.data["summary"],
