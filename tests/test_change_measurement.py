@@ -241,3 +241,25 @@ def test_the_table_shows_rule_columns_only_when_rules_were_read(cb):
     assert "rule P | rule R" in cb.table(
         {"ecvt": {**base, "metrics": {"rule_recall": m, "rule_precision": m}}}
     )
+
+
+def test_a_failed_change_records_what_it_spent_and_why(cb, tmp_path, monkeypatch):
+    """M7: c8 failed twice at ingestion (`state_rule_changes`); its answers showed $0 and
+    only "no valid output in 3 attempts". Now the spend and the last error are kept."""
+    from ecvt.llm import StructuredCallError, Usage
+
+    usage = Usage(model="claude-haiku-5-5")
+    usage.standard.input_tokens, usage.standard.output_tokens, usage.standard.calls = 30_000, 6_000, 3
+
+    def fail(cid, out, **_):
+        raise StructuredCallError("state_rule_changes produced no valid output in 3 attempts",
+                                  ["attempt 3: removed-x: quote 'q' is not in the changed lines"], usage)  # fmt: skip
+
+    monkeypatch.setattr(cb, "OUT", tmp_path)
+    monkeypatch.setitem(cb.ARM_RUNNERS, "ecvt", fail)
+    monkeypatch.setattr(cb, "change_ids", lambda: ["c8-history-from-ledger"])
+    monkeypatch.setenv("ECVT_ALLOW_MEASUREMENT", "1")
+    spent = cb.run_arm("ecvt", runs=1)
+    answer = json.loads((tmp_path / "ecvt" / "run-01" / "c8-history-from-ledger" / "answer.json").read_text())
+    assert not answer["ok"] and answer["cost_usd"] == round(usage.cost_usd(), 6) > 0 and spent > 0
+    assert "last error: attempt 3: removed-x: quote" in answer["error"]

@@ -66,6 +66,9 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- A change that fails in the change benchmark records what its failed calls cost
+  (M7: c8's two ingestion failures showed $0 and left the session total short). Its
+  cause is still open: the next run records the validator's last error (`explain()`).
 - `structured_call` notes an answer cut off at `max_tokens` (the validator's own
   "missing field" hid it) and starts that call over with twice the budget, up to four
   times the caller's and below the SDK's no-streaming limit (21 000), instead of a

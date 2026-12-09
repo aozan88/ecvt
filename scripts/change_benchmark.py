@@ -375,7 +375,9 @@ def run_arm(arm: str, runs: int | None = None, start: int = 1, **opts: Any) -> f
                 # explain() keeps the validator's last error; the message alone names no rule.
                 why = (exc.explain(type(exc).__name__) if isinstance(exc, StructuredCallError)
                        else f"{type(exc).__name__}: {exc}")  # fmt: skip
-                answer = {"ok": False, "error": why[:800], "cost_usd": 0.0,
+                # A failed call was still paid for (M7: c8's two ingestion failures showed $0).
+                spent_on_it = (exc.usage.cost_usd() or 0.0) if isinstance(exc, StructuredCallError) else 0.0
+                answer = {"ok": False, "error": why[:800], "cost_usd": round(spent_on_it, 6),
                           "invalidated": [], "rerun": [], "ambiguous": [], "new": []}  # fmt: skip
             spent += float(answer.get("cost_usd") or 0.0)
             _write(out / "answer.json", {"change": cid, "arm": name, **answer})
