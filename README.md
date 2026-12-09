@@ -1,151 +1,175 @@
 # ECVT
 
-**ECVT measures AI-generated tests against ground truth — and next, what a domain change breaks.**
+**ECVT tells you which tests a change breaks, writes the ones it calls for — and measures
+how often it is right.**
 
-AI Quality Engineering Platform · Multi-agent edge-case validation.
+ECVT (Edge Case Validation Toolkit) is a multi-agent QA platform on the Claude Agent SDK.
+It validates software that already exists, from its contract, its schema and its
+documents, before and after a change. It does **not** generate software (unlike MetaGPT /
+CrewAI); it measures software quality. Domain-agnostic: system-specific logic lives in
+`plugins/`.
 
-ECVT (Edge Case Validation Toolkit) validates existing AI-based or classic
-software systems before and after production — generating edge cases,
-verifying acceptance criteria, tracking regression, and producing
-audience-specific reports. It does **not** generate software (unlike
-MetaGPT / CrewAI); it measures software quality.
+| It does | How | Since |
+|---|---|---|
+| Finds edge cases in a running API | a03 writes scenarios, a05 runs them, a06 grades them against known defects | v1.0 |
+| Follows a change | a typed change record → the domain graph → each scenario `invalidated` / `rerun` / `untouched`, plus new cases for the change alone | v1.2–1.3 |
+| Runs on every PR | `impact-on-pr.yml`: impact comment + replay of the affected scenarios, $0 by default | M7 |
 
-## Quick Start
-
-1. Choose your OS guide: [Windows](setup/Windows.md) | [Mac](setup/Mac.md) | [WSL](setup/WSL.md)
-2. Install Claude tooling: [Claude.md](setup/Claude.md) + [Cursor.md](setup/Cursor.md)
-3. Run n8n: [n8n.md](setup/n8n.md) + [Docker.md](setup/Docker.md)
-4. Configure environment: [Environment.md](setup/Environment.md)
-5. Hello query: `python scripts/hello_claude.py`
-
-Stuck? See [Troubleshooting](setup/Troubleshooting.md).
-
-## Run it
+## Quick start
 
 ```bash
-pip install -r requirements.txt                      # Python 3.11+
-uvicorn app:app --app-dir examples/wallet-api --port 8000 &   # demo target, 10 known bugs
-ecvt run --manager --target examples/wallet-api --report
+pip install -r requirements.txt                                # Python 3.11+
+uvicorn app:app --app-dir examples/wallet-api --port 8000 &    # demo target, 10 seeded defects
+ecvt run --target examples/wallet-api                          # M1 chain, ~$0.01, 20–40 s
+ecvt run --manager --target examples/wallet-api --report       # through the Manager (a01 → a02 → …)
 ```
 
-The Manager classifies the request, plans the stages, and runs Domain Intelligence →
-Scenario Generator → Execution → Evaluation. Output lands in `artifacts/runs/<run_id>/`:
-`state.json`, one JSON artifact per stage, `scenarios/executions/scores.jsonl`, `run.json`
-(tokens, cost, Manager turns) and `report.md` with the catch rate against
-`ground_truth.yaml`. `ecvt run` without `--manager` is the M1 fixed chain
-(the default: ~$0.01 and 20–40 s per run).
+A run writes `artifacts/runs/<run_id>/`: one artifact per stage, `run.json` (tokens,
+cost, turns) and `report.md` with the catch rate against `ground_truth.yaml`. Setup
+guides per OS, n8n and Docker: [setup/](setup/). Paid calls are off by default
+(ADR 0031): runs from the page and measurements need `spend.*` in
+`ecvt-settings.local.yaml` or `ECVT_ALLOW_MEASUREMENT=1`.
 
-In a browser: `ecvt serve`, then open http://localhost:8090/ — pick a target and
-plugin, start a run, watch its steps, open the Business and Dev reports, browse
-past runs. n8n calls the same server ([setup/n8n.md](setup/n8n.md)). Its *Change impact*
-view draws a change flow (`ecvt impact … --before-url … --after-url …`, in
-`runs/change-<id>/`) left to right: the change, the elements it touches, the
-scenarios (`invalidated` / `rerun` / `new`) and what the replay saw; click any box
-for its evidence and reason.
-Runs from the page are off unless `spend.page_runs` is on in `ecvt-settings.yaml`
-(the same file gates the measurement scripts): a public page spends nothing.
-Without installing anything: the [Run Explorer](https://aozan88.github.io/ecvt/explorer/)
-shows the twenty graded runs behind the figures below, request by request.
+**In a browser:** `ecvt serve`, then http://localhost:8090/ — start a run, watch its steps,
+read the Dev and Business reports, open a change flow box by box. Without installing
+anything: the [Run Explorer](https://aozan88.github.io/ecvt/explorer/) (twenty graded
+runs, request by request) and the [Domain Map](https://aozan88.github.io/ecvt/map/).
 
-Evals: `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` (bar: 80%).
+## Follow a change
 
-## Pipeline
-
-```
-Manager → Domain Intelligence → Scenario Generator → Execution → Evaluation
-          → (v1.2) Acceptance · Regression → (v1.3) Reporting → (v2.0) Knowledge
+```bash
+C=examples/wallet-api/changes/c2-history-endpoint
+S=examples/wallet-api/scenarios/frozen-v1.jsonl
+ecvt change $C                                            # typed change record
+ecvt impact --change $C --scenarios $S --no-model         # walk only, $0
+ecvt impact --change $C --scenarios $S --selection hybrid # walk candidates, the model filters
+ecvt knowledge runs/change-*/ -o runs/knowledge.json      # a09 learns from past flows ($0)
+ecvt impact --change $C --scenarios $S --knowledge runs/knowledge.json
+ecvt impact --change $C --scenarios $S --delta \
+  --before-url http://localhost:8001 --after-url http://localhost:8000   # the whole flow
+ecvt report runs/change-<id>/                             # Dev, QA and Business reports
 ```
 
-Domain-agnostic, plugin-based. See [docs/02-architecture](docs/02-architecture/architecture.md).
+Five change kinds: API diff, database schema, config flag, business decision, integration
+document. Every element on the way carries its evidence; every scenario its label, who
+decided it (`rule`, `model`, `walk`, `hint`) and why.
 
-## Agents (MVP = 5 of 9)
+| Selection | What picks the scenarios | Cost |
+|---|---|---|
+| walk (`--no-model`) | rules and the graph walk; high recall, low precision | $0 |
+| model (default) | rules first, then one model call classifies with quotes | ~$0.004 a change |
+| hybrid | the walk's candidates; the model may only drop one, quoting why | about the same |
 
-| Code | Agent | Version |
-|------|-------|---------|
-| 01 | Manager — [spec](docs/03-agents/manager.md) | MVP (M2) |
-| 02 | Domain Intelligence — [spec](docs/03-agents/domain-intelligence.md) | MVP (M2) |
-| 03 | Scenario Generator | MVP (M1) |
-| 04 | Acceptance | v1.2 (M5) |
-| 05 | Execution | MVP (M1) |
-| 06 | Evaluation | MVP (M1) |
-| 07 | Regression | v1.2 (M5) |
-| 08 | Reporting | v1.3 (M6) |
-| 09 | Knowledge | v2.0 (M7) |
+## On every pull request
 
-## Status
+`.github/workflows/impact-on-pr.yml` runs on PRs that touch `examples/wallet-api/**`:
+the base commit's contract, settings and schema are diffed against the head, the walk maps
+the impact, the `rerun` scenarios are replayed on base **and** head, and a07's diff splits
+what the PR newly broke from what already failed. One comment is kept up to date.
 
-**v1.3.1 — M0–M6 closed.** Seven of nine roles run: Manager (01), Domain Intelligence
-(02), Scenario Generator (03), Execution (05), Evaluation (06), Regression (07) and
-Reporting (08), behind a plugin layer (`rest_api`, `wallet`). The `ecvt-eval` MCP server scores
-rules, every run writes Dev + Business reports and can be traced to any OpenTelemetry
-backend, and `ecvt serve` gives a browser UI and the n8n trigger.
+| Switch | Effect |
+|---|---|
+| default | walk + replay, $0, no secret |
+| label `impact:model` | the model classifies, capped at `ECVT_PR_MAX_USD` (default $0.25) |
+| label `impact:delta` or var `ECVT_PR_DELTA=1` | a03's new cases, cached by the diff's hash |
+| fork PR | no step that names a secret runs; the result goes to the job summary (a test enforces it) |
 
-M5 adds **Change Impact v1** on API and config changes: a change becomes a typed
-record, the impact mapper walks the domain graph to the scenarios it invalidates or
-re-runs, a03 writes new edge cases for the change alone, a07 diffs the runs before
-and after. On five labelled changes, n = 10
-([change-impact-v1](docs/09-evaluation/change-impact-v1.md)):
+A scheduled run replays the frozen set on main every night.
 
-| Arm | Selection P / R | New-case R | $ a run |
-|---|---|---|---|
-| ECVT | 0.643 / 0.776 (corrected R 0.931) | 0.739 | 0.018 |
-| Claude Code + Opus | 1.0 / 0.655 (corrected R 0.828) | 0.805 | 0.56 |
+## Architecture
 
-Gate G5 is not all green: a03's delta fails on c2 in 6 of 10 runs; that check moves
-to G6-1b.
+```mermaid
+flowchart LR
+  M[a01 Manager] --> D[a02 Domain Intelligence] --> S[a03 Scenario Generator]
+  S --> E[a05 Execution] --> V[a06 Evaluation]
+  C[change folder] --> G[(domain graph)] --> I[impact mapper]
+  I --> S
+  I --> R[a07 Regression] --> P[a08 Reporting]
+  K[a09 Knowledge] -.hints.-> I
+  R -.past flows.-> K
+```
 
-M6 extends it to **schema, decision and integration changes**, and replays seven real
-changes of a private system (only aggregate rates published,
-[ikys-replay](docs/09-evaluation/ikys-replay.md)): selection P 0.582 / R 0.707 with the
-model, P 0.379 / R 1.0 for the model-free walk. The delta and classification
-failures G6-1b left were fixed in 1.3.1 (n = 10: c2 0–1, c6 0, c8 0 failed runs).
+The diagram set (system, change flow, domain graph, PR workflow, selection) is in
+[docs/02-architecture/diagrams](docs/02-architecture/diagrams/README.md); the full text in
+[architecture.md](docs/02-architecture/architecture.md). Decisions are ADRs under
+[docs/11-decisions](docs/11-decisions/).
 
-Gate G4 (2026-11-29, wallet-api, 10 runs each, judge-graded):
+| Code | Agent | State |
+|---|---|---|
+| 01 | Manager — [spec](docs/03-agents/manager.md) | built (M2); change router under comparison (M7-T0) |
+| 02 | Domain Intelligence — [spec](docs/03-agents/domain-intelligence.md) | built (M2) |
+| 03 | Scenario Generator — [spec](docs/03-agents/scenario-generator.md) | built (M1); change delta (M5) |
+| 04 | Acceptance — [spec](docs/03-agents/acceptance.md) | scaffold only |
+| 05 | Execution — [spec](docs/03-agents/execution.md) | built (M1) |
+| 06 | Evaluation — [spec](docs/03-agents/evaluation.md) | built (M1); `ecvt-eval` MCP server |
+| 07 | Regression — [spec](docs/03-agents/regression.md) | built (M5) |
+| 08 | Reporting — [spec](docs/03-agents/reporting.md) | built (M6) |
+| 09 | Knowledge — [spec](docs/03-agents/knowledge.md) | built (M7); its benefit is not measured yet |
+
+Agent evals: `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` (bar: 80%).
+
+## Results
+
+**v1.3.1, M0–M6 closed; M7 in progress** ([ROADMAP](ROADMAP.md), [CHANGELOG](CHANGELOG.md)).
+The story behind the numbers: [case study](docs/09-evaluation/case-study.md).
+
+**Finding defects** (wallet-api, 10 seeded defects, judge-graded):
 
 | Measure | Result |
 |---|---|
-| `ecvt run --manager` completed | 10 / 10 |
-| a03 scenario set valid on the first attempt | 9 / 10 |
-| Known defects caught, Manager (min / median / max) | 4 / 5 / 7 |
-| Known defects caught, fixed chain | 4 / 5 / 7 |
-| Over 20 judge-graded chain runs | median 6 of 10, range 4–7 |
+| Manager vs fixed chain, n = 10 each (min / median / max) | 4 / 5 / 7 and 4 / 5 / 7 |
+| ECVT over 20 graded chain runs | median 6, range 4–7, ~$0.008 a run |
+| Claude Code + Opus session, n = 5 | median 6, $0.196 a run (26×), different defects |
 
-The 20-run median equals a Claude Code + Opus session's (6, n = 5), at 1/26 of the
-cost, with different defects found ([baseline](docs/09-evaluation/baseline.md)).
-Details: [CHANGELOG](CHANGELOG.md).
+**Following a change** (selection = `invalidated` + `rerun`; median over n = 10):
 
-Decisions are ADRs under [docs/11-decisions](docs/11-decisions/); the plan is not
-revised.
+| Set | Arm | Selection P / R | New-case R | $ a run |
+|---|---|---|---|---|
+| v1: API, config, rule (5) | ECVT | 0.643 / 0.776 (corrected R 0.931) | 0.739 | 0.018 |
+| | Claude Code + Opus | 1.0 / 0.655 (corrected R 0.828) | 0.805 | 0.56 |
+| v2: schema, decision, integration (3) | ECVT, corrected | 0.329 / 0.75 | 0.462 | 0.009 |
+| | Claude Code + Opus, corrected | 1.0 / 0.667 | 0.308 | 0.474 |
+| IKYS: 7 real changes of a private system | ECVT (3 runs) | 0.582 / 0.707 | – | 0.02 |
+| | walk | 0.379 / 1.0 (an upper bound, see below) | – | 0 |
 
-## What's next: Change Impact
+*Corrected* rows score the impact's own selection where a harness defect dropped the
+answer; both are in the docs. Opus is more precise; ECVT recalls more of the affected
+scenarios at 1/30–1/50 of the cost. New-case recall splits: Opus ahead on v1, ECVT on v2.
 
-Systems change every week; a test suite that does not follow is wrong a week after it
-is written. From M5 the headline measurement is what a domain change breaks
-([ADR 0026](docs/11-decisions/0026-change-impact-direction.md)):
+## Reproduce
 
-- **Five kinds of change** as input: an API diff, a database schema change, a config
-  flag, a business decision, an integration document.
-- **Every existing scenario classified** as invalidated, to re-run, or untouched, plus
-  the new edge cases the change calls for.
-- **Scored against labelled answers** with precision and recall, n ≥ 10 per arm,
-  against a single Claude Code + Opus session as baseline.
-- **a02's DomainModel as the traceability index** from domain elements to the
-  scenarios that depend on them.
+Every figure above is one command; it prints its steps without `--run`, and paid steps
+stop at the spend gate. `python scripts/reproduce.py --check` (CI) holds this table, the
+docs and the scripts' flags together.
 
-Milestone by milestone: [ROADMAP.md](ROADMAP.md).
+| Figure | Command | Cost | Doc |
+|---|---|---|---|
+| Manager vs chain (G4) | `python scripts/reproduce.py gate-g4` | ~$0.5 | [CHANGELOG 1.1.0](CHANGELOG.md) |
+| Baseline, three arms | `python scripts/reproduce.py baseline` | ~$1.2 | [baseline](docs/09-evaluation/baseline.md) |
+| a03 model matrix | `python scripts/reproduce.py model-matrix` | ~$1.5 | [model-matrix](docs/09-evaluation/model-matrix.md) |
+| Change impact v1 | `python scripts/reproduce.py change-impact-v1` | ~$12 | [change-impact-v1](docs/09-evaluation/change-impact-v1.md) |
+| Change impact v2 | `python scripts/reproduce.py change-impact-v2` | ~$6 | [change-impact-v2](docs/09-evaluation/change-impact-v2.md) |
+| IKYS replay | `python scripts/reproduce.py ikys-replay --manifest …` | ~$0.07 | [ikys-replay](docs/09-evaluation/ikys-replay.md) |
+| a09 eval | `python scripts/reproduce.py a09-eval` | $0 | [eval set](agents/a09_knowledge/eval_dataset.jsonl) |
+
+The IKYS replay needs the private manifest, which never enters this repository; only its
+aggregate rates do (`ikys-replay-rates.json`).
 
 ## Limitations
 
-- **One demo domain.** Every figure above comes from `examples/wallet-api`, a small
-  API with ten defects we seeded. The only third-party target so far is a local Swagger
-  Petstore (four defects, confirmed by hand).
-- **Static benchmark.** The target never changes, so nothing here yet shows that ECVT
-  follows a change — that is the next phase, not a result.
-- **Haiku by default.** Every role runs on Claude Haiku. Larger models were measured
-  only for scenario generation (Opus adds float-precision cases at 23× the cost).
-- **A model grades the runs.** Findings are mapped to known defects by a judge model
-  (Claude Sonnet) under one fixed rubric; the grading is not done by hand.
-- **Wide spread.** One run catches 4 to 7 of 10 on unchanged code; compare with
-  `scripts/n_run.py` over many runs, never single runs.
-- Four roles are not built yet: Acceptance (04), Regression (07), Reporting (08),
-  Knowledge (09). No resume after a failed run; no demo video (ADR 0015).
+- **IKYS recall is an upper bound.** The truth was drafted from the same graph the walk
+  follows, so the walk's recall (1.0) holds by construction, and the scenario set was
+  written near the changed code (24 of 25 labels sit in that focus set). Read the walk's
+  precision and ECVT's precision / recall as the measurement; one owner confirmed the
+  labels in a first pass.
+- **Small benchmarks.** wallet-api is a small API with ten defects and eight labelled
+  changes we wrote; the only third-party targets are a local Swagger Petstore and the
+  seven IKYS changes. Rates move with one scenario.
+- **A model grades.** Findings and new cases are matched to labels by one judge model
+  (Claude Sonnet, fixed rubric), not by hand.
+- **Wide spread.** One run catches 4 to 7 of 10 on unchanged code; compare spreads over
+  `n_run.py` runs, never single runs.
+- **Haiku by default.** Every role runs on Claude Haiku; larger models were measured only
+  for scenario generation.
+- **Not measured yet:** hybrid selection, a09's hints and the change router (M7-T0,
+  M7-T1b, M7-T2). Acceptance (a04) is a scaffold; there is no resume after a failed run.
