@@ -213,7 +213,7 @@ def test_judge_pass_and_fail():
 
 
 def test_the_judges_tool_is_strict():
-    """M7-B: 6 of the a03 eval's 8 misses were `satisfies_rubric: null` from a loose tool."""
+    """Strict like every other tool (M7-B)."""
     client = FakeClient([grade(True)])
     score_llm_judge(case(scoring="llm-judge", rubric="r"), Invocation(text="x"), client=client)
     tool = client.messages.calls[0]["tools"][0]

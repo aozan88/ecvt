@@ -353,8 +353,8 @@ def score_llm_judge(
     tool = {
         "name": "grade",
         "description": "Return the grade for this one case. Use it for every response.",
-        # strict: M7-B's a03 eval lost 6 of its 8 misses to `satisfies_rubric: null`
-        # ("must be a boolean, got None"), each counted as a failed case.
+        # strict, like every other tool. M7-B's `satisfies_rubric: null` misses were not a
+        # loose schema but replies the API stopped with `refusal` (see structured_call).
         "strict": True,
         "input_schema": {
             "type": "object",

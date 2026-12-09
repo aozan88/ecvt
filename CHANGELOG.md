@@ -146,8 +146,11 @@ All notable changes to ECVT are documented here. Format based on
   of stopping the benchmark.
 - `knowledge_benchmark.py derive` keeps a failed change's answer in the `knowledge`
   arm, so `change_benchmark.py --report` no longer fails on it.
-- The eval judge's `grade` tool is strict: 6 of the a03 eval's 8 misses in M7-B were
-  `satisfies_rubric: null`, each counted as a failed case.
+- A reply the API stops with `refusal` is named in the failure ("the API stopped the
+  reply: refusal") and retried as a fresh request, not a correction. In M7-B's a03 eval
+  6 of 8 misses were judge replies refused partway through the tool input, reported as
+  "satisfies_rubric must be a boolean, got None". The judge's `grade` tool is now strict
+  like the others; that alone did not stop the refusals.
 
 ## [1.3.1] — 2026-12-08
 Patch for the failures M6 carried: a03's delta on c2 and the impact classification on

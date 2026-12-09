@@ -71,3 +71,14 @@ def test_the_budget_stays_below_what_the_sdk_sends_without_streaming():
                         model="claude-haiku-5-5", max_tokens=16384)  # fmt: skip
     assert [c["max_tokens"] for c in client.calls] == [16384, NONSTREAMING_MAX_TOKENS, NONSTREAMING_MAX_TOKENS]
     assert NONSTREAMING_MAX_TOKENS * 60 * 60 / 128_000 <= 600  # the SDK's ten-minute rule
+
+
+def test_a_refused_reply_says_so_and_starts_over():
+    """M7-B: the a03 eval's judge replies stopped with `refusal` partway through the tool
+    input; the failure read "must be a boolean, got None" and hid it."""
+    client = Client([({"reason": "half"}, "refusal"), ({"reason": "r", "verdict": True}, "tool_use")])
+    res = structured_call(system="s", user="u", tool=TOOL, validate=_need_verdict,
+                          client=client, model="claude-haiku-5-5", max_tokens=1024)  # fmt: skip
+    assert res.data["verdict"] is True and len(client.calls[1]["messages"]) == 1
+    assert res.corrections[0].endswith("(the API stopped the reply: refusal)")
+    assert client.calls[1]["max_tokens"] == 1024  # not a budget problem
