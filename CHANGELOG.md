@@ -66,6 +66,9 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- A change that fails in the change benchmark records what its failed calls cost
+  (M7: c8's two ingestion failures showed $0 and left the session total short). Its
+  cause is still open: the next run records the validator's last error (`explain()`).
 - **Hybrid filter, before the IKYS measurement.** M7 measured its model dropping one
   candidate in 80 change-runs ("when in doubt, keep"). The filter now keeps a candidate
   only when it can name the request or expectation the change can move; `untouched`
