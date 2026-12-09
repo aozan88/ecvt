@@ -46,7 +46,9 @@ def test_the_model_filters_the_walks_candidates():
     kept = [s for s in callers if s not in (out, bad)]
     assert all(by_id[s].label == "rerun" and by_id[s].quote is None for s in kept)  # kept without a quote
     call = client.messages.calls[0]
-    assert "when in doubt, keep" in str(call["system"]) and "ambiguous" not in FILTER_SYSTEM
+    system = " ".join(call["system"][0]["text"].split())
+    assert "A link to a changed element is not enough to keep it" in system and "ambiguous" not in FILTER_SYSTEM
+    assert "when in doubt, keep" not in system  # M7: that wording dropped 1 candidate in 80 change-runs
     [tool] = call["tools"]
     assert tool["name"] == FILTER_TOOL
     assert tool["input_schema"]["properties"]["scenarios"]["items"]["properties"]["class"]["enum"] == [
@@ -101,6 +103,28 @@ def test_the_benchmark_has_a_paid_hybrid_arm(monkeypatch):
     monkeypatch.setenv("ECVT_ALLOW_MEASUREMENT", "0")
     with pytest.raises(SpendDisabled, match="hybrid arm"):
         cb.run_arm("hybrid", runs=1)
+
+
+def test_the_candidate_pool_is_derived_from_hybrids_own_runs(tmp_path, monkeypatch):
+    """M7: the walk arm maps without the link step, so it is no control for hybrid. The
+    pool (every candidate the filter saw, kept) is read from hybrid's impact.json, $0."""
+    import json
+
+    spec = importlib.util.spec_from_file_location("change_benchmark", ROOT / "scripts" / "change_benchmark.py")
+    cb = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cb)
+    monkeypatch.setattr(cb, "OUT", tmp_path)
+    callers = _transfer_callers()
+    im = _hybrid(FakeClient([_filter(_rows(callers, {callers[0]: ("untouched", SCOPE)}))]))
+    run = tmp_path / "hybrid" / "run-01" / "c1-idempotency-key"
+    run.mkdir(parents=True)
+    im.write(run / "impact.json")
+    (run / "answer.json").write_text(json.dumps({"ok": True, "cost_usd": 0.01, "new": [],
+                                                 **{k: im.ids(k) for k in ("invalidated", "rerun", "ambiguous")}}))  # fmt: skip
+    assert cb.derive_pool() == 1
+    pool = json.loads((tmp_path / "candidates" / "run-01" / "c1-idempotency-key" / "answer.json").read_text())
+    assert callers[0] not in im.ids("rerun") and callers[0] in pool["rerun"]
+    assert set(im.ids("rerun")) < set(pool["rerun"]) and pool["derived_from"] == "hybrid"
 
 
 def test_the_private_replay_hybrid_needs_the_model(tmp_path, capsys):

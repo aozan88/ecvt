@@ -7,6 +7,8 @@
 
 ## Router comparison (M7-T0, n = 10)
 
+<!-- reproduce: python scripts/reproduce.py router -->
+
 <!-- python scripts/route_benchmark.py --runs 10 --label m7-t0 --set all -->
 
 | router | v1 /5 median | v2 /3 median | all /8 median (min–max) | mean /8 | `ask_human` right (c3) | `generate_delta` right | router $ (10 runs) |
@@ -21,6 +23,8 @@ person on c3, the one change that expects `ask_human`. The rule router asks on c
 $0.191 for the 10 runs. Offline reference (walk): rules 6/8, constant 7/8.
 
 ## Selection: walk / ECVT / hybrid (M7-T1b, n = 10)
+
+<!-- reproduce: python scripts/reproduce.py hybrid -->
 
 <!-- python scripts/change_benchmark.py --set all --out artifacts/change-m7 --report --markdown artifacts/change-m7/table.md
      (after --arm walk --runs 1, --arm ecvt --runs 10, --arm hybrid --runs 10, --grade);
@@ -56,6 +60,8 @@ Judge (`--grade`, all arms): $0.593. ECVT rule extraction: rule P 0.667, rule R 
 
 ## a03 checks (M7-T0b, #122)
 
+<!-- reproduce: python scripts/reproduce.py a03-eval -->
+
 <!-- c2 smoke: the ecvt arm's c2 answers above; a03 eval:
      python scripts/eval_runner.py agents/a03_scenario_generator/eval_dataset.jsonl --runs 3 --out artifacts/a03-m7.json -->
 
@@ -68,6 +74,8 @@ Judge (`--grade`, all arms): $0.593. ECVT rule extraction: rule P 0.667, rule R 
 | a03 eval per case | sg-001…005, 009, 010: 3 / 3 · sg-007, sg-008: 2 / 3 · sg-006: 0 / 3 — the judge gave no verdict (no valid output in 3 attempts), not a failed a03 answer |
 
 ## IKYS (private replay, aggregate rates only)
+
+<!-- reproduce: python scripts/reproduce.py ikys-m7 -->
 
 <!-- python scripts/private_replay.py <manifest> --model [--hybrid] --runs 10 --rates <rates.json> -->
 

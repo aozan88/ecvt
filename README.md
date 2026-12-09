@@ -96,7 +96,7 @@ The diagram set (system, change flow, domain graph, PR workflow, selection) is i
 
 | Code | Agent | State |
 |---|---|---|
-| 01 | Manager — [spec](docs/03-agents/manager.md) | built (M2); change router under comparison (M7-T0) |
+| 01 | Manager — [spec](docs/03-agents/manager.md) | built (M2); plans `ecvt run` (change routing is code + a capped check, ADR 0043) |
 | 02 | Domain Intelligence — [spec](docs/03-agents/domain-intelligence.md) | built (M2) |
 | 03 | Scenario Generator — [spec](docs/03-agents/scenario-generator.md) | built (M1); change delta (M5) |
 | 04 | Acceptance — [spec](docs/03-agents/acceptance.md) | scaffold only |
@@ -150,6 +150,10 @@ docs and the scripts' flags together.
 | Change impact v1 | `python scripts/reproduce.py change-impact-v1` | ~$12 | [change-impact-v1](docs/09-evaluation/change-impact-v1.md) |
 | Change impact v2 | `python scripts/reproduce.py change-impact-v2` | ~$6 | [change-impact-v2](docs/09-evaluation/change-impact-v2.md) |
 | IKYS replay | `python scripts/reproduce.py ikys-replay --manifest …` | ~$0.07 | [ikys-replay](docs/09-evaluation/ikys-replay.md) |
+| M7 selection: walk / ECVT / hybrid / candidates | `python scripts/reproduce.py hybrid` | ~$1.3 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| Change router (M7-T0) | `python scripts/reproduce.py router` | ~$0.4 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| a03 eval, 3 runs | `python scripts/reproduce.py a03-eval` | ~$0.11 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| IKYS model / hybrid, n = 10 | `python scripts/reproduce.py ikys-m7 --manifest …` | ~$0.33 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
 | a09 eval | `python scripts/reproduce.py a09-eval` | $0 | [eval set](agents/a09_knowledge/eval_dataset.jsonl) |
 
 The IKYS replay needs the private manifest, which never enters this repository; only its
@@ -171,5 +175,5 @@ aggregate rates do (`ikys-replay-rates.json`).
   `n_run.py` runs, never single runs.
 - **Haiku by default.** Every role runs on Claude Haiku; larger models were measured only
   for scenario generation.
-- **Not measured yet:** hybrid selection, a09's hints and the change router (M7-T0,
-  M7-T1b, M7-T2). Acceptance (a04) is a scaffold; there is no resume after a failed run.
+- **Not measured yet:** a09's hints (M7-T2) and the router's open-case check (ADR 0043).
+  Hybrid selection was measured (M7) and barely filters yet. Acceptance (a04) is a scaffold; there is no resume after a failed run.

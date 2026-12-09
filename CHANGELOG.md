@@ -69,6 +69,29 @@ All notable changes to ECVT are documented here. Format based on
 - A change that fails in the change benchmark records what its failed calls cost
   (M7: c8's two ingestion failures showed $0 and left the session total short). Its
   cause is still open: the next run records the validator's last error (`explain()`).
+- **Hybrid filter, before the IKYS measurement.** M7 measured its model dropping one
+  candidate in 80 change-runs ("when in doubt, keep"). The filter now keeps a candidate
+  only when it can name the request or expectation the change can move; `untouched`
+  quotes what changes and says why the scenario lies outside it (setup-only calls,
+  requests the rule does not cover). A failed call still keeps every candidate.
+- **The fair control for hybrid** (`change_benchmark.py --report`, $0): a `candidates`
+  arm derived from each hybrid run's own `impact.json` — every candidate its filter saw,
+  kept — i.e. the walk with the link step. The `walk` arm maps without it and is no
+  control (M7: v1 walk R 0.241, hybrid 1.0).
+- `reproduce.py`: the M7 figures (`hybrid`, `router`, `a03-eval`, `ikys-m7`) are
+  registered, and every measurement doc in `docs/09-evaluation/` needs a reproduce line,
+  whatever its headings (`change-impact-m7.md` had none and passed).
+- **The change router (ADR 0043 — Proposed).** a01's model router (`manager`,
+  `router_prompt.md`, `--router manager`) is removed: in M7-T0 it tied a constant
+  `generate_delta` and never asked a person. The default with a model is `rules+check`:
+  the rules, with one open-case call deciding whether a person must decide (per reached
+  scenario `decided` / `open`, an open case named and its rule quoted verbatim) instead of
+  the impact's `ambiguous` label, which asked on c1, c6, c7, c8 and rarely on c3. The call
+  is priced before it is made (input estimate + full `max_tokens`, × 3 attempts) and
+  skipped above `router.max_usd` ($0.01, ecvt-settings.yaml); skipped or failed, the
+  rules decide and `route.json` says why (`check`). `route_benchmark.py` compares
+  `rules`, `rules+check` and the constant (`check_wins`); the change benchmark's ECVT arm
+  routes with `rules+check`.
 - `structured_call` notes an answer cut off at `max_tokens` (the validator's own
   "missing field" hid it) and starts that call over with twice the budget, up to four
   times the caller's and below the SDK's no-streaming limit (21 000), instead of a

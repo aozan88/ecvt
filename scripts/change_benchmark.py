@@ -225,10 +225,11 @@ def arm_hybrid(cid: str, out: Path, inject: str | None = None, **_: Any) -> dict
 def arm_ecvt(
     cid: str, out: Path, on_ask: str = "proceed", inject: str | None = None, **_: Any
 ) -> dict[str, Any]:
-    from agents.a01_manager.change_router import _focus_candidates, route_by_rules
+    from agents.a01_manager.change_router import _focus_candidates, route_change
     from agents.a03_scenario_generator.delta import generate_delta
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
+    from ecvt.settings import load_settings
 
     record = _record(cid, inject, read_documents=True)
     scenarios = read_scenarios_jsonl(FROZEN)
@@ -236,9 +237,12 @@ def arm_ecvt(
         record, _graph(record), scenarios, change_file=CHANGES / cid / "change.yaml"
     )
     impact.write(out / "impact.json")
-    route = route_by_rules(record, impact)
+    router = "rules" if impact.mode == "rules-only" else "rules+check"  # ADR 0043: with a model, the check
+    route = route_change(record, impact, router=router, scenarios=scenarios,
+                         max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
     route.write(out / "route.json")
-    cost, new, delta_error, categories = _cost(record.usage) + _cost(impact.usage), [], None, {}
+    cost = _cost(record.usage) + _cost(impact.usage) + _cost(route.usage)
+    new, delta_error, categories = [], None, {}
     rules = [{"element": i.element, "change": i.change, "section": i.section}  # graded against rule_sections
              for i in record.items if (i.element or "").startswith("rule:")]  # fmt: skip
     if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):
@@ -550,8 +554,35 @@ def _spread(values: list[float | None]) -> dict[str, Any] | None:
             "mean": round(statistics.mean(xs), 3)}  # fmt: skip
 
 
+POOL = "candidates"  # hybrid's candidates before its filter: the walk with the link step (M7)
+
+
+def derive_pool() -> int:
+    """The fair control for hybrid, at $0: the answer of the walk with the change file's
+    link step and the documents' rules, i.e. every candidate hybrid's filter saw kept as
+    `rerun`. Read from each hybrid run's own impact.json, so the pairing is exact. The
+    `walk` arm is not this control: it maps without the link step (M7 found v1 walk R
+    0.241 vs hybrid 1.0). Its cost is hybrid's, filter call included (an upper bound)."""
+    written = 0
+    for answer_path in sorted((OUT / "hybrid").glob("run-*/*/answer.json")):
+        answer = json.loads(answer_path.read_text(encoding="utf-8"))
+        impact_path = answer_path.parent / "impact.json"
+        pooled = {**answer, "arm": POOL, "derived_from": "hybrid"}
+        if answer.get("ok") and impact_path.exists():
+            lists: dict[str, list[str]] = {"invalidated": [], "rerun": [], "ambiguous": []}
+            for s in json.loads(impact_path.read_text(encoding="utf-8"))["scenarios"]:
+                label = "rerun" if s["decided_by"] == "model" else s["label"]  # what the filter saw stays
+                if label in lists:
+                    lists[label].append(s["id"])
+            pooled |= {k: sorted(v) for k, v in lists.items()}
+        _write(OUT / POOL / answer_path.parent.parent.name / answer_path.parent.name / "answer.json", pooled)
+        written += 1
+    return written
+
+
 def report() -> dict[str, Any]:
     summary: dict[str, Any] = {}
+    derive_pool()
     names = sorted(
         {p.parent.name for p in OUT.glob("*/run-*")}, key=lambda a: (a.split("+")[0] not in ARMS, a)
     )
