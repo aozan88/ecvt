@@ -128,19 +128,19 @@ FIGURES: dict[str, Figure] = {
         ["spend.measurement"],
     ),
     "router": Figure(
-        "change router on the 8 changes, n = 10 (M7-T0 measured the removed manager; "
-        "today: rules, rules+check, the constant — ADR 0043)",
+        "change router on the 8 changes, n = 10: rules, rules+check, the constant "
+        "(ADR 0043; M7-C)",
         "docs/09-evaluation/change-impact-m7.md",
-        [[PY, "scripts/route_benchmark.py", "--runs", "10", "--label", "m7-t0", "--set", "all"]],
+        [[PY, "scripts/route_benchmark.py", "--runs", "10", "--label", "m7c-router", "--set", "all"]],
         "~$0.4",
         ["spend.measurement"],
     ),
     "a03-eval": Figure(
-        "a03 eval, 3 runs (M7-T0b regression check)",
+        "a03 eval, 3 runs (M7-C; Haiku judge, fallback on refusal — #140)",
         "docs/09-evaluation/change-impact-m7.md",
         [[PY, "scripts/eval_runner.py", "agents/a03_scenario_generator/eval_dataset.jsonl", "--runs", "3",
-          "--out", "artifacts/a03-m7.json"]],
-        "~$0.11",
+          "--out", "artifacts/a03-m7c.json"]],
+        "~$0.17",
         ["spend.measurement"],
     ),
     "ikys-m7": Figure(

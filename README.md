@@ -136,7 +136,7 @@ The story behind the numbers: [case study](docs/09-evaluation/case-study.md).
 answer; both are in the docs. Opus is more precise; ECVT recalls more of the affected
 scenarios at 1/30–1/50 of the cost. New-case recall splits: Opus ahead on v1, ECVT on v2.
 M7-C, all 8 changes, n = 10: hybrid scores P / R 0.401 / 0.951 against ECVT's 0.600 / 0.890 ([hybrid](docs/09-evaluation/hybrid-selection.md)).
-Router: `rules` (6 / 8) is the default; `rules + check` finds c3 in 10 of 10 runs but asks more often (ADR 0043).
+Router: `rules` is the default (median 6–6.5 / 8). `rules + check` asks more often than it helps and is opt-in (ADR 0043).
 
 ## Reproduce
 
