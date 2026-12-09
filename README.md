@@ -150,6 +150,10 @@ docs and the scripts' flags together.
 | Change impact v1 | `python scripts/reproduce.py change-impact-v1` | ~$12 | [change-impact-v1](docs/09-evaluation/change-impact-v1.md) |
 | Change impact v2 | `python scripts/reproduce.py change-impact-v2` | ~$6 | [change-impact-v2](docs/09-evaluation/change-impact-v2.md) |
 | IKYS replay | `python scripts/reproduce.py ikys-replay --manifest …` | ~$0.07 | [ikys-replay](docs/09-evaluation/ikys-replay.md) |
+| M7 selection: walk / ECVT / hybrid / candidates | `python scripts/reproduce.py hybrid` | ~$1.3 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| Change router (M7-T0) | `python scripts/reproduce.py router` | ~$0.4 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| a03 eval, 3 runs | `python scripts/reproduce.py a03-eval` | ~$0.11 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| IKYS model / hybrid, n = 10 | `python scripts/reproduce.py ikys-m7 --manifest …` | ~$0.33 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
 | a09 eval | `python scripts/reproduce.py a09-eval` | $0 | [eval set](agents/a09_knowledge/eval_dataset.jsonl) |
 
 The IKYS replay needs the private manifest, which never enters this repository; only its

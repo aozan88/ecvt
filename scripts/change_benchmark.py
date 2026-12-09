@@ -548,8 +548,35 @@ def _spread(values: list[float | None]) -> dict[str, Any] | None:
             "mean": round(statistics.mean(xs), 3)}  # fmt: skip
 
 
+POOL = "candidates"  # hybrid's candidates before its filter: the walk with the link step (M7)
+
+
+def derive_pool() -> int:
+    """The fair control for hybrid, at $0: the answer of the walk with the change file's
+    link step and the documents' rules, i.e. every candidate hybrid's filter saw kept as
+    `rerun`. Read from each hybrid run's own impact.json, so the pairing is exact. The
+    `walk` arm is not this control: it maps without the link step (M7 found v1 walk R
+    0.241 vs hybrid 1.0). Its cost is hybrid's, filter call included (an upper bound)."""
+    written = 0
+    for answer_path in sorted((OUT / "hybrid").glob("run-*/*/answer.json")):
+        answer = json.loads(answer_path.read_text(encoding="utf-8"))
+        impact_path = answer_path.parent / "impact.json"
+        pooled = {**answer, "arm": POOL, "derived_from": "hybrid"}
+        if answer.get("ok") and impact_path.exists():
+            lists: dict[str, list[str]] = {"invalidated": [], "rerun": [], "ambiguous": []}
+            for s in json.loads(impact_path.read_text(encoding="utf-8"))["scenarios"]:
+                label = "rerun" if s["decided_by"] == "model" else s["label"]  # what the filter saw stays
+                if label in lists:
+                    lists[label].append(s["id"])
+            pooled |= {k: sorted(v) for k, v in lists.items()}
+        _write(OUT / POOL / answer_path.parent.parent.name / answer_path.parent.name / "answer.json", pooled)
+        written += 1
+    return written
+
+
 def report() -> dict[str, Any]:
     summary: dict[str, Any] = {}
+    derive_pool()
     names = sorted(
         {p.parent.name for p in OUT.glob("*/run-*")}, key=lambda a: (a.split("+")[0] not in ARMS, a)
     )
