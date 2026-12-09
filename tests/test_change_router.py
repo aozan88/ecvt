@@ -134,6 +134,20 @@ def test_an_open_case_needs_a_verbatim_quote():
     assert "not in the change, verbatim" in str(client.messages.calls[1]["messages"][-1]["content"])
 
 
+def test_a_paraphrased_quote_is_sent_back_with_the_closest_passage():
+    """M7-B: the check paraphrased the document in 7 of 80 routes and failed three times
+    each, told only "not verbatim". A diff marker before the words is not a paraphrase."""
+    record, impact = _walk("c2-history-endpoint")
+    ids, _ = render_check_input(record, impact, {s.id: s for s in SCENARIOS})
+    first = record.document.split(".")[0]
+    reworded = " ".join(reversed(first.split()))
+    client = FakeClient([_verdicts(ids, open_=[ids[0]], quote=reworded),
+                         _verdicts(ids, open_=[ids[0]], quote="+ " + first)])  # fmt: skip
+    d = _check(record, impact, client)
+    assert d.check == "asked" and d.route == "ask_human" and d.usage["calls"] == 2
+    assert "closest: " in str(client.messages.calls[1]["messages"][-1]["content"])
+
+
 def test_the_check_is_skipped_above_its_cap_and_the_rules_decide():
     record, impact = _walk("c2-history-endpoint")
     client = FakeClient([])
@@ -204,6 +218,30 @@ def test_benchmark_offline_run(tmp_path, capsys):
              for r, route in (("rules", "rerun_only"), ("rules+check", want))]]  # fmt: skip
     summary = bench.summarize(rows, ["rules", "rules+check"])
     assert summary["check_wins"] is True and summary["impact_cost_usd"] == 0.2
+
+
+def test_a_failed_ingestion_is_left_out_of_that_run_not_the_benchmark(tmp_path, capsys, monkeypatch):
+    """M7-B: one `StructuredCallError` from ingestion stopped `--runs 10` at run 3 with no
+    summary. Now that change leaves that run for every router, and the summary says so."""
+    from ecvt.llm import StructuredCallError, Usage
+
+    bench = _bench()
+    real = bench.ingest_change
+
+    def ingest(folder, **kw):
+        if folder.name.startswith("c3"):
+            raise StructuredCallError("state_rule_changes produced no valid output in 3 attempts",
+                                      ["attempt 3: a quote"], Usage(model="m"))  # fmt: skip
+        return real(folder, **kw)
+
+    monkeypatch.setattr(bench, "ingest_change", ingest)
+    monkeypatch.setattr(bench, "FAILED", [])
+    assert bench.main(["--runs", "1", "--no-model", "--label", "f", "--out-dir", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "c3-transfer-fee: ingestion failed" in out and "ingestion failed 1x" in out
+    summary = json.loads((tmp_path / "f" / "summary.json").read_text())
+    assert summary["routers"]["rules"]["of"] == 4
+    assert summary["ingestion_failed"][0]["error"].endswith("last error: attempt 3: a quote")
 
 
 def test_the_check_must_also_beat_always_generate_delta():

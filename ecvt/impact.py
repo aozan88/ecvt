@@ -59,6 +59,7 @@ from ecvt.llm import (
     Usage,
     structured_call,
 )
+from ecvt.rule_changes import unmark
 from ecvt.schema import Scenario
 from ecvt.untrusted import Suspect, data_rule, fence, scan, without_suspects
 
@@ -132,9 +133,13 @@ For every candidate, exactly once:
   words, verbatim.
 
 Judge each scenario by its own requests and expectations (status, behaviour,
-invariants), not by the link that reached it. Keep it as rerun only when you can name
-the request or expectation the change can move; when you cannot, it is untouched.
-Give one sentence of reason.
+invariants), not by the link that reached it. A scenario that expects a request to be
+refused still sends the request the changed rule applies to: keep it as rerun, since
+a re-run is what shows the refusal still holds once the rule has changed. Mark it
+untouched only when you can quote the words that state what changes and name the
+request or expectation that lies outside them; when you cannot, it stays rerun. A
+sentence that only announces the change (that a document was updated, when it
+applies) does not put a scenario outside it. Give one sentence of reason.
 
 {RULE}
 """
@@ -217,7 +222,7 @@ def _norm(text: str) -> str:
 
 
 def _quoted(quote: str, document: str) -> bool:
-    q = _norm(quote.strip().strip("\"'“”"))
+    q = _norm(unmark(quote).strip().strip("\"'“”"))
     return bool(q) and q in _norm(document)
 
 

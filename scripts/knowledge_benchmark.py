@@ -167,7 +167,14 @@ def derive(out: Path) -> int:
         source = knowledge.write(out / ARM / run.name / "knowledge.json").as_posix()
         for cid in cb.change_ids():
             src, dst = run / cid, out / ARM / run.name / cid
-            if not (src / "impact.json").is_file() or not (src / "answer.json").is_file():
+            if not (src / "answer.json").is_file():
+                continue
+            if not (src / "impact.json").is_file():  # the change failed before its impact: no hint
+                dst.mkdir(parents=True, exist_ok=True)  # to apply; the arm keeps the failed answer
+                for name in ("answer.json", "grade.json"):  # so the report scores every change
+                    if (src / name).is_file():
+                        shutil.copyfile(src / name, dst / name)
+                written += 1
                 continue
             impact = ImpactRecord.model_validate_json((src / "impact.json").read_text(encoding="utf-8"))
             apply_hints(impact, items[cid], expectations, knowledge, source=source)

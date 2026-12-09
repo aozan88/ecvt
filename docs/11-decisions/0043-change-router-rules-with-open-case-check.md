@@ -1,6 +1,7 @@
 # ADR 0043 — The change router is code with one capped open-case check; a01's model router is removed
 
-**Status:** Proposed
+**Status:** Accepted (2026-12-09, after M7-B: the model router stays removed; `rules` is
+the default and the check is opt-in, since it did not beat the constant and added false asks)
 **Date:** 2026-12-09
 **Context:** M7-T0 measured three routers on the eight benchmark changes, n = 10
 (`docs/09-evaluation/change-impact-m7.md`):
@@ -17,8 +18,9 @@ the one change whose label expects a person, in 2. The owner chose improved rule
 **Decision:**
 - **The model router goes.** `route_by_manager`, `router_prompt.md` and `--router manager`
   are removed. The routers are `rules` (code, $0) and `rules+check`.
-- **`rules+check` is the default whenever the impact used a model.** With `--no-model`,
-  `rules` alone. Code decides everything it decided before:
+- **`rules` is the default; `rules+check` is opt-in** (`--router rules+check`).
+  Amended after M7-B (below): the check was first the default whenever the impact
+  used a model. Code decides everything it decided before:
   - a suspect document goes to a person (ADR 0030);
   - so does a change nothing links;
   - a behavioural change or an invalidated scenario calls for a delta;
@@ -48,10 +50,11 @@ the one change whose label expects a person, in 2. The owner chose improved rule
   roles; the code stays in `agents/a01_manager/change_router.py` as the pipeline's
   router.
 - A route can now cost a little, inside the cap.
-- If `check_wins` does not hold, the check stays only for its other effect: it stops
-  the false asks (c1, c6, c7, c8). The benchmark scores that only against c3, the one
-  open change, so 8 changes are too few to tune it. The IKYS changes are the next
-  test.
+- **M7-B measured it** (n = 10, `change-impact-m7.md` § M7-B): `rules+check` 5.5 / 8,
+  rules 6.0, the constant 7.0, so `check_wins` is false. The check found c3 in 10 of 10
+  runs, but it did not stop the false asks it was kept for: it asked on c2 in 10 runs
+  and on c1, c6, c7, c8 in 3–6. So it is opt-in, not the default. 8 changes are too
+  few to tune it; the IKYS changes are its next test.
 - The check's prompt names no benchmark case.
 
 **Alternatives Considered:**

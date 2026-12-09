@@ -353,8 +353,12 @@ def score_llm_judge(
     tool = {
         "name": "grade",
         "description": "Return the grade for this one case. Use it for every response.",
+        # strict: M7-B's a03 eval lost 6 of its 8 misses to `satisfies_rubric: null`
+        # ("must be a boolean, got None"), each counted as a failed case.
+        "strict": True,
         "input_schema": {
             "type": "object",
+            "additionalProperties": False,
             "properties": {
                 "reason": {
                     "type": "string",

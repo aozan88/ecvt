@@ -28,7 +28,8 @@ ownership:
   map: null
 
 router:
-  # ADR 0043: with a model, the change router asks one open-case question (does the
-  # document leave a reached scenario's case open?). The call is priced before it is
-  # made and skipped above this cap; the rules then decide alone.
+  # ADR 0043: with `--router rules+check` (opt-in), the change router asks one
+  # open-case question (does the document leave a reached scenario's case open?).
+  # The call is priced before it is made and skipped above this cap; the rules then
+  # decide alone.
   max_usd: 0.01

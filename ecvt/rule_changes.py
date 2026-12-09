@@ -102,13 +102,25 @@ def diff_documents(before: str | None, after: str) -> DocDiff:
     )
 
 
+_DIFF_MARK = re.compile(r"(^|\n)[ \t]*[-+](?=[ \t])")
+
+
+def unmark(quote: str) -> str:
+    """A quote without the `-` / `+` markers of the diff lines it was copied from.
+
+    Measured 2026-12-09 (M7-B): the model quoted a removed line with its leading `-`
+    and two added lines with the `+` between them; the words were the document's, the
+    markers were not, and three attempts failed on them."""
+    return _DIFF_MARK.sub(r"\1", quote)
+
+
 def _norm(text: str) -> str:
     return " ".join(text.replace("`", "").split()).lower()
 
 
 def _line_of(quote: str, lines: dict[int, str]) -> int | None:
     """The line a quote starts on; a quote may run over several lines."""
-    q = _norm(quote.strip().strip("\"'“”"))
+    q = _norm(unmark(quote).strip().strip("\"'“”"))
     starts, parts, pos = [], [], 0
     for n, line in lines.items():
         text = _norm(line)
@@ -120,7 +132,7 @@ def _line_of(quote: str, lines: dict[int, str]) -> int | None:
 
 
 def _quote_problem(quote: str, text: str, suspects: list[Suspect]) -> str | None:
-    q = _norm(quote.strip().strip("\"'“”"))
+    q = _norm(unmark(quote).strip().strip("\"'“”"))
     if not q or q not in _norm(text):
         return "not in the changed lines, verbatim"
     if suspects and q not in _norm(without_suspects(text, suspects)):

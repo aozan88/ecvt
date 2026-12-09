@@ -91,6 +91,19 @@ def test_a_hint_the_truth_does_not_select_counts_against_it_and_ambiguous_is_apa
     assert kb.hint_counts(["a", "b", "c"], labels) == {"right": 1, "wrong": 1, "ambiguous": 1}
 
 
+def test_a_change_that_failed_before_its_impact_keeps_its_answer_in_the_arm(bench):
+    """M7-B: a change whose ingestion failed has an answer but no impact; derive skipped
+    it, and the benchmark's report then failed on the missing answer."""
+    run = bench / "ecvt" / "run-01" / "cb"
+    (run / "impact.json").unlink()
+    _w(run / "answer.json", {"invalidated": [], "rerun": [], "ambiguous": [], "new": [], "cost_usd": 0.0,
+                             "ok": False, "error": "StructuredCallError"})  # fmt: skip
+    assert kb.derive(bench) == 3
+    kept = json.loads((bench / "knowledge" / "run-01" / "cb" / "answer.json").read_text())
+    assert kept["ok"] is False and "hinted" not in kept
+    assert kb.report(bench)["per_run"][0]["off"]["recall"] is not None
+
+
 def test_derive_wants_every_replay_first(bench):
     (bench / "replays" / "cb" / "regression.json").unlink()
     with pytest.raises(SystemExit, match="no replay for cb"):
