@@ -217,7 +217,7 @@ def route_by_manager(
         system=load_router_prompt(), user=render_router_input(record, impact),
         tool=build_route_tool(focus), client=client, model=model,
         validate=lambda d: _validate(d, _removed(record), tuple(focus)),
-        max_tokens=2048, effort=ROUTER_EFFORT,
+        max_tokens=4096, effort=ROUTER_EFFORT,
     )  # fmt: skip
     d = result.data
     return RouteDecision(

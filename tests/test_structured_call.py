@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from ecvt.evals import EvalCase, Invocation, score_llm_judge
-from ecvt.llm import StructuredCallError, structured_call
+from ecvt.llm import NONSTREAMING_MAX_TOKENS, StructuredCallError, structured_call
 
 TOOL = {"name": "grade", "input_schema": {"type": "object", "properties": {}}}
 
@@ -62,3 +62,12 @@ def test_a_judge_without_a_verdict_says_why():
     res = score_llm_judge(case, Invocation(text="scenarios"), client=client)
     assert not res.passed
     assert "grader produced no verdict" in res.detail and "cut off at max_tokens" in res.detail
+
+
+def test_the_budget_stays_below_what_the_sdk_sends_without_streaming():
+    client = Client([({}, "max_tokens")] * 3)
+    with pytest.raises(StructuredCallError):
+        structured_call(system="s", user="u", tool=TOOL, validate=_need_verdict, client=client,
+                        model="claude-haiku-5-5", max_tokens=16384)  # fmt: skip
+    assert [c["max_tokens"] for c in client.calls] == [16384, NONSTREAMING_MAX_TOKENS, NONSTREAMING_MAX_TOKENS]
+    assert NONSTREAMING_MAX_TOKENS * 60 * 60 / 128_000 <= 600  # the SDK's ten-minute rule

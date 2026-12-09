@@ -200,7 +200,7 @@ def read_rule_changes(
         + fence("document_diff", diff.text, kind=kind)
     )
     result = structured_call(system=SYSTEM.format(what=what, RULES=rules), user=user, tool=tool_schema(),
-                             validate=validate, client=client, model=model, max_tokens=4096)  # fmt: skip
+                             validate=validate, client=client, model=model, max_tokens=8192)  # fmt: skip
     changes = []
     for c in sorted(result.data["changes"], key=lambda c: c["rule"]):
         removed = c["change"] == "removed"

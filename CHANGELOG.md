@@ -60,7 +60,11 @@ All notable changes to ECVT are documented here. Format based on
 ### Changed
 - `structured_call` notes an answer cut off at `max_tokens` (the validator's own
   "missing field" hid it) and starts that call over with twice the budget, up to four
-  times the caller's, instead of a correction turn that cannot finish a cut-off object.
+  times the caller's and below the SDK's no-streaming limit (21 000), instead of a
+  correction turn that cannot finish a cut-off object. Every caller's `max_tokens` is
+  doubled (default 16 384; the eval judge 2048, rule changes 8192, impact link 4096 and
+  classify 16 384, a01 router 4096, a06 4096, a07 and a08 8192, change-benchmark judge
+  8192); it is a ceiling, so only answers that run long cost more.
   The change benchmark's answers and the eval runner's agent and judge failures now keep
   the validator's last error (`explain()`): the M7 measurement's c8 failures
   (`state_rule_changes`, 2 of 9 runs) and a03's sg-006 grade said only "no valid output in

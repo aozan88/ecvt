@@ -435,7 +435,7 @@ def grade_new(
     got = "\n".join(
         f"[{i}] {p.get('title', '')}: {p.get('description', '')}" for i, p in enumerate(proposed)
     )
-    call = structured_call(system=JUDGE_SYSTEM, client=client, model=JUDGE_MODEL, max_tokens=4096,
+    call = structured_call(system=JUDGE_SYSTEM, client=client, model=JUDGE_MODEL, max_tokens=8192,
                            user=f"<labelled>\n{want}\n</labelled>\n\n<proposed>\n{got}\n</proposed>",
                            tool=judge_tool(ids, len(proposed)), validate=validate)  # fmt: skip
     return {"matches": {m["id"]: (m["candidate"] if m["candidate"] >= 0 else None) for m in call.data["matches"]},

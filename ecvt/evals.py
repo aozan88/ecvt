@@ -385,7 +385,7 @@ def score_llm_judge(
             validate=lambda d: _require_bool(d, "satisfies_rubric"),
             client=client,
             model=model,
-            max_tokens=1024,
+            max_tokens=2048,
         )
     except StructuredCallError as exc:
         if usage is not None:

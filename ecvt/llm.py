@@ -493,6 +493,12 @@ def tool_choice_for(model: str, tools: list[dict[str, Any]]) -> dict[str, Any]:
     return {"type": "any", **one}
 
 
+# The SDK refuses a request without streaming whose max_tokens could take over ten
+# minutes (60 * 60 * max_tokens / 128_000 > 600, about 21_333): growing a cut-off
+# call's budget stops below that.
+NONSTREAMING_MAX_TOKENS = 21_000
+
+
 def structured_call(
     *,
     system: str | list[str],
@@ -501,7 +507,7 @@ def structured_call(
     validate: Any,
     client: _MessagesClient | None = None,
     model: str = DEFAULT_SUBAGENT_MODEL,
-    max_tokens: int = 8192,
+    max_tokens: int = 16384,
     max_attempts: int = 3,
     cache_system: bool = True,
     effort: str | None = None,
@@ -540,7 +546,7 @@ def structured_call(
     messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
     usage = Usage(model=model)
     failures: list[str] = []
-    budget, ceiling = max_tokens, max_tokens * 4
+    budget, ceiling = max_tokens, max(max_tokens, min(max_tokens * 4, NONSTREAMING_MAX_TOKENS))
 
     stop = STOP.get()
     for attempt in range(1, max_attempts + 1):
@@ -595,8 +601,9 @@ def structured_call(
         if cut:
             # The answer was cut off at max_tokens: say so, since the validator's own
             # error ("missing field") hides it. A correction cannot finish a cut-off
-            # object, so start over with a larger budget, up to four times the caller's
-            # (a judge that writes its reason first can run out on a long comparison).
+            # object, so start over with a larger budget, up to four times the caller's (and
+            # NONSTREAMING_MAX_TOKENS)
+            # — a judge that writes its reason first can run out on a long comparison.
             failures[-1] += f" (cut off at max_tokens={budget})"
             budget = min(budget * 2, ceiling)
         if attempt == max_attempts:
