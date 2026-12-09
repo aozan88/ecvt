@@ -8,6 +8,8 @@
 
 ## Result
 
+<!-- reproduce: python scripts/reproduce.py model-matrix -->
+
 | a03 model | Catch rate min / median / max | First-attempt valid | Cost / run (median) | of which a03 | Wall clock |
 |---|---|---|---|---|---|
 | `claude-haiku-5-5` | 6 / 7 / 8 | 5/5 | **$0.0079** | $0.0037 | 29 s |
