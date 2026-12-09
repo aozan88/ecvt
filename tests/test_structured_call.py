@@ -10,7 +10,7 @@ from typing import Any
 import pytest
 
 from ecvt.evals import EvalCase, Invocation, score_llm_judge
-from ecvt.llm import NONSTREAMING_MAX_TOKENS, StructuredCallError, structured_call
+from ecvt.llm import NONSTREAMING_MAX_TOKENS, StructuredCallError, Usage, structured_call
 
 TOOL = {"name": "grade", "input_schema": {"type": "object", "properties": {}}}
 
@@ -82,3 +82,36 @@ def test_a_refused_reply_says_so_and_starts_over():
     assert res.data["verdict"] is True and len(client.calls[1]["messages"]) == 1
     assert res.corrections[0].endswith("(the API stopped the reply: refusal)")
     assert client.calls[1]["max_tokens"] == 1024  # not a budget problem
+
+
+def _judge_case() -> EvalCase:
+    return EvalCase(id="sg-008", input={}, category="security", scoring="llm-judge", rubric="r")
+
+
+def test_a_judge_that_refuses_every_attempt_is_graded_on_the_fallback_model():
+    """M7-C: Haiku 5.5 refused sg-006 and sg-008 on every attempt (0/3 each). A case the
+    judge will not read is graded once on the fallback model, priced on its own."""
+    refusal = ({"reason": "half"}, "refusal")
+    client = Client([refusal] * 3 + [({"reason": "fine", "satisfies_rubric": True}, "tool_use")])
+    usage, fallback = Usage(model="claude-haiku-5-5"), Usage(model="claude-sonnet-5-5")
+    res = score_llm_judge(_judge_case(), Invocation(text="scenarios"), client=client,
+                          model="claude-haiku-5-5", usage=usage,
+                          fallback_model="claude-sonnet-5-5", fallback_usage=fallback)  # fmt: skip
+    assert res.passed and res.detail.startswith("[graded by claude-sonnet-5-5")
+    assert [c["model"] for c in client.calls] == ["claude-haiku-5-5"] * 3 + ["claude-sonnet-5-5"]
+    assert usage.calls == 3 and fallback.calls == 1
+
+
+def test_a_judge_failure_that_is_not_a_refusal_has_no_fallback():
+    client = Client([({"reason": "half"}, "refusal")] + [({"reason": "x"}, "tool_use")] * 2)
+    res = score_llm_judge(_judge_case(), Invocation(text="s"), client=client,
+                          model="claude-haiku-5-5", fallback_model="claude-sonnet-5-5")  # fmt: skip
+    assert not res.passed and len(client.calls) == 3
+
+
+def test_a_fallback_that_refuses_too_keeps_both_errors():
+    client = Client([({"reason": "half"}, "refusal")] * 6)
+    res = score_llm_judge(_judge_case(), Invocation(text="s"), client=client,
+                          model="claude-haiku-5-5", fallback_model="claude-sonnet-5-5")  # fmt: skip
+    assert not res.passed
+    assert "grader produced no verdict" in res.detail and "fallback claude-sonnet-5-5" in res.detail
