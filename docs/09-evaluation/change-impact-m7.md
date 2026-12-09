@@ -87,3 +87,87 @@ Judge (`--grade`, all arms): $0.593. ECVT rule extraction: rule P 0.667, rule R 
 
 The same pattern as the wallet: hybrid keeps the walk's recall and its precision.
 The truth was drafted from the same graph's reach, so recall 1.0 is a ceiling.
+
+## M7-B (2026-12)
+
+> Measured 2026-12-09 on `main` after #134–#137 (`artifacts/route/m7b-router-r*/`,
+> `artifacts/change-m7b/`, `artifacts/a03-m7b.json`). Wallet only, **on these 8
+> changes**. New since M7-T0: the router is `rules` with a capped open-case check
+> (ADR 0043), the hybrid filter is tighter and `candidates` (the hybrid's pool before
+> the model) is reported as its control (#135), failed changes record their spend (#136).
+> Session spend about $1.85 (judge $0.66).
+
+### c8 ingestion (`ecvt change examples/wallet-api/changes/c8-history-from-ledger` × 5)
+
+5 / 5 succeeded ($0.004); the rules found vary (added 1–2, changed 2–3). In the
+benchmark arms below, ingestion (`state_rule_changes`) still failed 4 times in 40
+change-runs of c7 / c8 (two arms × 10 runs), always on a quote: a removed line quoted with its `-` marker
+and cut short (c7, 3 times), or two `+` lines quoted as one (c8, once).
+
+### Router (ADR 0043, n = 10)
+
+<!-- reproduce: python scripts/reproduce.py router -->
+
+| router | v1 /5 median | v2 /3 median | all /8 median (mean) | `ask_human` right (c3) | `generate_delta` right | $ (10 runs) |
+|---|---|---|---|---|---|---|
+| rules | 4 | 2 | 6 (6.0) | 2 / 10 | 58 / 70 | 0 |
+| rules + check | 3 | 2 | 6 (5.5) | **10 / 10** | 45 / 70 | 0.103 |
+| always `generate_delta` | 4 | 3 | 7 (7.0) | 0 / 10 | 70 / 70 | 0 |
+
+`check_wins`: **false**. The check finds c3 every time, but asks where it should not
+more often than the rules alone: c2 10, c1 6, c6 4, c7 3, c8 3 runs. Of 80 routes it
+asked in 72, failed in 7 (c7 3, c8 4; quotes not verbatim), was not needed in 1, and
+was never skipped by the cost cap. Impact $0.206. Run as ten `--runs 1` invocations:
+the `--runs 10` invocation stopped at its run 3 when ingestion raised
+`StructuredCallError` (not caught), and wrote no summary.
+
+### Selection: walk / candidates / hybrid / ECVT (n = 10)
+
+<!-- reproduce: python scripts/reproduce.py hybrid -->
+
+| set | arm | n | selection P | selection R | rerun R | new R | bug cases | cost $/run |
+|---|---|---|---|---|---|---|---|---|
+| v1 | walk | 1 | 0.259 | 0.241 | 0.0 | – | – | 0 |
+| v1 | candidates | 10 | 0.299 | 1.0 | 1.0 | – | – | (hybrid's) |
+| v1 | hybrid | 10 | 0.852 (0.767–0.923) | 0.793 (0.759–0.828) | 0.444 | – | – | 0.013 |
+| v1 | ECVT | 10 | 0.687 (0.562–0.718) | 0.966 (0.897–1.0) | 0.834 | 0.848 | 5 /5 (4–5) | 0.028 |
+| v2 | walk | 1 | 0.218 | 1.0 | 1.0 | – | – | 0 |
+| v2 | candidates | 10 | 0.207 (0.132–0.303) | 1.0 (0.583–1.0) | 1.0 | – | – | (hybrid's) |
+| v2 | hybrid | 10 | 0.739 (0.333–1.0) | 0.75 (0.5–0.75) | 0.75 | – | – | 0.012 |
+| v2 | ECVT | 10 | 0.487 (0.308–0.75) | 0.75 (0.5–0.833) | 0.75 | 0.615 | 3 /3 (2–3) | 0.018 |
+| all | candidates | 10 | 0.265 | 1.0 | 1.0 | – | – | (hybrid's) |
+| all | hybrid | 10 | 0.808 | 0.768 | 0.619 | – | – | 0.027 |
+| all | ECVT | 10 | 0.600 | 0.890 | 0.762 | 0.75 | 8 /8 (6–8) | 0.047 |
+
+- **The tighter filter now filters, and over-filters.** The model dropped 1135
+  candidates in 80 change-runs (M7-T0: 1). Precision rises from the pool's 0.265 to
+  0.808; recall falls from 1.0 to 0.768. 89 of the drops were labelled scenarios:
+  c3 53 (44 with "A refused transfer is not charged."), c8 25 (every c8 drop), c6 5,
+  c1 4, c4 2.
+- **ECVT** keeps the highest recall of the model arms (0.890) and the only new cases.
+- `model_error`: 0 in both arms. Failed changes: ECVT c7 2, hybrid c7 1 and c8 1; their
+  recorded spend $0.0037.
+
+### Knowledge (M7-T2, $0)
+
+`python scripts/knowledge_benchmark.py all --set all --out artifacts/change-m7b`
+
+| hints | n | selection P | selection R | hinted / run |
+|---|---|---|---|---|
+| off | 8 | 0.576 (0.5–0.673) | 0.902 (0.854–0.951) | – |
+| on | 8 | 0.576 | 0.902 | 0 |
+
+26 signatures learned per run, 0 could hint: as expected, the wallet has at most two
+changes of a kind. n = 8: the two ECVT runs where c7 failed have seven changes. The
+replays changed c1 0, c2 5 (one newly failing), c3 18, c4 2, c5 2, c6 7, c7 2, c8 1 of
+28 scenarios.
+
+### a03 eval (3 runs)
+
+<!-- reproduce: python scripts/reproduce.py a03-eval -->
+
+73 % pooled (22 / 30; runs 70 / 80 / 70 %), **below the 80 % bar** (M7-T0: 83 %).
+sg-001…003, 005, 007, 009, 010: 3 / 3 · sg-004: 1 / 3 · sg-006, sg-008: 0 / 3. Every
+miss is a judged case. sg-006 still gets no verdict ("satisfies_rubric must be a
+boolean, got None"); sg-008's judge text reads like a pass but scores a fail; the
+runner keeps no full reasons. $0.109.

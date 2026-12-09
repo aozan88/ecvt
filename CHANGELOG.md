@@ -12,6 +12,12 @@ All notable changes to ECVT are documented here. Format based on
   candidate in 80 change-runs (P 0.265 vs ECVT 0.591); the M7-T0b checks show no
   regression (c2 `delta_error` 1/10, a03 eval 83 %); IKYS aggregate rates for model and
   hybrid.
+- M7-B wallet measurements (`change-impact-m7.md` § M7-B; on these 8 changes, n = 10):
+  `rules+check` finds c3 in 10 of 10 runs but asks more where it should not, so
+  `check_wins` is false (6/8 vs the constant's 7/8); the tighter hybrid filter lifts
+  precision from the pool's 0.265 to 0.808 at recall 0.768 (89 labelled scenarios
+  dropped, mostly c3 and c8); Knowledge gives no hint on the wallet (0 of 26
+  signatures, as expected); a03 eval 73 %, below its 80 % bar, all misses judged.
 
 ### Added
 - `scripts/knowledge_benchmark.py` (M7-T2, $0): the frozen set replayed before and after
