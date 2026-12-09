@@ -14,6 +14,14 @@ All notable changes to ECVT are documented here. Format based on
   hybrid.
 
 ### Added
+- `scripts/knowledge_benchmark.py` (M7-T2, $0): the frozen set replayed before and after
+  each change (two local apps, a07's diff as a change flow), then per ECVT run a09 learns
+  from that run's impacts with what the replays observed and hints each change
+  leave-one-change-out — a `knowledge` arm beside `ecvt` (same model output, same cost),
+  and a paired report: selection P / R without and with hints, hints per run, hint
+  precision against the truth, and `hintable` (signatures that can still hint). A
+  signature needs three changes of one kind, and the wallet set has at most two, so on
+  it the measurement is 0 hints by construction.
 - Gate G7 (`gates/M7.yaml`): the PR workflow's tests and a live run, a09's eval, the
   Knowledge and hybrid reports, `reproduce.py --check` with no figure pending, README
   links with the case study and a video that answers, no Proposed ADR, then the 2.0.0
