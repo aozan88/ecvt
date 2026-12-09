@@ -5,6 +5,14 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Measured
+- M7 measurements (`docs/09-evaluation/change-impact-m7.md`; on these 8 changes, n = 10):
+  router comparison — rules 6/8, always `generate_delta` 7/8, manager 7/8, so
+  `manager_wins` is false; hybrid selection keeps recall 1.0 but its model drops one
+  candidate in 80 change-runs (P 0.265 vs ECVT 0.591); the M7-T0b checks show no
+  regression (c2 `delta_error` 1/10, a03 eval 83 %); IKYS aggregate rates for model and
+  hybrid.
+
 ### Added
 - Continuous validation on PRs (M7-T3): `.github/workflows/impact-on-pr.yml` and
   `scripts/pr_impact.py`. On a PR that touches `examples/wallet-api/`, the contract,
