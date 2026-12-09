@@ -156,6 +156,21 @@ def test_finish_tells_what_the_pr_broke_from_what_already_failed(repo, tmp_path,
     assert pr._state(out)["alarm"] is True and (out / "regression.json").is_file()
 
 
+
+def test_a_reason_many_scenarios_share_is_said_once():
+    """The demo PR's comment repeated the walk's one reason on 22 lines."""
+    walk = "it reaches a changed element; the change document was not read"
+    scen = [SimpleNamespace(id=f"fz-0{i}", label="rerun", decided_by="walk", reason=walk) for i in (1, 2, 3)]
+    scen.append(SimpleNamespace(id="fz-09", label="rerun", decided_by="rule", reason="its operation changed"))
+    state = {"changed": True, "diffed": ["openapi.json"], "items": 1, "counts":
+             {"invalidated": 0, "rerun": 4, "ambiguous": 0, "untouched": 0}}  # fmt: skip
+    comment = pr.render(state, SimpleNamespace(scenarios=scen), {"after": {"fz-01": "pass"}})
+    assert comment.count(walk) == 1
+    assert f"**Re-run on this PR's head:** (3 of 4: walk — {walk})" in comment
+    assert "- `fz-01` — **pass**\n" in comment and "- `fz-02`\n" in comment
+    assert "- `fz-09` · rule: its operation changed" in comment
+
+
 # ------------------------------------------------------------------ the workflow's rules
 
 

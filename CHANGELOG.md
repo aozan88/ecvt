@@ -58,6 +58,9 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- The PR comment says a reason shared by several scenarios once, in the list's heading
+  (`3 of 4: walk — …`); a line repeats only its own. The demo PR repeated the walk's
+  one reason on 22 lines.
 - **Change router comparison, before M7-T0's paid run** (Project 01): the manager's
   prompt says a removed element is never callable, and code refuses a `generate_delta`
   whose focus holds only removed elements while a callable one was offered (otherwise

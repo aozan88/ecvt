@@ -37,6 +37,7 @@ import hashlib
 import json
 import subprocess
 import sys
+from collections import Counter
 from pathlib import Path
 from typing import Any
 
@@ -230,12 +231,18 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
                      key=lambda s: (rank.get(classes.get(s, ""), len(ORDER)), s))  # fmt: skip
         if not ids:
             continue
+        # One reason shared by several scenarios (the walk's, typically) is said once.
+        why = Counter((by_id[s].decided_by, by_id[s].reason) for s in ids).most_common(1)[0]
+        common = why[0] if why[1] > 1 else None
+        if common:
+            intro += f" ({why[1]} of {len(ids)}: {common[0]} — {common[1]})"
         lines.append(intro)
         for sid in ids[:SHOWN]:
             verdict = f" — **{after[sid]}**" if sid in after else ""
             if sid in classes:
                 verdict = f" — {before.get(sid, '–')} → **{after.get(sid, '–')}**, {classes[sid].replace('_', ' ')}"
-            lines.append(f"- `{sid}`{verdict} · {by_id[sid].decided_by}: {by_id[sid].reason}")
+            own = (by_id[sid].decided_by, by_id[sid].reason)
+            lines.append(f"- `{sid}`{verdict}" + ("" if own == common else f" · {own[0]}: {own[1]}"))
         if len(ids) > SHOWN:
             lines.append(f"- … and {len(ids) - SHOWN} more (artifact `impact.json`)")
         lines.append("")
