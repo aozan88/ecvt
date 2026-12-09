@@ -225,10 +225,11 @@ def arm_hybrid(cid: str, out: Path, inject: str | None = None, **_: Any) -> dict
 def arm_ecvt(
     cid: str, out: Path, on_ask: str = "proceed", inject: str | None = None, **_: Any
 ) -> dict[str, Any]:
-    from agents.a01_manager.change_router import _focus_candidates, route_by_rules
+    from agents.a01_manager.change_router import _focus_candidates, route_change
     from agents.a03_scenario_generator.delta import generate_delta
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
+    from ecvt.settings import load_settings
 
     record = _record(cid, inject, read_documents=True)
     scenarios = read_scenarios_jsonl(FROZEN)
@@ -236,9 +237,12 @@ def arm_ecvt(
         record, _graph(record), scenarios, change_file=CHANGES / cid / "change.yaml"
     )
     impact.write(out / "impact.json")
-    route = route_by_rules(record, impact)
+    router = "rules" if impact.mode == "rules-only" else "rules+check"  # ADR 0043: with a model, the check
+    route = route_change(record, impact, router=router, scenarios=scenarios,
+                         max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
     route.write(out / "route.json")
-    cost, new, delta_error, categories = _cost(record.usage) + _cost(impact.usage), [], None, {}
+    cost = _cost(record.usage) + _cost(impact.usage) + _cost(route.usage)
+    new, delta_error, categories = [], None, {}
     rules = [{"element": i.element, "change": i.change, "section": i.section}  # graded against rule_sections
              for i in record.items if (i.element or "").startswith("rule:")]  # fmt: skip
     if route.route == "generate_delta" or (route.route == "ask_human" and on_ask == "proceed"):

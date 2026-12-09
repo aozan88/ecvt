@@ -26,3 +26,9 @@ ownership:
   # `ecvt graph` and the impact graph. For a private target, name it only in
   # ecvt-settings.local.yaml. Empty: only the contract's x-owner and documents' Owner:.
   map: null
+
+router:
+  # ADR 0043: with a model, the change router asks one open-case question (does the
+  # document leave a reached scenario's case open?). The call is priced before it is
+  # made and skipped above this cap; the rules then decide alone.
+  max_usd: 0.01

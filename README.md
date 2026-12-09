@@ -96,7 +96,7 @@ The diagram set (system, change flow, domain graph, PR workflow, selection) is i
 
 | Code | Agent | State |
 |---|---|---|
-| 01 | Manager — [spec](docs/03-agents/manager.md) | built (M2); change router under comparison (M7-T0) |
+| 01 | Manager — [spec](docs/03-agents/manager.md) | built (M2); plans `ecvt run` (change routing is code + a capped check, ADR 0043) |
 | 02 | Domain Intelligence — [spec](docs/03-agents/domain-intelligence.md) | built (M2) |
 | 03 | Scenario Generator — [spec](docs/03-agents/scenario-generator.md) | built (M1); change delta (M5) |
 | 04 | Acceptance — [spec](docs/03-agents/acceptance.md) | scaffold only |
@@ -175,5 +175,5 @@ aggregate rates do (`ikys-replay-rates.json`).
   `n_run.py` runs, never single runs.
 - **Haiku by default.** Every role runs on Claude Haiku; larger models were measured only
   for scenario generation.
-- **Not measured yet:** hybrid selection, a09's hints and the change router (M7-T0,
-  M7-T1b, M7-T2). Acceptance (a04) is a scaffold; there is no resume after a failed run.
+- **Not measured yet:** a09's hints (M7-T2) and the router's open-case check (ADR 0043).
+  Hybrid selection was measured (M7) and barely filters yet. Acceptance (a04) is a scaffold; there is no resume after a failed run.

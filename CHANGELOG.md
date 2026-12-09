@@ -78,6 +78,17 @@ All notable changes to ECVT are documented here. Format based on
 - `reproduce.py`: the M7 figures (`hybrid`, `router`, `a03-eval`, `ikys-m7`) are
   registered, and every measurement doc in `docs/09-evaluation/` needs a reproduce line,
   whatever its headings (`change-impact-m7.md` had none and passed).
+- **The change router (ADR 0043 — Proposed).** a01's model router (`manager`,
+  `router_prompt.md`, `--router manager`) is removed: in M7-T0 it tied a constant
+  `generate_delta` and never asked a person. The default with a model is `rules+check`:
+  the rules, with one open-case call deciding whether a person must decide (per reached
+  scenario `decided` / `open`, an open case named and its rule quoted verbatim) instead of
+  the impact's `ambiguous` label, which asked on c1, c6, c7, c8 and rarely on c3. The call
+  is priced before it is made (input estimate + full `max_tokens`, × 3 attempts) and
+  skipped above `router.max_usd` ($0.01, ecvt-settings.yaml); skipped or failed, the
+  rules decide and `route.json` says why (`check`). `route_benchmark.py` compares
+  `rules`, `rules+check` and the constant (`check_wins`); the change benchmark's ECVT arm
+  routes with `rules+check`.
 - `structured_call` notes an answer cut off at `max_tokens` (the validator's own
   "missing field" hid it) and starts that call over with twice the budget, up to four
   times the caller's and below the SDK's no-streaming limit (21 000), instead of a

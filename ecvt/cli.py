@@ -642,16 +642,26 @@ def _replay(args: argparse.Namespace, scenarios: str | Path, base_url: str, out_
         raise StageError(f"the replay against {base_url} did not finish")
 
 
+def _route(args: argparse.Namespace, record: Any, impact: Any) -> Any:
+    """The route of a change (ADR 0043): with a model, the rules and the open-case
+    check, capped by router.max_usd; with --no-model, the rules alone."""
+    from agents.a01_manager.change_router import route_change
+    from ecvt.settings import load_settings
+
+    router = args.router or ("rules" if getattr(args, "no_model", False) else "rules+check")
+    scenarios = read_scenarios_jsonl(args.scenarios) if router == "rules+check" else None
+    return route_change(record, impact, router=router, scenarios=scenarios, model=args.model,
+                        max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
+
+
 def _prediction_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: Path) -> int:
     """`ecvt impact … --flow-dir` without URLs (M6-T5): the prediction as a flow — the
     change, the route, the scenario set and the graph beside the impact, nothing
     replayed — so the flow view, the Domain Map and `ecvt report <flow>` can read it."""
     import shutil
 
-    from agents.a01_manager.change_router import route_change
-
     record.write(flow_dir / "change.json")
-    decision = route_change(record, impact, router=args.router)
+    decision = _route(args, record, impact)
     decision.write(flow_dir / "route.json")
     shutil.copyfile(args.scenarios, flow_dir / "scenarios.jsonl")
     print(f"route: {decision.route} ({decision.router}): {decision.reason}")
@@ -662,11 +672,10 @@ def _prediction_flow(args: argparse.Namespace, record: Any, impact: Any, flow_di
 def _change_flow(args: argparse.Namespace, record: Any, impact: Any, flow_dir: Path) -> int:
     """`ecvt impact ... --before-url --after-url` (M5-T6): change → impact → route →
     replay the set on both versions → a07's diff, and the delta if asked for."""
-    from agents.a01_manager.change_router import route_change
     from agents.a07_regression.agent import diff_runs, explain
 
     record.write(flow_dir / "change.json")
-    decision = route_change(record, impact, router=args.router)
+    decision = _route(args, record, impact)
     decision.write(flow_dir / "route.json")
     print(f"route: {decision.route} ({decision.router}): {decision.reason}")
     _replay(args, args.scenarios, args.before_url, flow_dir / "before")
@@ -724,8 +733,7 @@ def write_regression(args: argparse.Namespace) -> int:
 
 
 def write_route(args: argparse.Namespace) -> int:
-    """`ecvt route`: the Manager's change router over a change and its impact."""
-    from agents.a01_manager.change_router import route_change
+    """`ecvt route`: the change router over a change and its impact (ADR 0043)."""
     from ecvt.changes import ingest_change
     from ecvt.impact import ImpactRecord
     from ecvt.llm import StructuredCallError
@@ -735,7 +743,9 @@ def write_route(args: argparse.Namespace) -> int:
         impact = ImpactRecord.model_validate_json(Path(args.impact).read_text(encoding="utf-8"))
         if impact.change != record.id:
             raise ValueError(f"{args.impact} is the impact of {impact.change}, not {record.id}")
-        decision = route_change(record, impact, router=args.router, model=args.model)
+        if args.router == "rules+check" and not args.scenarios:
+            raise ValueError("--router rules+check reads the reached scenarios: give --scenarios")
+        decision = _route(args, record, impact)
         out = decision.write(args.out or f"runs/route-{record.id}.json")
     except StructuredCallError as exc:
         print(exc.explain("Could not route the change"), file=sys.stderr)
@@ -875,7 +885,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     flow.add_argument("--before-url", help="Where the system before the change runs.")
     flow.add_argument("--after-url", help="Where the system after the change runs.")
-    flow.add_argument("--router", choices=("rules", "manager"), default="rules")
+    flow.add_argument("--router", choices=("rules", "rules+check"),
+                      help="Default: rules+check with a model (ADR 0043), rules with --no-model.")  # fmt: skip
     flow.add_argument("--judge", action="store_true", help="Grade the replays with the judge too.")
     flow.add_argument("--explain", action="store_true", help="a07 explains the changes (one call).")
     flow.add_argument("--delta", action="store_true", help="Generate and run the delta if routed so.")
@@ -906,8 +917,10 @@ def build_parser() -> argparse.ArgumentParser:
     )
     route.add_argument("--change", required=True, help="A change folder with change.yaml.")
     route.add_argument("--impact", required=True, help="The impact.json `ecvt impact` wrote.")
-    route.add_argument("--router", choices=("rules", "manager"), default="rules")
-    route.add_argument("--model", default=DEFAULT_MANAGER_MODEL, help="For --router manager.")
+    route.add_argument("--router", choices=("rules", "rules+check"), default="rules",
+                       help="rules+check: one open-case call, capped by router.max_usd (ADR 0043).")  # fmt: skip
+    route.add_argument("--scenarios", help="The scenario set (for rules+check).")
+    route.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For rules+check.")
     route.add_argument("-o", "--out", help="Where to write it (default: runs/route-<id>.json).")
 
     delta = sub.add_parser(
