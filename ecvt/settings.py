@@ -49,6 +49,7 @@ DEFAULTS: dict[str, Any] = {
         "injection": {"ecvt_runs": 10, "opus_runs": 2},
     },
     "ownership": {"map": None},  # ADR 0042: path of the ownership map, relative to the repo root
+    "router": {"max_usd": 0.01},  # ADR 0043: cap of one open-case check; above it the rules decide
 }
 
 

@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from agents.a01_manager.change_router import _focus_candidates, route_by_manager, route_by_rules
+from agents.a01_manager.change_router import _focus_candidates, route_by_rules, route_change
 from agents.a03_scenario_generator.delta import build_delta_prompt
 from agents.a06_evaluation.agent import build_observation
 from agents.a07_regression.agent import (
@@ -150,8 +150,8 @@ def test_a_flagged_change_goes_to_a_person_without_a_model_call():
     impact = map_impact(record, _graph(), SCENARIOS, use_model=False)
     rules = route_by_rules(record, impact)
     assert rules.route == "ask_human" and "line" in rules.reason and rules.invalidated
-    manager = route_by_manager(record, impact, client=FakeClient([]))
-    assert manager.route == "ask_human" and manager.usage is None
+    checked = route_change(record, impact, router="rules+check", scenarios=SCENARIOS, client=FakeClient([]))
+    assert checked.route == "ask_human" and checked.usage is None  # no model reads it to route
 
 
 def test_clean_changes_route_as_before():

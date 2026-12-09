@@ -1,5 +1,5 @@
-"""The Manager's change router (M5-T4a): rules by default, the manager as a
-challenger with the same output, and the paired benchmark that compares them."""
+"""The change router (M5-T4a, ADR 0043): the rules, the open-case check that decides
+whether a person is asked (capped by router.max_usd), and the paired benchmark."""
 
 import importlib.util
 import json
@@ -8,8 +8,8 @@ from pathlib import Path
 import pytest
 
 from agents.a01_manager.change_router import (
-    ROUTE_TOOL,
-    render_router_input,
+    OPEN_TOOL,
+    render_check_input,
     route_by_rules,
     route_change,
 )
@@ -87,57 +87,76 @@ def test_a_business_rule_is_behavioural_once_linked():
     assert (d.route, d.delta_focus) == ("generate_delta", ["rule:t"])
 
 
-# ------------------------------------------------------------------ manager (faked)
+# ------------------------------------------------------------------ open-case check (faked)
+
+SCENARIOS = read_scenarios_jsonl(FROZEN)
 
 
-def _route(route: str, question: str = "", focus=()) -> FakeToolUse:
-    return FakeToolUse(name=ROUTE_TOOL, input={"route": route, "reason": "because",
-                                               "question": question, "delta_focus": list(focus)})  # fmt: skip
+def _verdicts(ids, open_=(), quote="The document."):
+    return FakeToolUse(name=OPEN_TOOL, input={"scenarios": [
+        {"id": i, "verdict": "open" if i in open_ else "decided", "reason": "r",
+         "case": "a self-transfer" if i in open_ else "", "quote": quote if i in open_ else ""} for i in ids]})  # fmt: skip
 
 
-def test_manager_routes_and_code_fills_the_lists():
-    record, impact = _walk("c4-daily-limit")
-    client = FakeClient([_route("generate_delta", focus=["config_key:daily_transfer_limit"])])
-    d = route_change(record, impact, router="manager", client=client)
-    assert (d.router, d.route, d.delta_focus) == ("manager", "generate_delta", ["config_key:daily_transfer_limit"])
-    assert d.usage["calls"] == 1 and d.model
-    call = client.messages.calls[0]
-    focus = call["tools"][0]["input_schema"]["properties"]["delta_focus"]["items"]
-    assert focus["enum"] == ["config_key:daily_transfer_limit"]
-    prompt = call["messages"][0]["content"]
-    assert "daily_transfer_limit" in prompt and "Unreached changed elements" in prompt
-    assert "truth" not in prompt.lower()
+def _check(record, impact, client, **kw):
+    return route_change(record, impact, router="rules+check", scenarios=SCENARIOS, client=client, **kw)
 
 
-@pytest.mark.parametrize(("bad", "message"), [(_route("ask_human"), "question"),
-                                              (_route("generate_delta"), "delta_focus")])  # fmt: skip
-def test_manager_answers_are_checked(bad, message):
-    record, impact = _walk("c3-transfer-fee")
-    client = FakeClient([bad, _route("ask_human", question="Which operations charge the fee?")])
-    d = route_change(record, impact, router="manager", client=client)
-    assert d.route == "ask_human" and d.usage["calls"] == 2
-    assert message in str(client.messages.calls[1]["messages"][-1]["content"])
-
-
-def test_manager_cannot_focus_only_on_a_removed_element():
-    """M7-T0 (Project 01): the focus enum offers c2's removed operation. Chosen alone it
-    leaves a03 nothing callable (#117), and its focus check would pass silently."""
-    from agents.a01_manager.change_router import load_router_prompt
-
-    removed, added = "operation:GET /accounts/{account_id}/transactions", "operation:GET /transactions"
+def test_the_check_asks_a_person_only_for_a_quoted_open_case():
     record, impact = _walk("c2-history-endpoint")
-    client = FakeClient([_route("generate_delta", focus=[removed]), _route("generate_delta", focus=[removed, added])])
-    d = route_change(record, impact, router="manager", client=client)
-    assert d.delta_focus == [removed, added] and d.usage["calls"] == 2
-    correction = str(client.messages.calls[1]["messages"][-1]["content"])
-    assert "removed" in correction and added in correction
-    assert "a `removed` item in the typed diff is never callable" in " ".join(load_router_prompt().split())
+    ids, _ = render_check_input(record, impact, {s.id: s for s in SCENARIOS})
+    client = FakeClient([_verdicts(ids, open_=[ids[0]], quote=record.document.split(".")[0])])
+    d = _check(record, impact, client)
+    assert (d.router, d.route, d.check) == ("rules+check", "ask_human", "asked")
+    assert d.open_cases[0]["id"] == ids[0] and ids[0] in d.question and ids[0] in d.ambiguous
+    assert d.usage["calls"] == 1 and d.delta_focus == []
+    prompt = client.messages.calls[0]["messages"][0]["content"]
+    assert "truth" not in prompt.lower() and "<change_document" in prompt
 
 
-def test_router_input_lists_reached_scenarios_only():
+def test_ambiguous_scenarios_the_check_finds_settled_route_by_code():
+    """M7-T0: the impact's `ambiguous` sent c1, c6, c7 and c8 to a person in 2–4 of 10
+    runs. Now the check decides; settled, the route is the rules' own."""
+    record, _ = _walk("c4-daily-limit")
+    impact = _impact(("fz-01", "invalidated"), ("fz-04", "ambiguous"))
+    client = FakeClient([_verdicts(["fz-01", "fz-04"])])
+    d = _check(record, impact, client)
+    assert d.route == "generate_delta" and "settled by the document" in d.reason
+    assert route_by_rules(record, impact).route == "ask_human"  # the rules alone would ask
+
+
+def test_an_open_case_needs_a_verbatim_quote():
     record, impact = _walk("c2-history-endpoint")
-    text = render_router_input(record, impact)
-    assert text.count("invalidated (rule)") == 5 and "untouched" not in text.split("Impact")[1].split("\n", 1)[1]
+    ids, _ = render_check_input(record, impact, {s.id: s for s in SCENARIOS})
+    client = FakeClient([_verdicts(ids, open_=[ids[0]], quote="words nobody wrote"), _verdicts(ids)])
+    d = _check(record, impact, client)
+    assert d.route == "generate_delta" and d.usage["calls"] == 2
+    assert "not in the change, verbatim" in str(client.messages.calls[1]["messages"][-1]["content"])
+
+
+def test_the_check_is_skipped_above_its_cap_and_the_rules_decide():
+    record, impact = _walk("c2-history-endpoint")
+    client = FakeClient([])
+    d = _check(record, impact, client, max_usd=0.00001)
+    assert d.route == route_by_rules(record, impact).route and d.check.startswith("skipped: estimate $")
+    assert client.messages.calls == [] and d.usage is None
+
+
+def test_a_failed_check_leaves_the_rules_answer():
+    record, _ = _walk("c4-daily-limit")
+    impact = _impact(("fz-04", "ambiguous"))
+    bad = FakeToolUse(name=OPEN_TOOL, input={"scenarios": []})
+    d = _check(record, impact, FakeClient([bad] * 3))
+    assert d.route == "ask_human" and d.check.startswith("failed: ") and d.usage["calls"] == 3
+
+
+def test_no_check_where_code_needs_no_reading():
+    record, impact = _walk("c3-transfer-fee")  # walk only: nothing links the setting
+    client = FakeClient([])
+    d = _check(record, impact, client)
+    assert d.route == "ask_human" and d.check == "not needed" and client.messages.calls == []
+    with pytest.raises(ValueError, match="pass scenarios"):
+        route_change(record, impact, router="rules+check")
 
 
 def test_unknown_router():
@@ -182,25 +201,25 @@ def test_benchmark_offline_run(tmp_path, capsys):
     rows = [[{"change": c, "router": r, "route": route, "expected": want, "correct": route == want,
               "impact_cost_usd": 0.1, "router_cost_usd": 0.01}
              for c, want in (("c1", "generate_delta"), ("c3", "ask_human"))
-             for r, route in (("rules", "rerun_only"), ("manager", want))]]  # fmt: skip
-    summary = bench.summarize(rows, ["rules", "manager"])
-    assert summary["manager_wins"] is True and summary["impact_cost_usd"] == 0.2
+             for r, route in (("rules", "rerun_only"), ("rules+check", want))]]  # fmt: skip
+    summary = bench.summarize(rows, ["rules", "rules+check"])
+    assert summary["check_wins"] is True and summary["impact_cost_usd"] == 0.2
 
 
-def test_the_manager_must_also_beat_always_generate_delta():
+def test_the_check_must_also_beat_always_generate_delta():
     """M7-T0 (Project 01): no labelled change expects rerun_only, so a router that always
-    says generate_delta scores 7 of 8. The manager has to beat it as well as the rules,
+    says generate_delta scores 7 of 8. rules+check has to beat it as well as the rules,
     and per-class accuracy shows whether the one ask_human (c3) was found."""
     bench = _bench()
     rows = [[{"change": c, "router": r, "route": route, "expected": want, "correct": route == want,
               "impact_cost_usd": 0.0, "router_cost_usd": 0.0}
              for c, want in (("c1", "generate_delta"), ("c3", "ask_human"))
-             for r, route in (("rules", "ask_human"), ("manager", "generate_delta"))]]  # fmt: skip
-    summary = bench.summarize(rows, ["rules", "manager"])
+             for r, route in (("rules", "ask_human"), ("rules+check", "generate_delta"))]]  # fmt: skip
+    summary = bench.summarize(rows, ["rules", "rules+check"])
     constant = summary["routers"]["always_generate_delta"]
-    assert constant["mean"] == 1 and summary["routers"]["manager"]["mean"] == 1
-    assert summary["manager_wins"] is False
-    assert summary["routers"]["manager"]["by_expected"] == {"ask_human": [0, 1], "generate_delta": [1, 1]}
+    assert constant["mean"] == 1 and summary["routers"]["rules+check"]["mean"] == 1
+    assert summary["check_wins"] is False
+    assert summary["routers"]["rules+check"]["by_expected"] == {"ask_human": [0, 1], "generate_delta": [1, 1]}
     assert summary["routers"]["rules"]["by_expected"] == {"ask_human": [1, 1], "generate_delta": [0, 1]}
 
 

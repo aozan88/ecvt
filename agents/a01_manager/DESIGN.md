@@ -127,16 +127,17 @@ def run(stage_input: dict) -> dict
 
 State makinesi stub runner'larla test edildi: sıra dışı çağrı bloklanıyor, sahte `completed` reddediliyor, retryable hata tam 2 deneme sonra bloklanıyor, upstream artefakt yolları doğru aktarılıyor, `finalize_guard` yarım kalan run'ı kapatıyor, hook main thread ve yanlış subagent'ı reddediyor, üretilen state'ler şemaya uyuyor. `tools.json`, state şeması ve prompt örnekleri JSON Schema ile doğrulandı.
 
-## 9. Change router (M5-T4a)
+## 9. Change router (M5-T4a, ADR 0043)
 
 Değişiklik kaydı + impact cevabı → `rerun_only` / `generate_delta` / `ask_human`
-(`change_router.py`, `ecvt route`). İki router, aynı çıktı (`route.json`):
+(`change_router.py`, `ecvt route`). Çıktı `route.json`:
 
 | Router | Karar | Not |
 |---|---|---|
-| `rules` (varsayılan) | kod: `ambiguous` veya hiçbir şeye bağlanamayan değişiklik → `ask_human`; `invalidated` veya davranış değişikliği → `generate_delta`; aksi → `rerun_only` | $0, deterministik |
-| `manager` | tek strict çağrı (`router_prompt.md`, planner tarzı, ADR 0020): rota, gerekçe, soru, `delta_focus` (kapalı liste) | listeleri (`rerun`, `invalidated`, `ambiguous`) kod doldurur |
+| `rules` | kod: `ambiguous` veya hiçbir şeye bağlanamayan değişiklik → `ask_human`; `invalidated` veya davranış değişikliği → `generate_delta`; aksi → `rerun_only` | $0; `--no-model` ile varsayılan |
+| `rules+check` (model varken varsayılan) | aynı kod; "kişi karar vermeli mi?" sorusunu `ambiguous` yerine tek bir açık vaka çağrısı cevaplar (senaryo başına `decided` / `open`, `open` vakayı adlandırır ve kuralı birebir alıntılar) | çağrı öncesi maliyet sınırı `router.max_usd` ($0.01); aşılırsa, fiyat yoksa ya da çağrı düşerse kurallar karar verir |
 
-Karşılaştırma `scripts/route_benchmark.py` ile eşli: her koşuda impact bir kez,
-iki router aynı cevabı yönlendirir; n ≥ 10 (ADR 0025). Manager ortalamada kazanmazsa
-`rules` varsayılan kalır. Statik pipeline (`ecvt run`) değişmez.
+M7-T0 (n = 10, bu 8 değişiklikte): manager 7.0 / 8 = sabit `generate_delta` 7.0 >
+kurallar 6.1; manager hiç kişiye sormadı ve kaldırıldı (ADR 0043). Karşılaştırma
+`scripts/route_benchmark.py` ile eşli: `rules`, `rules+check` ve sabit; `check_wins`
+yalnız ikisini de geçerse. Statik pipeline (`ecvt run`) değişmez.
