@@ -540,6 +540,7 @@ def structured_call(
     messages: list[dict[str, Any]] = [{"role": "user", "content": user}]
     usage = Usage(model=model)
     failures: list[str] = []
+    budget, ceiling = max_tokens, max_tokens * 4
 
     stop = STOP.get()
     for attempt in range(1, max_attempts + 1):
@@ -552,7 +553,7 @@ def structured_call(
         with tracing.span(label) as call_span:
             response = client.messages.create(
                 model=model,
-                max_tokens=max_tokens,
+                max_tokens=budget,
                 system=system_blocks,
                 tools=tools,
                 tool_choice=tool_choice,
@@ -569,6 +570,7 @@ def structured_call(
                 ))  # fmt: skip
 
         block = _tool_use_block(response, names)
+        cut = getattr(response, "stop_reason", None) == "max_tokens"
         if block is None:
             failures.append(f"attempt {attempt}: no {label} tool call in response")
         else:
@@ -590,9 +592,18 @@ def structured_call(
                     tool_name=called,
                 )
 
+        if cut:
+            # The answer was cut off at max_tokens: say so, since the validator's own
+            # error ("missing field") hides it. A correction cannot finish a cut-off
+            # object, so start over with a larger budget, up to four times the caller's
+            # (a judge that writes its reason first can run out on a long comparison).
+            failures[-1] += f" (cut off at max_tokens={budget})"
+            budget = min(budget * 2, ceiling)
         if attempt == max_attempts:
             break
-        if _stuck(failures):
+        if cut:
+            messages = [{"role": "user", "content": user}]
+        elif _stuck(failures):
             # The same rejection twice in a row: the correction turn is not
             # working, because the model keeps re-sending the object it can see.
             # Measured on a03 — every run that exhausted four attempts failed all

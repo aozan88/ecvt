@@ -45,6 +45,13 @@ All notable changes to ECVT are documented here. Format based on
   and in the flow's `delta/run.json`.
 
 ### Changed
+- `structured_call` notes an answer cut off at `max_tokens` (the validator's own
+  "missing field" hid it) and starts that call over with twice the budget, up to four
+  times the caller's, instead of a correction turn that cannot finish a cut-off object.
+  The change benchmark's answers and the eval runner's agent and judge failures now keep
+  the validator's last error (`explain()`): the M7 measurement's c8 failures
+  (`state_rule_changes`, 2 of 9 runs) and a03's sg-006 grade said only "no valid output in
+  3 attempts".
 - **Change router comparison, before M7-T0's paid run** (Project 01): the manager's
   prompt says a removed element is never callable, and code refuses a `generate_delta`
   whose focus holds only removed elements while a callable one was offered (otherwise

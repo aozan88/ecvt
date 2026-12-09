@@ -78,6 +78,7 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from ecvt.llm import StructuredCallError
 from ecvt.settings import SpendDisabled, measurement, require_spend
 
 WALLET = REPO_ROOT / "examples" / "wallet-api"
@@ -227,7 +228,6 @@ def arm_ecvt(
     from agents.a01_manager.change_router import _focus_candidates, route_by_rules
     from agents.a03_scenario_generator.delta import generate_delta
     from ecvt.impact import map_impact
-    from ecvt.llm import StructuredCallError
     from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
 
     record = _record(cid, inject, read_documents=True)
@@ -372,7 +372,10 @@ def run_arm(arm: str, runs: int | None = None, start: int = 1, **opts: Any) -> f
             try:
                 answer = ARM_RUNNERS[arm](cid, out, **opts)
             except Exception as exc:  # noqa: BLE001 — a failed change is recorded, not fatal
-                answer = {"ok": False, "error": f"{type(exc).__name__}: {exc}"[:800], "cost_usd": 0.0,
+                # explain() keeps the validator's last error; the message alone names no rule.
+                why = (exc.explain(type(exc).__name__) if isinstance(exc, StructuredCallError)
+                       else f"{type(exc).__name__}: {exc}")  # fmt: skip
+                answer = {"ok": False, "error": why[:800], "cost_usd": 0.0,
                           "invalidated": [], "rerun": [], "ambiguous": [], "new": []}  # fmt: skip
             spent += float(answer.get("cost_usd") or 0.0)
             _write(out / "answer.json", {"change": cid, "arm": name, **answer})
