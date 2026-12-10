@@ -144,14 +144,22 @@ FIGURES: dict[str, Figure] = {
         ["spend.measurement"],
     ),
     "ikys-m7": Figure(
-        "IKYS model and hybrid, n = 10, aggregate rates only",
-        "docs/09-evaluation/change-impact-m7.md",
+        "IKYS walk, hybrid and model, n = 10 (M7-D), aggregate rates only",
+        "docs/09-evaluation/hybrid-selection.md",
         [
-            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--runs", "10", "--rates", "RATES"],
-            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--hybrid", "--runs", "10", "--rates", "RATES_HYBRID"],
+            [PY, "scripts/private_replay.py", "MANIFEST", "--runs", "1"],
+            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--hybrid", "--runs", "10", "--rates", "RATES_HYBRID", "--out", "REPLAY_HYBRID"],
+            [PY, "scripts/private_replay.py", "MANIFEST", "--model", "--runs", "10", "--rates", "RATES", "--out", "REPLAY_MODEL"],
         ],
-        "~$0.33",
+        "~$0.4",
         ["spend.measurement", "the private manifest (outside this repository): --manifest"],
+    ),
+    "ikys-knowledge": Figure(
+        "IKYS a09 time-ordered, hints on / off over ikys-m7's model run (M7-D), aggregate rates only",
+        "docs/09-evaluation/knowledge.md",
+        [[PY, "scripts/private_replay.py", "MANIFEST", "--knowledge", "REPLAY_MODEL", "--rates", "KNOWLEDGE"]],
+        "$0",
+        ["ikys-m7's model run (REPLAY_MODEL)", "the private manifest (outside this repository): --manifest"],
     ),
     "ikys-replay": Figure(
         "seven real changes of a private system, aggregate rates only",
@@ -171,7 +179,10 @@ FIGURES: dict[str, Figure] = {
     ),
 }
 
-PLACEHOLDERS = {"MANIFEST", "RATES", "RATES_HYBRID"}
+# Where a private figure's outputs go: beside the manifest, never in this repository.
+BESIDE = {"RATES": "replay/rates.json", "RATES_HYBRID": "replay/rates-hybrid.json",
+          "REPLAY_MODEL": "replay-model", "REPLAY_HYBRID": "replay-hybrid", "KNOWLEDGE": "knowledge.json"}  # fmt: skip
+PLACEHOLDERS = {"MANIFEST", *BESIDE}
 # Docs that only cite figures published elsewhere (each linked to its source doc).
 NOT_FIGURES = {"README.md", "case-study.md"}
 
@@ -183,9 +194,8 @@ def resolve(step: list[str], manifest: Path | None) -> list[str]:
             if manifest is None:
                 raise SystemExit("this figure reads the private manifest: give --manifest PATH")
             arg = str(manifest)
-        elif arg in ("RATES", "RATES_HYBRID"):
-            name = "rates.json" if arg == "RATES" else "rates-hybrid.json"
-            arg = str((manifest or Path(".")).parent / "replay" / name)
+        elif arg in BESIDE:
+            arg = str((manifest or Path(".")).parent / BESIDE[arg])
         out.append(arg)
     return out
 
