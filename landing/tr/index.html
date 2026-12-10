@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ECVT — Uç Durum Doğrulama Araç Seti</title>
-<meta name="description" content="Bir API'nin spec'ini okuyan, uç durumları yazıp çalıştıran ve neyin bozulduğunu sürüm önerisiyle birlikte söyleyen bir Claude agent ekibi.">
+<meta name="description" content="ECVT bir değişikliğin hangi testleri bozduğunu söyler, gerektirdiği testleri yazar ve ne sıklıkla haklı çıktığını ölçer. Claude Agent SDK üzerinde.">
 <link rel="alternate" hreflang="en" href="https://aozan88.github.io/ecvt/">
 <link rel="alternate" hreflang="tr" href="https://aozan88.github.io/ecvt/tr/">
 <style>
@@ -29,7 +29,7 @@ header.top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-be
 nav a { margin-left: 18px; color: var(--muted); font-size: .95rem; }
 nav a:first-child { margin-left: 0; }
 .hero { padding: 48px 0 40px; }
-.hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; margin: 0 0 18px; max-width: 16ch; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; margin: 0 0 18px; max-width: 20ch; }
 .hero p.lead { font-size: 1.15rem; color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; font-size: .95rem; }
@@ -79,17 +79,20 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
 
   <div class="hero">
     <span class="pill">v2.0 · Claude Agent SDK üzerinde</span>
-    <h1>Kullanıcılarınızdan önce neyin bozulduğunu bulun.</h1>
-    <p class="lead">ECVT bir API'nin OpenAPI spec'ini okur; bir test uzmanının aklına gelecek uç
-      durumları yazar (yarış durumları, tekrarlanan istekler, hatalı girdi, erişim kontrolü),
-      bunları canlı sisteme karşı çalıştırır ve neyin bozulduğunu kanıtıyla ve bir sürüm
-      önerisiyle birlikte söyler.</p>
+    <h1>Bir değişikliğin neyi bozduğunu yayından önce bilin.</h1>
+    <p class="lead">ECVT bir değişikliğin hangi testleri bozduğunu söyler, gerektirdiği testleri
+      yazar ve ne sıklıkla haklı çıktığını ölçer. Çalışan bir API'de uç durumları da bulur (yarış
+      durumları, tekrarlanan istekler, hatalı girdi, erişim kontrolü) ve neyin bozulduğunu
+      kanıtıyla raporlar.</p>
     <div class="cta">
-      <a class="btn primary" href="../explorer/?lang=tr">20 gerçek koşuyu incele</a>
-      <a class="btn ghost" href="../sample/report-business.html" hreflang="en">Örnek rapor (İngilizce)</a>
-      <a class="btn ghost" href="../sample/report-dev.html" hreflang="en">Geliştirici raporu (İngilizce)</a>
-      <a class="btn ghost" href="#start">Çalıştır</a>
+      <a class="btn primary" href="../video/" hreflang="en">90 saniyelik demoyu izle</a>
+      <a class="btn ghost" href="../map/" hreflang="en">Domain Map'i incele</a>
+      <a class="btn ghost" href="../explorer/?lang=tr">Kayıtlı koşuları incele</a>
+      <a class="btn ghost" href="../sample/report-business.html" hreflang="en">Raporları gör (İngilizce)</a>
+      <a class="btn ghost" href="#start">Yerelde çalıştır</a>
     </div>
+    <p class="note">PR'larda etki yorumu bugün yalnız <code>examples/wallet-api/**</code> altındaki
+      değişikliklerde çalışır (demo hedef).</p>
   </div>
 
   <section id="results">
@@ -99,7 +102,7 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
       listede olmayan makul bir soruna ya da yanlış alarma eşler.</p>
     <div class="stats">
       <div class="stat"><b>6 / 10</b><span>yakalanan bilinen hata — 20 koşunun medyanı, aralık 4–7</span></div>
-      <div class="stat"><b>237'de 2</b><span>bulgu yanlış alarmdı; 30 koşu ve 420 senaryo üzerinde</span></div>
+      <div class="stat"><b>160'ta 1</b><span>bulgu yanlış alarmdı; 20 koşu ve 280 senaryo üzerinde</span></div>
       <div class="stat"><b>20–40 sn</b><span>koşu başına: 14 senaryo üretilir, çalıştırılır ve puanlanır</span></div>
       <div class="stat"><b>~0,01 $</b><span>sabit zincirde koşu başına model maliyeti</span></div>
     </div>

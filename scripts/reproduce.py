@@ -64,6 +64,12 @@ FIGURES: dict[str, Figure] = {
         "~$1.2",
         ["spend.measurement", "pip install schemathesis", "claude CLI (Opus arm)"],
     ),
+    "explorer": Figure(
+        "ECVT's 20 judge-graded chain runs: defects caught, findings, false positives",
+        "docs/09-evaluation/baseline.md",
+        [[PY, "scripts/export_explorer.py", "--recount"]],
+        "$0 (recounts the published runs; the runs themselves: gate-g4 and baseline)",
+    ),
     "model-matrix": Figure(
         "a03 on Haiku / Sonnet / Opus, catch rate and cost",
         "docs/09-evaluation/model-matrix.md",

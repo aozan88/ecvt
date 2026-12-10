@@ -20,7 +20,8 @@ changes, n = 10) and on IKYS (7 real changes, aggregate rates only):
   rejected.
 - **Router**: `rules` stays the default (ADR 0043). **Breaking:** a01's model router
   and `--router manager` are removed.
-- **Docs**: README v2, the architecture diagrams, the case study, and a narrated video.
+- **Docs**: README v2, the architecture diagrams, the case study, a narrated video, and a
+  landing page that leads with change impact.
 
 ADRs 0039–0043 are Accepted and 0044 Rejected; none is Proposed.
 
@@ -53,12 +54,28 @@ ADRs 0039–0043 are Accepted and 0044 Rejected; none is Proposed.
     right (hint precision 0.067); P 0.571 → 0.444, R 0.5 unchanged.
 
 ### Added
-- A narrated 90-second video, `landing/video/` (Pages: /ecvt/video/), linked from the README
-  and the case study. An illustration shows a change in a chain of steps (tests invalidated,
-  re-run, paths no test covers). Then a PR removes an endpoint, the impact comment names
-  the five tests it breaks, the Domain Map shows the path, and the measured M7 figures
-  (wallet and IKYS aggregate rates) close it. The rest is recorded from real outputs (`pr_impact.py` on c2, the published map, `docs/09-evaluation/`).
+- A narrated video (85 s), `landing/video/` (Pages: /ecvt/video/), linked from the landing
+  page, the README and the case study:
+  - An illustration labels a chain of steps *Before change* and *After change*, in
+    different colours, with a legend (C removed, D added, F and E swap order). It shows
+    the tests invalidated and re-run, and the two paths no test covers.
+  - Then the real impact comment of `pr_impact.py` on c2, labelled "Demo repository:
+    examples/wallet-api" and "Default: rules + walk, no model, $0 · model optional
+    (impact:model)", and the Domain Map close up on the five invalidated tests.
+  - The measured figures each carry their name and scope, as in `docs/09-evaluation/`
+    (wallet: selection recall 0.89, planted bug revealed 8 / 8, $0.047 a run; IKYS,
+    aggregate only: model 0.72 / 0.55, hybrid recall 0.78, Knowledge hints 1 / 15 correct,
+    off by default).
+  - English captions as a track on by default (`ecvt-video.vtt`), a text transcript on
+    the page, and the opening card as the poster.
+
   The case study is no longer a draft.
+- `scripts/export_explorer.py --recount` ($0) counts the Run Explorer's totals again from
+  its published run records, registered as `reproduce.py explorer`. `--check` fails if the
+  published totals and the records disagree.
+- `gate_check.py --pre-tag` skips the tag checks, says so, and reports `PASS BEFORE THE
+  TAG`. The rule (`gates/README.md`, ROADMAP principle 10): before the tag, every other
+  check PASSes; after it, the gate runs again and the full PASS is recorded.
 - `private_replay.py --knowledge REPLAY` (M7-T2, ADR 0044, $0): a09 time-ordered over a
   model run's answers. Changes are split by commit date, and a test change learns only
   from older changes and their fix commits dated before it. The truth is never read,
@@ -124,6 +141,16 @@ ADRs 0039–0043 are Accepted and 0044 Rejected; none is Proposed.
   and in the flow's `delta/run.json`.
 
 ### Changed
+- **Landing (EN + TR)**: the hero leads with change impact ("ECVT tells you which tests a
+  change breaks, writes the ones it calls for, and measures how often it is right");
+  edge-case finding is the second sentence. The buttons, in order: the 90-second demo,
+  the Domain Map, recorded runs, reports, run locally. One line says the PR workflow runs
+  today for changes under `examples/wallet-api/**`; the README's "Runs on every PR" row
+  says the same.
+- **A landing figure with no source**: "2 of 237 findings were false positives, over 30
+  runs and 420 scenarios" matched no published report. It now reads **1 of 160**, over the
+  Run Explorer's 20 judge-graded runs and 280 scenarios, as in
+  `docs/09-evaluation/baseline.md` (`reproduce.py explorer`).
 - The change router defaults to `rules` again (ADR 0043, now Accepted): M7-B measured
   `rules+check` at 5.5 / 8 against the rules' 6.0 and the constant's 7.0; the check found
   c3 every time but asked a person on c2 in every run. `--router rules+check` keeps it.

@@ -45,6 +45,7 @@ Konumlandırma: kod kapsamına dayalı test seçimi araçlarından farkı, deği
 7. **Repo public:** kurum kodu, kurum verisi ve kişisel veri girmez.
 8. **İzlenebilirlik zorunlu:** her senaryo hangi endpoint, entity ve kurala bağlı olduğunu taşır.
 9. **Ölçüm kademeleri** (ADR 0025): her PR çevrimdışı ve ücretsiz; karar PR'ı yalnız kendi değişikliğini ölçer; faz kapısı her milestone'da judge ile yeniden ölçer; etap benchmark'ı etap başına bir kez. Dışarıda alıntılanan her sayı judge ile ya da etiketli cevaplarla puanlanmıştır ve n ile aralığını söyler.
+10. **Kapı ve tag** (`gates/README.md`): tag öncesi, tag'i kontrol eden maddeler dışındaki tüm kontroller PASS (`gate_check.py Mx --pre-tag`); tag sonrası kapı yeniden koşulur ve tam PASS (n / n) tarihiyle buraya yazılır.
 
 ## Rol kararları · ADR 0017, Change Impact ile ADR 0026
 
@@ -130,7 +131,7 @@ Kapı G6
 - [x] Repoda, raporlarda ve Domain Map'te kişisel veri, kurum verisi ve kurum kodu yok (kontrol script'i) · G6-3a PASS (CI'da); G6-3b PASS 2026-12-07 (12 özel terim, oturumda satır içi) — CI secret `ECVT_PRIVATE_TERMS` girilene kadar CI'da SKIP
 - [x] `gate_check.py M6` PASS + tag `v1.3.0` · tag 2026-12-08, G6 7 PASS + G6-1b / G6-2 ücretli/private tarafta PASS (yerelde SKIP → INCOMPLETE); CI sızıntı kontrolü özel terimlerle temiz · release #115 (sürüm 1.3.0, CHANGELOG, README, landing); M7'ye taşınan: M5-T4a router n ≥ 10 · patch `v1.3.1` (#117, #118: c2 delta, c6 / c8 sınıflama; doğrulandı) · #116
 
-## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · 21–30 Ara (başlangıç 8 Ara)
+## M7 · Knowledge + PR entegrasyonu + kapanış · `v2.0.0` · kapandı (10 Ara)
 
 > Kararlar (Project 00, 2026-12-08; projeler 01 / 02 / 03 / 09 ve ölçüm oturumu cevapları): a09 basit, embedding yok; kazanılan zaman hibrit seçime ve case study / video kalitesine. Ölçümler n = 10 (ADR 0025). PR'da varsayılan walk ($0, secret yok). **v2.0.0 için G7 tam yeşil olmadan tag yok**; v2.0.0'da Proposed ADR kalmaz (#119). UI: Change Impact Flow `ecvt serve`'de (#92), Domain Map + akış Pages'te (`landing/map/`, #103) — ikisi de yapıldı.
 
@@ -142,7 +143,7 @@ Kapı G6
 - [x] M7-T3 Sürekli doğrulama `impact-on-pr.yml`: her PR'da walk ($0): etki yorumu + yalnız etkilenen senaryoların replay'i; `impact:model` etiketiyle model, koşu başına bütçe tavanı; delta yalnız etiket / ayarla, kontrat diff hash'iyle cache; fork PR'da secret kullanılmadığı test edilir; main'de zamanlanmış koşu — #126 (iş akışı yalnız `examples/wallet-api/**` değişen PR'da tetiklenir; ilk canlı koşu merge sonrası) · demo #127; base replay + a07 diff #128; ortak gerekçe bir kez #131
 - [x] M7-T3a `owner` / `department` (ADR 0042, graph şeması 1.2): opsiyonel düğüm alanları, liste, her değer kaynağı ve güveniyle (`explicit` eşleme dosyası / `x-owner` / doküman `Owner:`; `inferred` yalnız `has_attribute` mirası); kaynak elle verilen eşleme dosyası (kurumsal hedefte private, yolu ayarlardan); a02 bu alanları üretmez; birim bazlı yetki modeli açıkça ertelendi — #123
 - [x] M7-T4 README v2 + Mermaid mimari seti + case study (≤ 5 sayfa) + 60 sn video · limitations: "IKYS recall üst sınırdır" · yayımlanan her rakam tek komutla yeniden üretilebilir · README v2, `docs/02-architecture/diagrams/` (5 görünüm), case study taslağı (§ 6 M7 ölçümlerini bekliyor), `scripts/reproduce.py` (7 rakam, `--check` testte) — #129 · 90 sn sesli video (`landing/video/`, Case_1 animasyonu + gerçek çıktılar: c2 PR yorumu, Domain Map, M7-C / M7-D rakamları) + case study taslaktan çıktı — #145
-- [ ] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu · kapı dosyası `gates/M7.yaml` (15 kontrol; 2026-12-09: 4 PASS, rapor / video / ADR / sürüm bekleniyor) — #130 · 2026-12-09 (M7-C sonrası): 9 PASS, 5 FAIL (G7-2b / G7-3 yalnız IKYS "pending"; G7-5b video, G7-10 / G7-11 sürüm), 1 SKIP (G7-2c) · 2026-12-10 (M7-D sonrası, `ECVT_PRIVATE_KNOWLEDGE` ile): 12 PASS, 3 FAIL (G7-5b video / taslak, G7-10 / G7-11 sürüm) — #144 · 2026-12-10 (sürüm dalı, #145 üstünde): 13 PASS, 2 FAIL (G7-5b: `/video/` Pages'te #145 merge olunca açılır; G7-11 tag) · release #146 (sürüm 2.0.0, CHANGELOG `[2.0.0]`, README / landing, 2026 retrosu `docs/10-roadmap/retros/2026-12-10.md`); tag `v2.0.0` sahibinde
+- [x] M7-T5 Kapı G7 + `v2.0.0` + 2026 retrosu · kapı dosyası `gates/M7.yaml` (15 kontrol; 2026-12-09: 4 PASS, rapor / video / ADR / sürüm bekleniyor) — #130 · 2026-12-09 (M7-C sonrası): 9 PASS, 5 FAIL (G7-2b / G7-3 yalnız IKYS "pending"; G7-5b video, G7-10 / G7-11 sürüm), 1 SKIP (G7-2c) · 2026-12-10 (M7-D sonrası, `ECVT_PRIVATE_KNOWLEDGE` ile): 12 PASS, 3 FAIL (G7-5b video / taslak, G7-10 / G7-11 sürüm) — #144 · 2026-12-10 (sürüm dalı, #145 üstünde): 13 PASS, 2 FAIL (G7-5b: `/video/` Pages'te #145 merge olunca açılır; G7-11 tag) · release #146 (sürüm 2.0.0, CHANGELOG `[2.0.0]`, README / landing, 2026 retrosu `docs/10-roadmap/retros/2026-12-10.md`); tag `v2.0.0` sahibinde · 2026-12-10 (son sürüm dalı, `--pre-tag`): 14 PASS, G7-11 SKIP (tag sahibinde) — v2.0.1 ayrı yayımlanmadı, düzeltmeler 2.0.0'a girdi (landing, video, `--pre-tag`) · #148
 
 Kapı G7 (tam yeşil olmadan tag yok)
 
@@ -150,9 +151,9 @@ Kapı G7 (tam yeşil olmadan tag yok)
 - [x] a09 eval ≥ %80; Knowledge ölçümü (n = 10) raporlu; IKYS'te Knowledge açık / kapalı, zaman sıralı bölme · G7-2a / 2b / 2c PASS (2c `ECVT_PRIVATE_KNOWLEDGE` ile)
 - [x] Hibrit seçim walk / model ile kıyaslı raporlu · G7-3 PASS
 - [x] Yayımlanan her rakam tek komutla yeniden üretilir · G7-4 PASS
-- [ ] Video ve case study linkleri README'de çalışır; README limitations IKYS üst sınır notunu taşır
+- [x] Video ve case study linkleri README'de çalışır; README limitations IKYS üst sınır notunu taşır · G7-5a / G7-5b PASS
 - [x] Proposed ADR yok · G7-6 PASS (0044 Rejected)
-- [ ] `gate_check.py M7` PASS + tag `v2.0.0`
+- [x] `gate_check.py M7` PASS + tag `v2.0.0` · tag öncesi `--pre-tag`: G7-11 dışında 14 / 14 PASS (#148) · G7-11: tag sonrası doğrulama, sonuç GitHub release'te
 
 **Kesme kuralları:** M6 kayarsa Graphify adapter'ları (M6-T1a) M7'ye taşınır ve M6-T6 tek sayfalık akış görünümüne iner. 20 Aralık'ta G6 kapanmadıysa M7 daralır: a09 yalnız örüntü çıkarımı (embedding yok) + M7-T3 + M7-T4. G7, 30 Aralık'ı geçmez.
 

@@ -9,6 +9,7 @@ maps each failing scenario to a known defect or to none.
 
     python scripts/export_explorer.py            # needs the local artifacts/
     python scripts/export_explorer.py --check    # offline: data present and consistent
+    python scripts/export_explorer.py --recount  # offline: the published totals, recounted
 
 Nothing is re-run and no API is called. Only the target's own output is copied
 (the demo wallet-api on localhost); host and port are stripped from URLs.
@@ -192,10 +193,49 @@ def export() -> None:
           f"{t['scenarios']} scenarios · {t['findings']} findings · FP {t['false_positive']}")  # fmt: skip
 
 
+def recount() -> dict[str, Any]:
+    """The totals the landing page and README quote, counted again from the published
+    run records ($0): scenarios, findings (failing scenarios), and how the judge graded
+    each finding — a known defect, a plausible issue outside the list, or a false positive."""
+    index = json.loads((OUT / "index.json").read_text())
+    caught, scenarios, findings, plausible, false_positive = [], 0, 0, 0, 0
+    for head in index["runs"]:
+        detail = json.loads((OUT / "run" / f"{head['id']}.json").read_text())
+        fails = [s for s in detail["scenarios"] if s["verdict"] == "fail"]
+        unlisted = [s["grade"] for s in fails if s["grade"] and s["grade"]["defect"] == "none"]
+        scenarios += len(detail["scenarios"])
+        findings += len(fails)
+        plausible += sum(1 for g in unlisted if g["plausible"])
+        false_positive += sum(1 for g in unlisted if not g["plausible"])
+        caught.append(len({s["grade"]["defect"] for s in fails if s["grade"]} - {"none"}))
+    return {
+        "runs": len(caught),
+        "caught_min": min(caught),
+        "caught_median": statistics.median(caught),
+        "caught_max": max(caught),
+        "scenarios": scenarios,
+        "findings": findings,
+        "plausible": plausible,
+        "false_positive": false_positive,
+    }
+
+
+def print_recount() -> int:
+    t = recount()
+    print(f"{t['runs']} runs · caught {t['caught_min']}/{t['caught_median']}/{t['caught_max']} · "
+          f"{t['scenarios']} scenarios · {t['findings']} findings · "
+          f"{t['plausible']} plausible outside the list · {t['false_positive']} false positive(s)")  # fmt: skip
+    return 0
+
+
 def check() -> int:
     """Offline: the published data is present, complete and consistent."""
     index = json.loads((OUT / "index.json").read_text())
     problems = []
+    published = index["totals"]
+    for key, value in recount().items():
+        if published.get(key) != value:
+            problems.append(f"totals: {key} is {published.get(key)}, the run records count {value}")
     for head in index["runs"]:
         detail = json.loads((OUT / "run" / f"{head['id']}.json").read_text())
         fails = [s for s in detail["scenarios"] if s["verdict"] == "fail"]
@@ -215,4 +255,7 @@ def check() -> int:
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--check", action="store_true", help="validate the exported data only")
-    sys.exit(check() if parser.parse_args().check else export())
+    parser.add_argument("--recount", action="store_true",
+                        help="recount the published totals from the run records ($0)")  # fmt: skip
+    args = parser.parse_args()
+    sys.exit(check() if args.check else print_recount() if args.recount else export())
