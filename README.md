@@ -104,7 +104,7 @@ The diagram set (system, change flow, domain graph, PR workflow, selection) is i
 | 06 | Evaluation — [spec](docs/03-agents/evaluation.md) | built (M1); `ecvt-eval` MCP server |
 | 07 | Regression — [spec](docs/03-agents/regression.md) | built (M5) |
 | 08 | Reporting — [spec](docs/03-agents/reporting.md) | built (M6) |
-| 09 | Knowledge — [spec](docs/03-agents/knowledge.md) | built (M7); 0 hints on the wallet (structural), IKYS pending |
+| 09 | Knowledge — [spec](docs/03-agents/knowledge.md) | built (M7); 0 hints on the wallet (structural), 1 of 15 right on IKYS (time-ordered) |
 
 Agent evals: `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` (bar: 80%).
 
@@ -131,6 +131,8 @@ The story behind the numbers: [case study](docs/09-evaluation/case-study.md).
 | | Claude Code + Opus, corrected | 1.0 / 0.667 | 0.308 | 0.474 |
 | IKYS: 7 real changes of a private system | ECVT (3 runs) | 0.582 / 0.707 | – | 0.02 |
 | | walk | 0.379 / 1.0 (an upper bound, see below) | – | 0 |
+| | ECVT model, M7-D (10 runs) | 0.550 / 0.724 | – | 0.019 |
+| | hybrid, M7-D (10 runs) | 0.464 / 0.784 | – | 0.020 |
 
 *Corrected* rows score the impact's own selection where a harness defect dropped the
 answer; both are in the docs. Opus is more precise; ECVT recalls more of the affected
@@ -179,7 +181,8 @@ aggregate rates do (`ikys-replay-rates.json`).
   `n_run.py` runs, never single runs.
 - **Haiku by default.** Every role runs on Claude Haiku; larger models were measured only
   for scenario generation.
-- **Not measured yet:** IKYS (pending). The router's open-case check was measured and is
-  opt-in (ADR 0043). a09's hints are 0 on the wallet by construction: it has at most two
-  changes of a kind ([knowledge](docs/09-evaluation/knowledge.md)). Acceptance (a04) is a
+- **Not measured yet:** the router on IKYS (its truth has no expected route). The router's
+  open-case check was measured and is opt-in (ADR 0043). a09's hints are 0 on the wallet
+  by construction: it has at most two changes of a kind. On IKYS, time-ordered, 1 of 15
+  hints was right, so IKYS gets none ([knowledge](docs/09-evaluation/knowledge.md), ADR 0044). Acceptance (a04) is a
   scaffold, and a failed run cannot be resumed.

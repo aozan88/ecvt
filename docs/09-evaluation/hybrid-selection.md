@@ -2,7 +2,8 @@
 
 > Measured 2026-12-09 on `main` after #139 (`artifacts/change-m7c/`, gitignored).
 > Wallet-api only. Every result is **on these 8 changes** (v1: c1–c5, v2: c6–c8) and
-> says nothing beyond them. The IKYS section is pending.
+> says nothing beyond them. The IKYS section is M7-D (2026-12-10, after #139), **on
+> those 7 changes**.
 
 <!-- reproduce: python scripts/reproduce.py hybrid -->
 
@@ -79,8 +80,9 @@ c3's wrong drops fell from 53 to 3.
 
 ## Limits
 
-- Eight changes of one small API. The truth was written by the same project that built
-  the graph, so candidates' recall of 1.0 is a ceiling, not a finding.
+- Eight changes of one small API, and seven IKYS changes. The truth was written by the
+  same project that built the graph (IKYS: drafted from its reach), so candidates' and
+  the walk's recall of 1.0 is a ceiling, not a finding.
 - The ECVT rows are M7-B runs (routed with `rules+check`; c7 empty in 2 runs). M7-C
   did not re-run them.
 - The hybrid prompt was tuned twice against these same 8 changes. The M7-C numbers are
@@ -88,11 +90,39 @@ c3's wrong drops fell from 53 to 3.
 
 ## IKYS
 
-Pending (IKYS measurement). The rows will be the same arms on the private replay, as
-aggregate rates only.
+<!-- reproduce: python scripts/reproduce.py ikys-m7 -->
 
-| arm | n changes | runs | selection P | selection R | cost |
-|---|---|---|---|---|---|
-| walk | pending (IKYS measurement) | | | | |
-| hybrid | pending (IKYS measurement) | | | | |
-| model | pending (IKYS measurement) | | | | |
+M7-D, 2026-12-10, `main` after #139. Seven real changes of a private system, aggregate
+rates only: no change, scenario or commit leaves its machine. Precision and recall are
+pooled over the runs. The last column is the per-run median (min–max).
+
+| arm | n changes | runs | selection P | selection R | cost | per run P / R |
+|---|---|---|---|---|---|---|
+| walk | 7 | 1 | 0.379 | 1.0 | $0 | – |
+| hybrid | 7 | 10 | 0.464 | 0.784 | $0.202 | 0.467 (0.404–0.517) / 0.840 (0.6–0.92) |
+| model | 7 | 10 | 0.550 | 0.724 | $0.188 | 0.557 (0.459–0.633) / 0.740 (0.6–0.84) |
+
+- **Upper bound.** IKYS's truth was drafted from the same graph's reach as the walk.
+  Walk recall 1.0 holds by construction, so every recall here is bounded by it.
+  A high hybrid recall would be a ceiling, not a finding.
+- **Against earlier IKYS runs:**
+
+  | stage | hybrid P / R | model P / R |
+  |---|---|---|
+  | M7-T0 (before #135) | 0.381 / 1.0 | 0.574 / 0.684 |
+  | M7-B short run (after #135) | 0.516 / 0.712 | – |
+  | M7-D (after #139) | 0.464 / 0.784 | 0.550 / 0.724 |
+
+  #139 gave back part of the recall the tighter filter (#135) lost, at some precision.
+  This is the wallet's pattern on a different system.
+- **Drops.** Over 70 change-runs the model decided 634 candidates and dropped 238
+  (38 %). 54 of the drops were labelled scenarios, 42 of them in two changes. The model
+  arm left 318 walk-reached scenarios `untouched`, 66 of them labelled.
+- **Hybrid against model.** Neither wins on both scores, as on the wallet. Hybrid
+  recalls more (0.784 against 0.724), the model is more precise (0.550 against 0.464),
+  at about the same cost.
+- `model_error`: hybrid 2 of 70 change-runs, model 1 of 70. The model found no verbatim
+  quote in 3 attempts, so the walk's answer stood (by design: recall first).
+
+<!-- python scripts/private_replay.py <manifest> --model --hybrid --runs 10 --rates <rates-hybrid.json> --out <replay-hybrid>
+     python scripts/private_replay.py <manifest> --model --runs 10 --rates <rates-model.json> --out <replay-model> -->
