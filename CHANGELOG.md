@@ -5,6 +5,25 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [2.0.0] — 2026-12-10
+M7 closes 2026: ECVT follows a change on every pull request, at $0 by default, and every
+published figure is reproduced by one command. Measured on the wallet (8 labelled
+changes, n = 10) and on IKYS (7 real changes, aggregate rates only):
+
+- **On PRs** (M7-T3): `impact-on-pr.yml` comments the scenarios a change invalidates or
+  re-runs, with the rule behind each, and replays them. The walk needs no secret; a fork
+  PR never sees one, and its result goes to the job summary.
+- **Selection**: on the wallet ECVT finds 0.89 of the affected scenarios (P 0.600); on
+  IKYS the model 0.724 (P 0.550), hybrid 0.784 (P 0.464), walk 1.0 (an upper bound).
+- **Knowledge** (a09): built and measured; opt-in (`ecvt impact --knowledge`). It gives
+  no hint on the wallet; on IKYS, time-ordered, 1 hint in 15 was right, so ADR 0044 is
+  rejected.
+- **Router**: `rules` stays the default (ADR 0043). **Breaking:** a01's model router
+  and `--router manager` are removed.
+- **Docs**: README v2, the architecture diagrams, the case study, and a narrated video.
+
+ADRs 0039–0043 are Accepted and 0044 Rejected; none is Proposed.
+
 ### Measured
 - M7 measurements (`docs/09-evaluation/change-impact-m7.md`; on these 8 changes, n = 10):
   router comparison — rules 6/8, always `generate_delta` 7/8, manager 7/8, so
