@@ -1,7 +1,7 @@
 # Gate G7 — M7 Knowledge + PR integration + close → v2.0.0 (ROADMAP.md)
 # Run: python scripts/gate_check.py M7 --format plain -v      (one check: --only G7-4)
 #
-# No tag without a fully green G7 (ROADMAP M7). Most checks are $0 and read what the
+# No tag until every other check PASSes (`--pre-tag`); after it, a full run (gates/README.md). Most checks are $0 and read what the
 # measurements published: the paid runs belong to the measurement session, and their
 # reports are reproduced with `python scripts/reproduce.py <figure>` (G7-4). G7-1b reads
 # GitHub through `gh api`. G7-2c reads the private Knowledge rates

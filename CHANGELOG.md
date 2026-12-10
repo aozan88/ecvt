@@ -5,6 +5,35 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [2.0.1] — 2026-12-10
+Fixes from the review of 2.0.0: the landing page leads with change impact, every figure
+it quotes is reproduced by one command, and the video tells the two flows apart.
+
+### Fixed
+- **A landing figure with no source.** "2 of 237 findings were false positives, over 30
+  runs and 420 scenarios" matched no published report. It now reads **1 of 160**, over
+  the 20 judge-graded runs and 280 scenarios of the Run Explorer, as in
+  `docs/09-evaluation/baseline.md`. `scripts/export_explorer.py --recount` counts it
+  again from the published run records ($0); `reproduce.py explorer` runs it, and
+  `--check` fails if the published totals and the records disagree.
+- **Video** (`landing/video/`): the illustration labels the chain *Before change* and
+  *After change*, in different colours, and keeps the old chain in view. The caption
+  reads "D and the hand-off from F to E have no test." The page carries the captions as
+  a track (`ecvt-video.vtt`) and a text transcript.
+
+### Changed
+- **Landing (EN + TR)**: the hero leads with change impact ("ECVT tells you which
+  tests a change breaks, writes the ones it calls for, and measures how often it is
+  right"); edge-case finding is the second sentence. The buttons, in order: the
+  90-second demo, the Domain Map, recorded runs, reports, run locally. One line says
+  the PR workflow runs today for changes under `examples/wallet-api/**`; the README's
+  "Runs on every PR" row says the same.
+
+### Added
+- `gate_check.py --pre-tag` skips the tag checks, says so, and reports `PASS BEFORE THE
+  TAG`. The rule (`gates/README.md`, ROADMAP principle 10): before the tag, every other
+  check PASSes; after it, the gate runs again and the full PASS is recorded.
+
 ## [2.0.0] — 2026-12-10
 M7 closes 2026: ECVT follows a change on every pull request, at $0 by default, and every
 published figure is reproduced by one command. Measured on the wallet (8 labelled

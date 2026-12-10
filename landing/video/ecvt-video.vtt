@@ -1,0 +1,38 @@
+WEBVTT
+
+00:00:00.323 --> 00:00:06.839
+A setting, a column, or a decision is about to change. Which tests does it break, and what does nobody test yet?
+
+00:00:08.146 --> 00:00:13.966
+Before the change: five steps, each handing a parameter to the next. Five tests exercise them.
+
+00:00:14.125 --> 00:00:20.780
+After the change, parameter three goes to a new step, D. C drops out, and F now runs before E.
+
+00:00:20.935 --> 00:00:28.032
+ECVT walks its graph from the change. Two tests are invalidated: rewrite them. Two must re-run. One is untouched.
+
+00:00:28.208 --> 00:00:34.202
+D and the hand-off from F to E have no test. That is the real risk, so ECVT writes new cases there.
+
+00:00:34.362 --> 00:00:38.765
+Then it replays both versions. A test that newly fails raises the alarm.
+
+00:00:41.124 --> 00:00:43.855
+For real: a pull request removes an endpoint.
+
+00:00:44.013 --> 00:00:51.818
+At zero cost, ECVT names the five tests that call it, with the rule behind each, and flags the new endpoint no test reaches.
+
+00:00:54.561 --> 00:00:58.976
+The domain map shows the path to every test, and every label carries its reason.
+
+00:01:00.284 --> 00:01:08.704
+On eight labelled changes to a demo API, ECVT finds eighty-nine percent of the affected tests, and a new case reveals the planted bug in all eight.
+
+00:01:08.860 --> 00:01:16.467
+On seven real changes of a private system, the model finds seventy-two percent. Learned hints were right once in fifteen, so they stay off.
+
+00:01:22.920 --> 00:01:26.290
+ECVT. Open source, on the Claude Agent SDK.
+

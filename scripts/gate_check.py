@@ -1,6 +1,6 @@
 """Milestone gate checker (Master Plan v7, M0-T5).
 
-Usage: python scripts/gate_check.py M0 [--verbose] [--only G0-1,G0-3]
+Usage: python scripts/gate_check.py M0 [--verbose] [--only G0-1,G0-3] [--pre-tag]
 
 Reads gates/<milestone>.yaml, runs each check from the repo root and prints a
 PASS / FAIL / SKIP table. Exit code: 0 = all PASS, 1 = any FAIL, 2 = no FAIL
@@ -13,6 +13,10 @@ Check fields:
   requires_env           env vars that must be set, else SKIP
   requires_spend         spend settings that must be on (ADR 0031), else SKIP
   timeout                seconds, default 60
+
+A tag check is one whose cmd reads `git ls-remote --tags … refs/tags/…`. The rule
+(gates/README.md): before the tag, every other check PASSes (`--pre-tag` skips the tag
+checks and says so); after the tag, the gate runs again and the full PASS is recorded.
 """
 
 from __future__ import annotations
@@ -29,7 +33,13 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def run_check(check: dict) -> tuple[str, str, float]:
+def is_tag_check(check: dict) -> bool:
+    return "ls-remote" in check["cmd"] and "refs/tags/" in check["cmd"]
+
+
+def run_check(check: dict, pre_tag: bool = False) -> tuple[str, str, float]:
+    if pre_tag and is_tag_check(check):
+        return "SKIP", "pre-tag run: the tag follows this PASS; run the gate again after it", 0.0
     missing = [v for v in check.get("requires_env", []) if not os.environ.get(v)]
     if missing:
         return "SKIP", f"missing env: {', '.join(missing)}", 0.0
@@ -80,6 +90,12 @@ def main() -> int:
         "covers only those checks; a gate closes on a full run.",
     )
     parser.add_argument(
+        "--pre-tag",
+        action="store_true",
+        help="Skip the tag checks (the tag comes after this run). The verdict says so; "
+        "the gate closes on a full run after the tag.",
+    )
+    parser.add_argument(
         "--format",
         choices=("table", "plain"),
         default="table",
@@ -113,7 +129,7 @@ def main() -> int:
 
     rows = []
     for check in checks:
-        status, detail, secs = run_check(check)
+        status, detail, secs = run_check(check, args.pre_tag)
         rows.append((check["id"], check["desc"], status, secs, detail))
 
     if args.format == "table":
@@ -135,9 +151,15 @@ def main() -> int:
     statuses = [r[2] for r in rows]
     n_pass, n_fail, n_skip = (statuses.count(s) for s in ("PASS", "FAIL", "SKIP"))
     verdict = "PASS" if n_pass == len(statuses) else ("FAIL" if n_fail else "INCOMPLETE")
+    skipped_tags = [c["id"] for c in checks if args.pre_tag and is_tag_check(c)]
+    if verdict == "INCOMPLETE" and skipped_tags and n_pass + len(skipped_tags) == len(statuses):
+        verdict = "PASS BEFORE THE TAG"
     partial = f" — partial run: {args.only}" if args.only else ""
     print(f"\n{spec['gate']}: {verdict} ({n_pass} pass · {n_fail} fail · {n_skip} skip){partial}")
-    return {"PASS": 0, "FAIL": 1}.get(verdict, 2)
+    if skipped_tags:
+        print(f"pre-tag run: {', '.join(skipped_tags)} skipped. Tag, then run the gate again "
+              "without --pre-tag and record the full PASS.")  # fmt: skip
+    return {"PASS": 0, "PASS BEFORE THE TAG": 0, "FAIL": 1}.get(verdict, 2)
 
 
 if __name__ == "__main__":

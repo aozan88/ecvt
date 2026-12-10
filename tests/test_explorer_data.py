@@ -38,3 +38,10 @@ def test_no_local_paths_or_secrets():
         text = path.read_text()
         for needle in ("/home/", "/root/", "sk-ant", "localhost", "@"):
             assert needle not in text, f"{needle!r} in {path.name}"
+
+
+def test_recount_gives_the_landing_figures():
+    # Landing / baseline.md: 1 false positive in 160 findings, 280 scenarios, 20 runs.
+    t = _module().recount()
+    assert (t["runs"], t["scenarios"], t["findings"], t["false_positive"]) == (20, 280, 160, 1)
+    assert (t["caught_min"], t["caught_median"], t["caught_max"]) == (4, 6, 7)

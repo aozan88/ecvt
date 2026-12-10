@@ -45,6 +45,7 @@ Konumlandırma: kod kapsamına dayalı test seçimi araçlarından farkı, deği
 7. **Repo public:** kurum kodu, kurum verisi ve kişisel veri girmez.
 8. **İzlenebilirlik zorunlu:** her senaryo hangi endpoint, entity ve kurala bağlı olduğunu taşır.
 9. **Ölçüm kademeleri** (ADR 0025): her PR çevrimdışı ve ücretsiz; karar PR'ı yalnız kendi değişikliğini ölçer; faz kapısı her milestone'da judge ile yeniden ölçer; etap benchmark'ı etap başına bir kez. Dışarıda alıntılanan her sayı judge ile ya da etiketli cevaplarla puanlanmıştır ve n ile aralığını söyler.
+10. **Kapı ve tag** (`gates/README.md`): tag öncesi, tag'i kontrol eden maddeler dışındaki tüm kontroller PASS (`gate_check.py Mx --pre-tag`); tag sonrası kapı yeniden koşulur ve tam PASS (n / n) tarihiyle buraya yazılır.
 
 ## Rol kararları · ADR 0017, Change Impact ile ADR 0026
 
