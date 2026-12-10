@@ -489,6 +489,35 @@ def test_gate_check_only_runs_the_named_checks(tmp_path, monkeypatch, capsys):
     assert gc.main() == 1
 
 
+def test_gate_check_pre_tag_skips_only_the_tag_and_says_so(tmp_path, monkeypatch, capsys):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location(
+        "gate_check", REPO_ROOT / "scripts" / "gate_check.py"
+    )
+    gc = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gc)
+    gates = tmp_path / "gates"
+    gates.mkdir()
+    (gates / "M9.yaml").write_text(
+        "gate: G9\nmilestone: M9\nchecks:\n"
+        "  - {id: G9-1, desc: ok, cmd: 'true'}\n"
+        "  - {id: G9-2, desc: tag, cmd: 'git ls-remote --tags origin refs/tags/v9.9.9',"
+        " expect_stdout: refs/tags/v9.9.9}\n"
+    )
+    monkeypatch.setattr(gc, "ROOT", tmp_path)
+    monkeypatch.setattr(sys, "argv", ["gate_check.py", "M9", "--pre-tag", "--format", "plain"])
+    assert gc.main() == 0
+    out = capsys.readouterr().out
+    assert "SKIP  G9-2" in out and "G9: PASS BEFORE THE TAG" in out and "run the gate again" in out
+    (gates / "M9.yaml").write_text(
+        "gate: G9\nmilestone: M9\nchecks:\n"
+        "  - {id: G9-1, desc: bad, cmd: 'false'}\n"
+        "  - {id: G9-2, desc: tag, cmd: 'git ls-remote --tags origin refs/tags/v9.9.9'}\n"
+    )
+    assert gc.main() == 1  # a failing check still fails before the tag
+
+
 def test_chain_reports_why_a03_failed_not_just_how_often(tmp_path, monkeypatch, capsys):
     """Three a03 failures in 18 M3 runs left only "no valid output in 4 attempts"."""
     from ecvt.llm import StructuredCallError, Usage

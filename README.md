@@ -13,7 +13,7 @@ CrewAI); it measures software quality. Domain-agnostic: system-specific logic li
 |---|---|---|
 | Finds edge cases in a running API | a03 writes scenarios, a05 runs them, a06 grades them against known defects | v1.0 |
 | Follows a change | a typed change record → the domain graph → each scenario `invalidated` / `rerun` / `untouched`, plus new cases for the change alone | v1.2–1.3 |
-| Runs on every PR | `impact-on-pr.yml`: impact comment + replay of the affected scenarios, $0 by default | M7 |
+| Runs on every PR | `impact-on-pr.yml`: impact comment + replay of the affected scenarios, $0 by default; today for changes under `examples/wallet-api/**` | M7 |
 
 **Watch:** [ECVT in 90 seconds (video)](https://aozan88.github.io/ecvt/video/): a change in a chain of
 steps, a PR that removes an endpoint, the tests ECVT names, and the measured results. Then the
@@ -154,6 +154,7 @@ docs and the scripts' flags together.
 |---|---|---|---|
 | Manager vs chain (G4) | `python scripts/reproduce.py gate-g4` | ~$0.5 | [CHANGELOG 1.1.0](CHANGELOG.md) |
 | Baseline, three arms | `python scripts/reproduce.py baseline` | ~$1.2 | [baseline](docs/09-evaluation/baseline.md) |
+| ECVT n = 20: caught, findings, false positives | `python scripts/reproduce.py explorer` | $0 | [baseline](docs/09-evaluation/baseline.md) |
 | a03 model matrix | `python scripts/reproduce.py model-matrix` | ~$1.5 | [model-matrix](docs/09-evaluation/model-matrix.md) |
 | Change impact v1 | `python scripts/reproduce.py change-impact-v1` | ~$12 | [change-impact-v1](docs/09-evaluation/change-impact-v1.md) |
 | Change impact v2 | `python scripts/reproduce.py change-impact-v2` | ~$6 | [change-impact-v2](docs/09-evaluation/change-impact-v2.md) |

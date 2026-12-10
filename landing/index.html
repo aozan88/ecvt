@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ECVT — Edge Case Validation Toolkit</title>
-<meta name="description" content="A team of Claude agents that reads an API's spec, writes the edge cases, runs them and tells you what broke — with a release recommendation.">
+<meta name="description" content="ECVT tells you which tests a change breaks, writes the ones it calls for, and measures how often it is right. Built on the Claude Agent SDK.">
 <link rel="alternate" hreflang="en" href="https://aozan88.github.io/ecvt/">
 <link rel="alternate" hreflang="tr" href="https://aozan88.github.io/ecvt/tr/">
 <style>
@@ -29,7 +29,7 @@ header.top { display: flex; flex-wrap: wrap; gap: 8px; justify-content: space-be
 nav a { margin-left: 18px; color: var(--muted); font-size: .95rem; }
 nav a:first-child { margin-left: 0; }
 .hero { padding: 48px 0 40px; }
-.hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; margin: 0 0 18px; max-width: 16ch; }
+.hero h1 { font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.1; margin: 0 0 18px; max-width: 20ch; }
 .hero p.lead { font-size: 1.15rem; color: var(--muted); max-width: 60ch; margin: 0 0 28px; }
 .cta { display: flex; flex-wrap: wrap; gap: 12px; }
 .btn { display: inline-block; padding: 11px 18px; border-radius: 8px; font-weight: 600; font-size: .95rem; }
@@ -79,16 +79,19 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
 
   <div class="hero">
     <span class="pill">v2.0 · built on the Claude Agent SDK</span>
-    <h1>Find what breaks before your users do.</h1>
-    <p class="lead">ECVT reads an API's OpenAPI spec, writes the edge cases a tester would think of —
-      races, replays, bad input, access control — runs them against the live system, and tells you
-      what broke, with the evidence and a release recommendation.</p>
+    <h1>Know what a change breaks before it ships.</h1>
+    <p class="lead">ECVT tells you which tests a change breaks, writes the ones it calls for, and
+      measures how often it is right. It also finds edge cases in a running API — races, replays,
+      bad input, access control — and reports what broke, with the evidence.</p>
     <div class="cta">
-      <a class="btn primary" href="explorer/">Explore 20 real runs</a>
-      <a class="btn ghost" href="sample/report-business.html">See a real report</a>
-      <a class="btn ghost" href="sample/report-dev.html">Developer report</a>
-      <a class="btn ghost" href="#start">Run it</a>
+      <a class="btn primary" href="video/">Watch the 90-second demo</a>
+      <a class="btn ghost" href="map/">Explore the Domain Map</a>
+      <a class="btn ghost" href="explorer/">Explore recorded runs</a>
+      <a class="btn ghost" href="sample/report-business.html">View reports</a>
+      <a class="btn ghost" href="#start">Run locally</a>
     </div>
+    <p class="note">On pull requests, the impact comment runs today for changes under
+      <code>examples/wallet-api/**</code>, the demo target.</p>
   </div>
 
   <section id="results">
@@ -98,7 +101,7 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
       a plausible issue outside the list, or a false positive.</p>
     <div class="stats">
       <div class="stat"><b>6 / 10</b><span>known defects caught — median of 20 runs, range 4–7</span></div>
-      <div class="stat"><b>2 of 237</b><span>findings were false positives, over 30 runs and 420 scenarios</span></div>
+      <div class="stat"><b>1 of 160</b><span>findings was a false positive, over 20 runs and 280 scenarios</span></div>
       <div class="stat"><b>20–40 s</b><span>per run: 14 scenarios generated, executed and scored</span></div>
       <div class="stat"><b>~$0.01</b><span>model cost per run on the fixed chain</span></div>
     </div>

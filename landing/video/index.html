@@ -25,6 +25,9 @@ video { width: 100%; height: auto; margin-top: 18px; border: 1px solid var(--lin
         background: var(--card); display: block; }
 p { color: var(--muted); }
 ul { color: var(--muted); padding-left: 20px; }
+h2 { font-size: 1.2rem; margin: 28px 0 8px; }
+.transcript dt { font-weight: 600; margin-top: 12px; }
+.transcript dd { margin: 4px 0 0; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -35,17 +38,34 @@ ul { color: var(--muted); padding-left: 20px; }
   </header>
   <video controls preload="metadata" poster="poster.jpg" playsinline>
     <source src="ecvt-video.mp4" type="video/mp4">
+    <track kind="captions" src="ecvt-video.vtt" srclang="en" label="English" default>
     Your browser cannot play this video. <a href="ecvt-video.mp4">Download it (MP4)</a>.
   </video>
-  <p>Narrated, with the narration captioned in the picture. It opens on an illustration: a change in the
-  middle of a chain of steps, the tests it invalidates, and the paths no test covers. The rest is
-  recorded from real outputs:</p>
+  <p>Narrated, with English captions: a track (<a href="ecvt-video.vtt">VTT</a>, on by default)
+  and the transcript below. It opens on an illustration: a chain of steps before and after a
+  change, the tests the change invalidates, and the paths no test covers. The rest is recorded
+  from real outputs:</p>
   <ul>
     <li>the pull request comment is <code>scripts/pr_impact.py</code> run on the wallet's change c2 (walk, $0);</li>
     <li>the graph is the published <a href="../map/">Domain Map</a>;</li>
     <li>the figures are from the <a href="https://github.com/aozan88/ecvt/tree/main/docs/09-evaluation">evaluation reports</a>,
       the private system's as aggregate rates only; each reproducible with <code>python scripts/reproduce.py &lt;figure&gt;</code>.</li>
   </ul>
+  <h2>Transcript</h2>
+  <dl class="transcript">
+    <dt>Opening</dt>
+    <dd>A setting, a column, or a decision is about to change. Which tests does it break, and what does nobody test yet?</dd>
+    <dt>Illustration: a change in the middle of a chain</dt>
+    <dd>Before the change: five steps, each handing a parameter to the next. Five tests exercise them. After the change, parameter three goes to a new step, D. C drops out, and F now runs before E. ECVT walks its graph from the change. Two tests are invalidated: rewrite them. Two must re-run. One is untouched. D and the hand-off from F to E have no test. That is the real risk, so ECVT writes new cases there. Then it replays both versions. A test that newly fails raises the alarm.</dd>
+    <dt>A real pull request (demo repository)</dt>
+    <dd>For real, in the demo repository: a pull request removes an endpoint. With no model, at zero cost, ECVT names the five tests that call it, with the rule behind each, and flags the new endpoint no test reaches.</dd>
+    <dt>The Domain Map</dt>
+    <dd>The domain map shows the path to every test, and every label carries its reason.</dd>
+    <dt>Measured results</dt>
+    <dd>On eight labelled changes to a demo API, ECVT finds eighty-nine percent of the affected tests, and a new case reveals the planted bug in all eight. On seven real changes of a private system, the model finds seventy-two percent. Knowledge hints were right once in fifteen, so they are off by default.</dd>
+    <dt>Close</dt>
+    <dd>ECVT: change impact and regression intelligence. Open source.</dd>
+  </dl>
 </div>
 </body>
 </html>

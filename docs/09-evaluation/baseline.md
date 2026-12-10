@@ -75,9 +75,16 @@ Spend: ECVT $0.04, Claude Code $0.95, Schemathesis $0, judge $0.15.
 The ECVT arm's five runs were a lucky draw. Pooling every Haiku chain run graded by
 this judge — the five above, the M4-T5 Haiku arm (5) and G4's chain runs (10):
 
+<!-- reproduce: python scripts/reproduce.py explorer -->
+
 | ECVT, n = 20 | min / quartile / median / quartile / max | mean |
 |---|---|---|
 | defects caught | 4 / 4.25 / **6** / 7 / 7 | 5.7 |
+
+Over the 20 runs: 280 scenarios, 160 findings (failing scenarios). The judge matched
+126 to a known defect, called 33 plausible issues outside the list, and **1 a false
+positive**. These runs are the [Run Explorer](https://aozan88.github.io/ecvt/explorer/);
+`reproduce.py explorer` recounts every figure here from its records ($0).
 
 So ECVT and Claude Code + Opus (6 / 6 over 5 runs) **tie on the median**. The split
 holds: ownership 20/20, idempotency 19/20, race 17/20 for ECVT against 0/5; float
