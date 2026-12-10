@@ -2,8 +2,8 @@
 
 **Status:** Rejected (2026-12-10, M7-D: measured time-ordered, 4 train / 3 test, n = 10.
 Hints fired 15 times and 1 was right (hint precision 0.067). Selection P fell from 0.571
-to 0.444 and recall stayed 0.5; recall rose in 1 of 10 runs. The fix reach marks 40 of
-44 reached train scenarios as changed, so a signature cannot tell links apart. IKYS
+to 0.444 and recall stayed 0.5; recall rose in 1 of 10 runs. The fix reach marks 88–91 %
+of the reached train scenarios as changed, so a signature cannot tell links apart. IKYS
 gets no hints from this source; `--knowledge` stays as the tool that measured it)
 **Date:** 2026-12-10
 **Context:** ADR 0041 has a09 learn from a07's replays: the scenarios a change's
