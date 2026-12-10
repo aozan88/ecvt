@@ -26,8 +26,19 @@ All notable changes to ECVT are documented here. Format based on
   - **Router**: `rules+check` check failures fell from 7 to 1, `ingestion_failed` was 0,
     and `check_wins` is still false.
   - **a03 eval**: 93 % with the judge fallback (#140); 73 % without it.
+- M7-D IKYS measurements, after #139 (`hybrid-selection.md` § IKYS, `knowledge.md`
+  § IKYS; on these 7 changes, n = 10, aggregate rates only; $0.39):
+  - **Hybrid**: P / R 0.464 / 0.784, model 0.550 / 0.724, walk 0.379 / 1.0 (an upper
+    bound: the truth came from the graph's reach). 238 drops, 54 of them labelled.
+  - **Knowledge, time-ordered** (4 train / 3 test, ADR 0044, rejected): 15 hints, 1
+    right (hint precision 0.067); P 0.571 → 0.444, R 0.5 unchanged.
 
 ### Added
+- `private_replay.py --knowledge REPLAY` (M7-T2, ADR 0044, $0): a09 time-ordered over a
+  model run's answers. Changes are split by commit date, and a test change learns only
+  from older changes and their fix commits dated before it. The truth is never read,
+  and only aggregate rates leave (G7-2c). `reproduce.py ikys-knowledge`; `ikys-m7` now
+  runs walk, hybrid and model with their own output folders.
 - `scripts/knowledge_benchmark.py` (M7-T2, $0): the frozen set replayed before and after
   each change (two local apps, a07's diff as a change flow), then per ECVT run a09 learns
   from that run's impacts with what the replays observed and hints each change

@@ -104,7 +104,7 @@ The diagram set (system, change flow, domain graph, PR workflow, selection) is i
 | 06 | Evaluation — [spec](docs/03-agents/evaluation.md) | built (M1); `ecvt-eval` MCP server |
 | 07 | Regression — [spec](docs/03-agents/regression.md) | built (M5) |
 | 08 | Reporting — [spec](docs/03-agents/reporting.md) | built (M6) |
-| 09 | Knowledge — [spec](docs/03-agents/knowledge.md) | built (M7); 0 hints on the wallet (structural), IKYS pending |
+| 09 | Knowledge — [spec](docs/03-agents/knowledge.md) | built (M7); 0 hints on the wallet (structural), 1 of 15 right on IKYS (time-ordered) |
 
 Agent evals: `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` (bar: 80%).
 
@@ -131,6 +131,8 @@ The story behind the numbers: [case study](docs/09-evaluation/case-study.md).
 | | Claude Code + Opus, corrected | 1.0 / 0.667 | 0.308 | 0.474 |
 | IKYS: 7 real changes of a private system | ECVT (3 runs) | 0.582 / 0.707 | – | 0.02 |
 | | walk | 0.379 / 1.0 (an upper bound, see below) | – | 0 |
+| | ECVT model, M7-D (10 runs) | 0.550 / 0.724 | – | 0.019 |
+| | hybrid, M7-D (10 runs) | 0.464 / 0.784 | – | 0.020 |
 
 *Corrected* rows score the impact's own selection where a harness defect dropped the
 answer; both are in the docs. Opus is more precise; ECVT recalls more of the affected
@@ -156,7 +158,8 @@ docs and the scripts' flags together.
 | a09 Knowledge, hints on / off | `python scripts/reproduce.py knowledge` | ~$0.5 | [knowledge](docs/09-evaluation/knowledge.md) |
 | Change router (M7-T0) | `python scripts/reproduce.py router` | ~$0.4 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
 | a03 eval, 3 runs | `python scripts/reproduce.py a03-eval` | ~$0.11 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
-| IKYS model / hybrid, n = 10 | `python scripts/reproduce.py ikys-m7 --manifest …` | ~$0.33 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
+| IKYS walk / hybrid / model, n = 10 (M7-D) | `python scripts/reproduce.py ikys-m7 --manifest …` | ~$0.4 | [hybrid-selection](docs/09-evaluation/hybrid-selection.md) |
+| IKYS Knowledge, time-ordered (M7-D) | `python scripts/reproduce.py ikys-knowledge --manifest …` | $0 | [knowledge](docs/09-evaluation/knowledge.md) |
 | a09 eval | `python scripts/reproduce.py a09-eval` | $0 | [eval set](agents/a09_knowledge/eval_dataset.jsonl) |
 
 The IKYS replay needs the private manifest, which never enters this repository; only its
@@ -178,7 +181,8 @@ aggregate rates do (`ikys-replay-rates.json`).
   `n_run.py` runs, never single runs.
 - **Haiku by default.** Every role runs on Claude Haiku; larger models were measured only
   for scenario generation.
-- **Not measured yet:** IKYS (pending). The router's open-case check was measured and is
-  opt-in (ADR 0043). a09's hints are 0 on the wallet by construction: it has at most two
-  changes of a kind ([knowledge](docs/09-evaluation/knowledge.md)). Acceptance (a04) is a
+- **Not measured yet:** the router on IKYS (its truth has no expected route). The router's
+  open-case check was measured and is opt-in (ADR 0043). a09's hints are 0 on the wallet
+  by construction: it has at most two changes of a kind. On IKYS, time-ordered, 1 of 15
+  hints was right, so IKYS gets none ([knowledge](docs/09-evaluation/knowledge.md), ADR 0044). Acceptance (a04) is a
   scaffold, and a failed run cannot be resumed.

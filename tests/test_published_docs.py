@@ -60,6 +60,15 @@ def test_the_private_replay_runs_only_with_a_manifest(tmp_path, monkeypatch):
     assert steps[1][-1] == str(tmp_path / "replay" / "rates.json")
 
 
+def test_the_ikys_knowledge_figure_reads_the_model_run_beside_the_manifest(tmp_path):
+    model = [rp.resolve(s, tmp_path / "m.yaml") for s in rp.FIGURES["ikys-m7"].steps][-1]
+    (step,) = [rp.resolve(s, tmp_path / "m.yaml") for s in rp.FIGURES["ikys-knowledge"].steps]
+    assert model[model.index("--out") + 1] == step[step.index("--knowledge") + 1] == str(tmp_path / "replay-model")
+    assert step[-1] == str(tmp_path / "knowledge.json")
+    assert not any(a in rp.PLACEHOLDERS for f in ("ikys-m7", "ikys-knowledge")
+                   for s in rp.FIGURES[f].steps for a in rp.resolve(s, tmp_path / "m.yaml"))  # fmt: skip
+
+
 @pytest.mark.parametrize("doc", DOCS)
 def test_relative_links_resolve(doc):
     path = ROOT / doc

@@ -2,7 +2,7 @@
 
 > Measured 2026-12-09 on `main` after #139 (`artifacts/change-m7c/`, gitignored).
 > Wallet-api only. Every result is **on these 8 changes** and says nothing beyond
-> them. The IKYS section is pending.
+> them. The IKYS section is M7-D (2026-12-10), **on those 7 changes**.
 
 <!-- reproduce: python scripts/reproduce.py knowledge -->
 
@@ -62,12 +62,32 @@ help.
 
 ## IKYS (time-ordered)
 
-Pending (IKYS measurement). A real system has enough changes of one kind for a
-signature to hint. On IKYS the measurement must be **time-ordered**: a change is hinted
-only from changes made before it, never from later ones. The rows will be aggregate
-rates only.
+<!-- reproduce: python scripts/reproduce.py ikys-knowledge -->
 
-| hints | n changes | selection P | selection R | hinted / run | hint precision |
-|---|---|---|---|---|---|
-| off | pending (IKYS measurement) | | | | |
-| on | pending (IKYS measurement) | | | | |
+M7-D, 2026-12-10. IKYS's scenarios are not run, so it has no a07 replay. Knowledge learns
+from what older changes' fix commits reach instead ([ADR 0044](../11-decisions/0044-ikys-knowledge-learns-from-fix-reach.md),
+**Rejected** after this measurement). Aggregate rates only.
+- **Split by commit date**: the older 4 changes are train, the newer 3 test. A test change
+  learns only from train changes, and from their fix commits, dated before it.
+- **Truth is not read** by learning. It only scores.
+- **Paired on / off** over the same answers: the M7-D model run, n = 10
+  ([hybrid-selection](hybrid-selection.md) § IKYS). $0.
+- Scored on the 3 test changes only, so "off" is not the 7-change model row.
+
+| hints | n changes (train / test) | runs | selection P | selection R | hinted / run | hint precision | hintable |
+|---|---|---|---|---|---|---|---|
+| off | 4 / 3 | 10 | 0.571 (0.5–0.667) | 0.5 (0.375–0.5) | – | – | – |
+| on | 4 / 3 | 10 | 0.444 (0.429–0.5) | 0.5 (0.375–0.5) | 1 (1–4) | 0.067 (1 of 15) | 6 (6–6) |
+
+- **n = 10.** The hints fired 15 times, all on one of the three test changes. One was
+  right. Recall rose in 1 of 10 runs (0.375 to 0.5). Every run had a hint, and
+  precision fell in every run.
+- **Why the hints are wrong.** The fix commits' reach is nearly the train changes' whole
+  reach. What a test change learns from counts 88–91 % of the reached scenarios as
+  changed (29 of 33, 40 of 44). A signature then says "this link changes" almost
+  always. It no longer tells links apart, and it undoes the model's correct `untouched`.
+- **Not an argument for the thresholds.** Six signatures could hint in every run, so the
+  threshold did not block them. The source carries no signal. ADR 0041's thresholds stay
+  as they are, and IKYS gets no hints from this source.
+- **Bias.** The labels were confirmed from the same fix reach. That makes this hint
+  precision an upper bound, and it is still 0.067.
