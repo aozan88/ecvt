@@ -15,6 +15,10 @@ CrewAI); it measures software quality. Domain-agnostic: system-specific logic li
 | Follows a change | a typed change record → the domain graph → each scenario `invalidated` / `rerun` / `untouched`, plus new cases for the change alone | v1.2–1.3 |
 | Runs on every PR | `impact-on-pr.yml`: impact comment + replay of the affected scenarios, $0 by default | M7 |
 
+**Watch:** [ECVT in 90 seconds (video)](https://aozan88.github.io/ecvt/video/): a change in a chain of
+steps, a PR that removes an endpoint, the tests ECVT names, and the measured results. Then the
+[case study](docs/09-evaluation/case-study.md).
+
 ## Quick start
 
 ```bash

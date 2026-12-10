@@ -1,8 +1,9 @@
 # Case study — following a change with small models (ECVT, 2026)
 
-> DRAFT (M7-T4). Measured figures come from the docs linked in each section and are
-> reproduced with `python scripts/reproduce.py <figure>`. § 6 holds M7's
-> measurements (router, hybrid, Knowledge); IKYS was measured in M7-D.
+> M7-T4, 2026-12-10. Measured figures come from the docs linked in each section and are
+> reproduced with `python scripts/reproduce.py <figure>`. § 6 holds M7's measurements
+> (router, hybrid, Knowledge) on the wallet and, in M7-D, on IKYS. A 90-second
+> [video](https://aozan88.github.io/ecvt/video/) shows one change end to end.
 
 ## 1. The problem
 
