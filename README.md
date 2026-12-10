@@ -114,7 +114,7 @@ Agent evals: `python scripts/eval_runner.py agents/<aNN_*>/eval_dataset.jsonl` (
 
 ## Results
 
-**v1.3.1, M0–M6 closed; M7 in progress** ([ROADMAP](ROADMAP.md), [CHANGELOG](CHANGELOG.md)).
+**v2.0.0, M0–M7 closed** ([ROADMAP](ROADMAP.md), [CHANGELOG](CHANGELOG.md)).
 The story behind the numbers: [case study](docs/09-evaluation/case-study.md).
 
 **Finding defects** (wallet-api, 10 seeded defects, judge-graded):

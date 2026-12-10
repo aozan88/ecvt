@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "ecvt"
-version = "1.3.1"
+version = "2.0.0"
 description = "AI Quality Engineering Platform — multi-agent edge-case validation"
 readme = "README.md"
 requires-python = ">=3.11"
