@@ -74,6 +74,21 @@ def test_a_setting_without_the_model_is_named_as_unreached(repo, tmp_path):
     assert "names no operation until the model links it" in (tmp_path / "out" / "comment.md").read_text()
 
 
+def test_a_new_operation_nobody_calls_is_said_to_need_new_cases_not_the_model(repo, tmp_path):
+    shutil.copy(WALLET / "changes" / "c2-history-endpoint" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    state = _prepare(tmp_path / "out")
+    assert "operation:GET /transactions" in state["unreached"]
+    comment = (tmp_path / "out" / "comment.md").read_text()
+    assert "no existing scenario calls it" in comment and "names no operation" not in comment
+
+
+def test_unreached_groups_say_why_each_is_unreached():
+    line = pr.unreached(["operation:GET /x", "config_key:fee", "rule:r1"], model=False)
+    assert line == ("`operation:GET /x` — no existing scenario calls it; new cases (label `impact:delta`) can · "
+                    "`config_key:fee`, `rule:r1` — a setting or rule names no operation until the model links it")
+    assert pr.unreached(["config_key:fee"], model=True) == "`config_key:fee`"
+
+
 def test_the_pr_text_alone_is_a_change_only_for_the_model(repo, tmp_path):
     assert pr.change_folder("HEAD", "examples/wallet-api", "t", "Self transfers are refused.", tmp_path) is None
     folder = pr.change_folder("HEAD", "examples/wallet-api", "t", "Self transfers are refused.", tmp_path,

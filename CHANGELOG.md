@@ -145,6 +145,9 @@ All notable changes to ECVT are documented here. Format based on
   plans a repeated parameter or header that cannot be sent.
 
 ### Fixed
+- The PR impact comment says why each unreached element is unreached: an operation or
+  field no existing scenario calls needs new cases (`impact:delta`); only a setting or a
+  rule waits for the model to link it. A new endpoint was explained as the latter.
 - A quote copied with the diff's `-` / `+` line markers is checked as the document's
   words (`ecvt.rule_changes.unmark`), in rule reading, the impact mapper and the router's
   check; M7-B's 4 failed ingestions of c7 / c8 were all such quotes. The check's
