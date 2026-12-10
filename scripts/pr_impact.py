@@ -194,6 +194,22 @@ ORDER = ("newly_failing", "verdict_changed", "observation_changed", "newly_passi
          "only_before", "only_after")  # how a07's classes are listed: what needs a look first
 
 
+def unreached(elements: list[str], model: bool) -> str:
+    """Changed elements no scenario reaches, each group with why: a setting or rule is
+    tied to no operation until the model links it; an operation or a field simply has
+    no existing scenario on it, so only new cases (the delta) can cover it."""
+    unlinked = [u for u in elements if u.startswith(("config_key:", "rule:"))]
+    untested = [u for u in elements if u not in unlinked]
+    parts = []
+    if untested:
+        parts.append(", ".join(f"`{u}`" for u in untested) + " — no existing scenario calls it; "
+                     "new cases (label `impact:delta`) can")
+    if unlinked:
+        parts.append(", ".join(f"`{u}`" for u in unlinked)
+                     + ("" if model else " — a setting or rule names no operation until the model links it"))
+    return " · ".join(parts)
+
+
 def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]] | None,
            classes: dict[str, str] | None = None) -> str:  # fmt: skip
     """The PR comment, in Markdown. No PR text is echoed back. With `classes` (a07's
@@ -212,8 +228,7 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
     lines += ["| invalidated | rerun | ambiguous | untouched |", "|---|---|---|---|",
               f"| {counts['invalidated']} | {counts['rerun']} | {counts['ambiguous']} | {counts['untouched']} |", ""]  # fmt: skip
     if state.get("unreached"):
-        why = "" if state.get("model") else " — a setting or rule names no operation until the model links it"
-        lines += [f"**Reached by no scenario:** {', '.join(f'`{u}`' for u in state['unreached'])}{why}", ""]
+        lines += [f"**Reached by no scenario:** {unreached(state['unreached'], bool(state.get('model')))}", ""]
     classes = classes or {}
     newly = sorted(s for s, c in classes.items() if c == "newly_failing")
     if newly:
