@@ -33,9 +33,19 @@ A single service may also be given as top-level `contract`, `code`, `scenarios`.
   python scripts/private_replay.py MANIFEST              # $0: the walk, no model
   python scripts/private_replay.py MANIFEST --model --runs 3 --rates rates.json   # paid
   python scripts/private_replay.py MANIFEST --model --hybrid --runs 10                # paid, M7-T1b
+  python scripts/private_replay.py MANIFEST --knowledge REPLAY --rates k.json         # $0, M7-T2
 
 Selection is `invalidated` + `rerun`, as in the change benchmark. Results go to
 `--out` (default: `replay/` beside the manifest), never inside this repository.
+
+`--knowledge REPLAY` is a09 time-ordered (ADR 0044), over the answers of an earlier
+`--model` run kept in REPLAY (its `run-N/<change>/impact.json`). The changes are sorted
+by commit date; the older half (rounded up) is train, the rest test. A test change
+learns only from train changes made before it, and from their fix commits dated before
+it: the scenarios those fixes reach are what "changed", the truth is never read. The
+hints are applied to the test changes' model answers, paired with the same answers
+unhinted. Only `KNOWLEDGE_KEYS` leave the private side (gate G7-2c,
+`ECVT_PRIVATE_KNOWLEDGE`).
 """
 
 from __future__ import annotations
@@ -56,6 +66,7 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
 RATE_KEYS = ("n_changes", "runs", "selected_precision", "selected_recall", "catch_rate", "cost_usd")
+KNOWLEDGE_KEYS = ("n_train", "n_test", "runs", "off", "on", "hint_precision", "cost_usd")
 SELECTED = ("invalidated", "rerun")
 
 
@@ -160,31 +171,180 @@ def rates(
     return out
 
 
+def fix_walk(m: dict[str, Any], change: dict[str, Any], fixes: list[str], tmp: Path,
+             graph: Any = None) -> tuple[list[str], list[str]]:  # fmt: skip
+    """The methods `fixes` changed, and the scenarios a walk from them reaches in the
+    graph just after the change (`graph`, built when not given)."""
+    from ecvt.code_changes import changed_methods
+
+    code = m["services"][change["service"]]["code"]
+    graph = graph if graph is not None else graph_at(m, change["service"], change["commit"], tmp)
+    fixed: list[str] = []
+    for fix in fixes:
+        items, _ = changed_methods(m["repo"], fix, code)
+        fixed += [i.element for i in items]
+    starts = sorted({e for e in fixed if e in graph.nodes})
+    reached = graph.dependents(starts)
+    return sorted(set(fixed)), sorted(n.split(":", 1)[1] for n in reached if n.startswith("scenario:"))
+
+
 def suggest(m: dict[str, Any], tmp: Path) -> dict[str, Any]:
     """Per change: the methods its fix commits changed, and the scenarios a walk from
     them reaches, in the graph just after the change. A suggestion to label from, not
     a truth: confirm or correct every scenario."""
-    from ecvt.code_changes import changed_methods, git
+    from ecvt.code_changes import git
 
     out: dict[str, Any] = {}
     for change in m["changes"]:
-        code = m["services"][change["service"]]["code"]
-        graph = graph_at(m, change["service"], change["commit"], tmp)
-        fixed, notes = [], []
-        for fix in change.get("fixes") or []:
-            items, _ = changed_methods(m["repo"], fix, code)
-            fixed += [i.element for i in items]
-            notes.append(f"{fix[:8]} {git(m['repo'], 'log', '-1', '--format=%s', fix).strip()}")
-        starts = sorted({e for e in fixed if e in graph.nodes})
-        reached = graph.dependents(starts)
+        fixes = change.get("fixes") or []
+        fixed, reached = fix_walk(m, change, fixes, tmp)
+        notes = [f"{fix[:8]} {git(m['repo'], 'log', '-1', '--format=%s', fix).strip()}" for fix in fixes]
         out[change["id"]] = {
             "service": change["service"],
             "commit": change["commit"],
             "fixes": notes,
-            "fix_methods": sorted(set(fixed)),
-            "suggested": sorted(n.split(":", 1)[1] for n in reached if n.startswith("scenario:")),
+            "fix_methods": fixed,
+            "suggested": reached,
         }
     return out
+
+
+# ------------------------------------------------------------------ knowledge (ADR 0044)
+
+
+def commit_time(repo: Path, rev: str) -> int:
+    """The commit's date (committer, Unix seconds)."""
+    out = subprocess.run(["git", "-C", str(repo), "log", "-1", "--format=%ct", rev],
+                         capture_output=True, text=True, check=True).stdout  # fmt: skip
+    return int(out.strip())
+
+
+def time_split(m: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """Changes by commit date: the older half (rounded up) is train, the rest test."""
+    ordered = sorted(m["changes"], key=lambda c: (commit_time(m["repo"], c["commit"]), c["id"]))
+    n_train = (len(ordered) + 1) // 2
+    return ordered[:n_train], ordered[n_train:]
+
+
+def without_truth(change: dict[str, Any]) -> dict[str, Any]:
+    """What Knowledge may see of a change: everything but its labels."""
+    return {k: v for k, v in change.items() if k != "truth"}
+
+
+def _expectations(m: dict[str, Any], service: str) -> dict[str, str]:
+    from agents.a09_knowledge.agent import expectation
+    from ecvt.schema import read_scenarios_jsonl
+
+    return {s.id: expectation(s.expectation.expected_status)
+            for s in read_scenarios_jsonl(m["services"][service]["scenarios"])}  # fmt: skip
+
+
+def learn_before(m: dict[str, Any], train: list[dict[str, Any]], at: int, run_dir: Path, tmp: Path,
+                 cache: dict[Any, Any]) -> Any:  # fmt: skip
+    """What a09 knows at time `at`: each train change made before it, its impact as this
+    run mapped it ("seen": the scenarios the walk reached), and the scenarios its fix
+    commits dated before `at` reach ("changed"). The truth is never read: `train` is
+    given without it."""
+    from agents.a09_knowledge.agent import Knowledge
+
+    knowledge = Knowledge()
+    for change in train:
+        assert "truth" not in change, "Knowledge never reads the truth (ADR 0044)"
+        if commit_time(m["repo"], change["commit"]) >= at:
+            continue
+        fixes = [f for f in change.get("fixes") or [] if commit_time(m["repo"], f) < at]
+        flow = run_dir / change["id"]
+        if not fixes or not ((flow / "impact.json").is_file() and (flow / "record.json").is_file()):
+            continue
+        key = (change["id"], tuple(fixes))
+        if key not in cache:
+            graph_key = ("graph", change["id"])
+            if graph_key not in cache:
+                cache[graph_key] = graph_at(m, change["service"], change["commit"], tmp)
+            cache[key] = set(fix_walk(m, change, fixes, tmp, graph=cache[graph_key])[1])
+        impact = json.loads((flow / "impact.json").read_text(encoding="utf-8"))
+        observed = {"scenarios": [{"id": e["id"], "change": "changed" if e["id"] in cache[key] else "unchanged"}
+                                  for e in impact.get("scenarios") or []]}  # fmt: skip
+        record = json.loads((flow / "record.json").read_text(encoding="utf-8"))
+        if knowledge.observe(record, impact, observed, _expectations(m, change["service"])):
+            knowledge.sources.append(change["id"])
+    return knowledge
+
+
+def _spread(values: list[float | None]) -> dict[str, float] | None:
+    got = sorted(v for v in values if v is not None)
+    if not got:
+        return None
+    mid = len(got) // 2
+    median = got[mid] if len(got) % 2 else (got[mid - 1] + got[mid]) / 2
+    return {"median": round(median, 3), "min": round(got[0], 3), "max": round(got[-1], 3)}
+
+
+def _ratio(x: int, y: int) -> float | None:
+    return round(x / y, 3) if y else None
+
+
+def knowledge_replay(m: dict[str, Any], replay_dir: Path, out: Path, tmp: Path) -> dict[str, Any]:
+    """Hints off and on over the same model answers, test changes only (ADR 0044).
+    Learning sees the changes without their truth; only the scoring reads it."""
+    from agents.a09_knowledge.agent import MIN_CHANGES, apply_hints, item_changes
+    from ecvt.impact import ImpactRecord
+
+    truth = {c["id"]: c.get("truth") for c in m["changes"]}
+    blind = {**m, "changes": [without_truth(c) for c in m["changes"]]}
+    train, test = time_split(blind)
+    runs = sorted((p for p in replay_dir.glob("run-*")
+                   if all((p / c["id"] / "impact.json").is_file() for c in test)),
+                  key=lambda p: int(p.name.split("-")[1]))  # fmt: skip
+    if not runs:
+        raise SystemExit(f"{replay_dir}: no run has every test change's impact.json; run --model first")
+    cache: dict[Any, Any] = {}
+    rows = []
+    for run_dir in runs:
+        counts = {side: {"tp": 0, "fp": 0, "fn": 0} for side in ("off", "on")}
+        right = wrong = hinted_n = 0
+        hintable: set[str] = set()
+        for change in test:
+            at = commit_time(m["repo"], change["commit"])
+            knowledge = learn_before(blind, train, at, run_dir, tmp, cache)
+            hintable |= {s for s, by in knowledge.signatures.items() if len(by) >= MIN_CHANGES}
+            flow = run_dir / change["id"]
+            impact = ImpactRecord.model_validate_json((flow / "impact.json").read_text(encoding="utf-8"))
+            off = set(selection(impact))
+            record = json.loads((flow / "record.json").read_text(encoding="utf-8"))
+            apply_hints(impact, item_changes(record), _expectations(m, change["service"]), knowledge,
+                        source=",".join(knowledge.sources))  # fmt: skip
+            on = set(selection(impact))
+            hinted = {e.id for e in impact.scenarios if e.decided_by == "hint"}
+            dest = out / run_dir.name / change["id"]
+            knowledge.write(dest / "knowledge.json")
+            impact.write(dest / "impact.json")
+            hinted_n += len(hinted)
+            want = truth[change["id"]]
+            if want is None:  # unlabelled: hinted, not scored
+                continue
+            want = set(want)
+            right, wrong = right + len(hinted & want), wrong + len(hinted - want)
+            for side, got in (("off", off), ("on", on)):
+                k = counts[side]
+                k["tp"], k["fp"], k["fn"] = k["tp"] + len(got & want), k["fp"] + len(got - want), k["fn"] + len(want - got)
+        rows.append({"counts": counts, "right": right, "wrong": wrong, "hinted": hinted_n,
+                     "hintable": len(hintable)})  # fmt: skip
+        print(f"{run_dir.name}: {hinted_n} hinted, {len(hintable)} hintable signatures")
+
+    def side(name: str) -> dict[str, Any]:
+        return {m_: _spread([_ratio(r["counts"][name]["tp"], r["counts"][name]["tp"] + r["counts"][name][x])
+                             for r in rows]) for m_, x in (("precision", "fp"), ("recall", "fn"))}  # fmt: skip
+
+    result = {
+        "n_train": len(train), "n_test": len(test), "runs": len(rows), "off": side("off"),
+        "on": {**side("on"), "hinted_per_run": _spread([float(r["hinted"]) for r in rows]),
+               "hintable": _spread([float(r["hintable"]) for r in rows])},
+        "hint_precision": _ratio(sum(r["right"] for r in rows), sum(r["right"] + r["wrong"] for r in rows)),
+        "cost_usd": 0.0,
+    }  # fmt: skip
+    assert set(result) == set(KNOWLEDGE_KEYS)
+    return result
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -199,6 +359,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--hybrid", action="store_true", help="With --model: the model only filters the walk's candidates (M7-T1b)."
     )
+    parser.add_argument(
+        "--knowledge", type=Path, metavar="REPLAY",
+        help="a09 time-ordered over the answers of a --model run kept in REPLAY ($0, ADR 0044).",
+    )
     parser.add_argument("--runs", type=int, default=1)
     parser.add_argument("--only", nargs="*", help="Change ids to replay (default: all).")
     parser.add_argument(
@@ -209,7 +373,20 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.hybrid and not args.model:
         parser.error("--hybrid filters with the model: give --model too")
+    if args.knowledge and (args.model or args.suggest):
+        parser.error("--knowledge reads an earlier --model run: give neither --model nor --suggest")
     m = load_manifest(args.manifest)
+    if args.knowledge:
+        out = outside_repo(args.out or args.manifest.parent / "knowledge")
+        rates_file = outside_repo(args.rates) if args.rates else None
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            result = knowledge_replay(m, args.knowledge.resolve(), out, Path(tmp_dir))
+        out.mkdir(parents=True, exist_ok=True)
+        (out / "knowledge-rates.json").write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+        if rates_file:
+            rates_file.write_text(json.dumps(result, indent=1) + "\n", encoding="utf-8")
+        print(json.dumps(result))
+        return 0
     out = outside_repo(args.out or args.manifest.parent / "replay")
     if args.only:
         m["changes"] = [c for c in m["changes"] if c["id"] in set(args.only)]
