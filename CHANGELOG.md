@@ -34,6 +34,12 @@ All notable changes to ECVT are documented here. Format based on
     right (hint precision 0.067); P 0.571 → 0.444, R 0.5 unchanged.
 
 ### Added
+- A narrated 90-second video, `landing/video/` (Pages: /ecvt/video/), linked from the README
+  and the case study. An illustration shows a change in a chain of steps (tests invalidated,
+  re-run, paths no test covers). Then a PR removes an endpoint, the impact comment names
+  the five tests it breaks, the Domain Map shows the path, and the measured M7 figures
+  (wallet and IKYS aggregate rates) close it. The rest is recorded from real outputs (`pr_impact.py` on c2, the published map, `docs/09-evaluation/`).
+  The case study is no longer a draft.
 - `private_replay.py --knowledge REPLAY` (M7-T2, ADR 0044, $0): a09 time-ordered over a
   model run's answers. Changes are split by commit date, and a test change learns only
   from older changes and their fix commits dated before it. The truth is never read,

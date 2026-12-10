@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ECVT in 90 seconds</title>
+<meta name="description" content="A pull request removes an endpoint: ECVT names the tests it breaks, shows the path in its domain graph, and the measured results.">
+<!-- M7-T4. The video is recorded from real outputs: the PR comment is scripts/pr_impact.py
+     run on change c2, the map is landing/map/, the figures are docs/09-evaluation/. -->
+<style>
+:root {
+  --bg: #fbfbfa; --fg: #17181c; --muted: #5d6068; --line: #e4e4e0; --card: #ffffff; --accent: #2f5bd3;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #121317; --fg: #ececef; --muted: #a2a5ad; --line: #2a2c33; --card: #191a1f; --accent: #8fa8ff; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--fg);
+       font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 28px 16px 48px; }
+header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+h1 { font-size: 24px; margin: 0; }
+a { color: var(--accent); }
+video { width: 100%; height: auto; margin-top: 18px; border: 1px solid var(--line); border-radius: 10px;
+        background: var(--card); display: block; }
+p { color: var(--muted); }
+ul { color: var(--muted); padding-left: 20px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>ECVT in 90 seconds</h1>
+    <a href="../">ECVT home →</a>
+  </header>
+  <video controls preload="metadata" poster="poster.jpg" playsinline>
+    <source src="ecvt-video.mp4" type="video/mp4">
+    Your browser cannot play this video. <a href="ecvt-video.mp4">Download it (MP4)</a>.
+  </video>
+  <p>Narrated, with the narration captioned in the picture. It opens on an illustration: a change in the
+  middle of a chain of steps, the tests it invalidates, and the paths no test covers. The rest is
+  recorded from real outputs:</p>
+  <ul>
+    <li>the pull request comment is <code>scripts/pr_impact.py</code> run on the wallet's change c2 (walk, $0);</li>
+    <li>the graph is the published <a href="../map/">Domain Map</a>;</li>
+    <li>the figures are from the <a href="https://github.com/aozan88/ecvt/tree/main/docs/09-evaluation">evaluation reports</a>,
+      the private system's as aggregate rates only; each reproducible with <code>python scripts/reproduce.py &lt;figure&gt;</code>.</li>
+  </ul>
+</div>
+</body>
+</html>
