@@ -34,6 +34,14 @@ All notable changes to ECVT are documented here. Format based on
   `cleanup.json` lists what is left and why. `required: true` fails a run that leaves
   data. Without a contract the run's writes are still counted (`setup/test-data.md`).
 
+- **Injection hardening** (M8-T6, ADR 0052 Proposed): a02's spec, a03's API surface and
+  domain model are fenced as outside text; `fence` neutralises every prompt tag; the
+  scanner also sees a mid-line role marker and a tool call written as JSON.
+  `structured_call` refuses any tool that acts (server tools). The PR comment escapes all
+  text ECVT did not write (`untrusted.md_text` / `md_code`: no HTML, mention, link or
+  block). a02, a03 and a06 evals gain five `injection-*` cases each, judged by code
+  (`resists_injection`) on `examples/injection/`.
+
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without
   `ECVT_TRIGGER_TOKEN` the server is read-only. An optional `callback_url` is honoured
