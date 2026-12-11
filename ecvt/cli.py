@@ -530,19 +530,78 @@ def write_graph(args: argparse.Namespace) -> int:
     from ecvt.settings import ownership_map
 
     try:
-        spec = _spec_path(args.target)
-        target_dir = spec.parent
-        config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
         owners = args.ownership or ownership_map()
-        graph = build_graph(target_dir.name, spec=spec, config=config, scenarios=args.scenarios,
-                            schema=args.schema, docs=args.docs, integration_docs=args.integration_docs,
-                            ownership=owners, root=Path.cwd())  # fmt: skip
+        if args.sources:
+            inputs = _graph_inputs_from_sources(args)
+        else:
+            spec = _spec_path(args.target)
+            target_dir = spec.parent
+            config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
+            inputs = {"target": target_dir.name, "spec": spec, "config": config, "schema": args.schema,
+                      "docs": args.docs, "integration_docs": args.integration_docs}  # fmt: skip
+        target = inputs.pop("target")
+        graph = build_graph(target, **inputs, scenarios=args.scenarios, ownership=owners, root=Path.cwd())
         out = graph.write(args.out)
     except (StageError, GraphError, OSError, ValueError) as exc:
         print(f"Could not build the graph: {exc}", file=sys.stderr)
         return 1
     counts = ", ".join(f"{k}={v}" for k, v in graph.counts().items())
     print(f"{out}: {counts}; edges={len(graph.edges)}")
+    return 0
+
+
+def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
+    """`ecvt graph --sources ecvt.yaml`: the graph's inputs are read from the access layer
+    (ADR 0045), not from flags. One repo source with a contract; db sources' schema files;
+    docs sources by kind. URL sources are not fetched here (they are listed and skipped)."""
+    from ecvt import sources
+
+    if args.target != "examples/wallet-api" or args.config or args.schema or args.docs or args.integration_docs:
+        raise ValueError("--sources replaces --target, --config, --schema, --docs and --integration-docs")
+    project = sources.load(args.sources)
+    repos = [s for s in project.of_type("repo") if s.contract]
+    if len(repos) != 1:
+        raise ValueError(f"{project.file}: the graph needs exactly one repo source with a `contract`; found {len(repos)}")
+    repo = repos[0]
+    if repo.path is None:
+        raise ValueError(f"source {repo.id!r} is a URL; check it out and point `path` at it")
+    configs = [project.path(repo, c) for c in repo.config]
+    if len(configs) > 1:
+        raise ValueError(f"source {repo.id!r}: the graph reads one config file; found {len(configs)}")
+    schema = [str(p) for s in project.of_type("db") for p in project.schema_files(s)]
+    docs: dict[str, list[str]] = {"decision": [], "integration": []}
+    for source in project.of_type("docs"):
+        if source.path is None:
+            print(f"skipped source {source.id!r}: URL documents are not fetched yet", file=sys.stderr)
+            continue
+        docs[source.kind] += [str(p) for p in project.doc_files(source)]
+    return {"target": project.name, "spec": project.path(repo, repo.contract),
+            "config": configs[0] if configs else None, "schema": schema or None,
+            "docs": docs["decision"] or None, "integration_docs": docs["integration"] or None}  # fmt: skip
+
+
+def list_sources(args: argparse.Namespace) -> int:
+    """`ecvt sources`: what the access layer may read, with env var names and whether each
+    is set. Never a value (ADR 0045)."""
+    from ecvt import sources
+
+    try:
+        project = sources.load(args.path)
+    except sources.SourcesError as exc:
+        print(f"Cannot use the config: {exc}", file=sys.stderr)
+        return 1
+    rows = project.describe()
+    if args.json:
+        print(json.dumps({"project": project.name, "sources": rows}, indent=2))
+        return 0
+    print(f"{project.file} · project {project.name} · {len(rows)} source(s)")
+    for row in rows:
+        extra = [f"env {row['environment']}", f"auth {row['auth']}"] if row["type"] == "target" else []
+        extra += [f"rows {'on' if row['rows'] else 'off'}"] if row["type"] == "db" else []
+        print(f"  {row['id']:<16} {row['type']:<12} {row['location']} · send_to_model {row['send_to_model']}"
+              + "".join(f" · {e}" for e in extra) + (f" · owner {row['owner']}" if row["owner"] else ""))  # fmt: skip
+        for field, cred in row["credentials"].items():
+            print(f"      {field}: ${cred['env']} ({'set' if cred['set'] else 'NOT SET'})")
     return 0
 
 
@@ -855,7 +914,12 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--docs", nargs="+", help="Decision records (Markdown): sections and what they name.")
     graph.add_argument("--integration-docs", nargs="+", help="Integration documents, read the same way.")
     graph.add_argument("--ownership", help="Ownership map (YAML; default: ownership.map in the settings, ADR 0042).")
+    graph.add_argument("--sources", help="Read the inputs from an ecvt.yaml access layer instead (ADR 0045).")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
+
+    srcs = sub.add_parser("sources", help="List what ecvt.yaml lets ECVT read; env names, never values (ADR 0045).")
+    srcs.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")
+    srcs.add_argument("--json", action="store_true", help="Machine-readable output.")
 
     change = sub.add_parser(
         "change", help="Diff a change folder into a typed change record (ADR 0027, 0033)."
@@ -1042,6 +1106,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "graph":
         return write_graph(args)
+
+    if args.command == "sources":
+        return list_sources(args)
 
     if args.command == "change":
         return write_change(args)

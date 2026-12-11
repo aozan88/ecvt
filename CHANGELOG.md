@@ -5,6 +5,14 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Added
+- **Access layer** (M8-T1, ADR 0045 Proposed): `ecvt.yaml` `sources:` lists every input ECVT
+  may read — `repo`, `docs`, `db` (schema only; rows off), `integration`, `target`
+  (environment, API key / OAuth2 client credentials / role users). Credentials are env var
+  names only; a secret-shaped value anywhere in the file is refused by field, never echoed.
+  `ecvt sources` lists them; `ecvt graph --sources` builds the graph from them
+  (`setup/ecvt-yaml.md`, `examples/wallet-api/ecvt.yaml`).
+
 ### Docs
 - Etap 3 kickoff (M8-T0): `ROADMAP.md` now runs v2.0.0 → v3.0.0-beta.1 → v3.0.0 (M8–M11, Beta, K, M12,
   cut order); Etap 2's detail moved to `docs/10-roadmap/etap2.md`. New layers around the
