@@ -50,6 +50,10 @@ class RunnerConfig:
     max_parallel: int = 20
     """Ceiling on in-flight requests, so a stress scenario cannot exhaust sockets."""
 
+    safety: Any = None
+    """`ecvt.run_safety.RunSafety` (M8-T4): environment, host allowlist, rate limit, kill
+    switch. None: no checks (tests, the in-process eval adapters)."""
+
 
 class _PlaceholderError(ValueError):
     """An unbound {name} — surfaced as a StepResult, never raised to callers."""
@@ -99,9 +103,7 @@ def _extract(payload: Any, dotted: str) -> Any:
     return current
 
 
-async def _send_once(
-    client: httpx.AsyncClient, step: HttpStep, path: str, body: Any, query: Any
-) -> httpx.Response:
+def _build(client: httpx.AsyncClient, step: HttpStep, path: str, body: Any, query: Any) -> httpx.Request:
     kwargs: dict[str, Any] = {}
     if query:
         kwargs["params"] = query
@@ -109,7 +111,7 @@ async def _send_once(
         kwargs["headers"] = step.headers
     if body is not None and step.method is not HttpMethod.GET:
         kwargs["json"] = body
-    return await client.request(step.method.value, path, **kwargs)
+    return client.build_request(step.method.value, path, **kwargs)
 
 
 async def run_step(
@@ -138,10 +140,28 @@ async def run_step(
     last_error: Exception | None = None
     used_attempts = 0
 
+    try:
+        request = _build(client, step, path, body, query)
+    except Exception as exc:  # noqa: BLE001 — a URL httpx cannot build is this step's problem only
+        return base.model_copy(update={"outcome": StepOutcome.ERROR, "error_type": ErrorType.TRANSPORT,
+                                       "error": f"{type(exc).__name__}: {exc}"})  # fmt: skip
+    safety = config.safety
+    if safety is not None:
+        from ecvt.run_safety import RunRefused, RunStopped
+
+        try:
+            safety.check(request.method, str(request.url))
+        except (RunRefused, RunStopped) as exc:
+            kind = ErrorType.STOPPED if isinstance(exc, RunStopped) else ErrorType.REFUSED
+            return base.model_copy(update={"url": str(request.url), "outcome": StepOutcome.ERROR,
+                                           "error": str(exc), "error_type": kind})  # fmt: skip
+
     for attempt in range(1, config.max_transport_retries + 2):
         used_attempts = attempt
         try:
-            response = await _send_once(client, step, path, body, query)
+            if safety is not None:
+                await safety.throttle()
+            response = await client.send(request)
         except httpx.TimeoutException as exc:
             last_error, error_type = exc, ErrorType.TIMEOUT
         except httpx.ConnectError as exc:
@@ -303,9 +323,18 @@ async def run_scenarios(
     scenario comes from its own `concurrency`.
     """
     if client is not None:
-        return [await run_scenario(s, client, config) for s in scenarios]
+        return [await _run_or_skip(s, client, config) for s in scenarios]
 
     async with httpx.AsyncClient(
         base_url=config.base_url, timeout=config.timeout_s
     ) as owned:
-        return [await run_scenario(s, owned, config) for s in scenarios]
+        return [await _run_or_skip(s, owned, config) for s in scenarios]
+
+
+async def _run_or_skip(scenario: Scenario, client: httpx.AsyncClient, config: RunnerConfig) -> ExecutionRecord:
+    """With the kill switch on, a scenario is recorded as stopped and not started (M8-T4)."""
+    if config.safety is not None and config.safety.stopped():
+        return ExecutionRecord(scenario_id=scenario.id, category=scenario.category.value,
+                               base_url=config.base_url, outcome=RunOutcome.STOPPED,
+                               note=f"not run: kill switch on ({config.safety.kill_file})")  # fmt: skip
+    return await run_scenario(scenario, client, config)

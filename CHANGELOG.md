@@ -23,6 +23,16 @@ All notable changes to ECVT are documented here. Format based on
   kimlik no, IBAN, card, IPv4) first. `egress.jsonl` logs bytes, sha256, sources and
   redaction counts, never text. Credentials are masked in `executions.jsonl` and every
   report.
+- **Run safety** (M8-T4): every request `ecvt run` sends is checked first. `prod`
+  (from the target in `ecvt.yaml`) sends only GET / HEAD / OPTIONS; `--allow-prod-writes
+  "<reason>"` lifts it and is written to `audit.jsonl`. `--base-url` must be the target's
+  host or in its `allowed_hosts`; a rate limit (dev none, staging 20/s, prod 5/s) and a
+  kill file (`<out-dir>/STOP`) stop a run without losing what it observed.
+
+### Changed
+- **`POST /runs` always needs a token** (M8-T4), loopback too: without
+  `ECVT_TRIGGER_TOKEN` the server is read-only. An optional `callback_url` is honoured
+  only for loopback or `ECVT_CALLBACK_HOSTS`, and its redirects are not followed.
 
 ### Docs
 - Etap 3 kickoff (M8-T0): `ROADMAP.md` now runs v2.0.0 → v3.0.0-beta.1 → v3.0.0 (M8–M11, Beta, K, M12,

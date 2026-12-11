@@ -29,6 +29,7 @@ class RestApiPlugin(Plugin):
             base_url=self.context.base_url,
             timeout_s=self.context.timeout_s,
             max_parallel=self.context.max_parallel,
+            safety=self.context.safety,
         )
         return await run_scenarios(scenarios, config)
 

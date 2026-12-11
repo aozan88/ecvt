@@ -115,3 +115,18 @@ call, model, attempt, bytes, sha256, source ids, policy, redaction counts — ne
 
 Auth headers, tokens, keys and URL secrets are masked in everything ECVT writes:
 `executions.jsonl` and the reports (`.md`, `.html`, `impact-report.json`).
+
+## Run safety (M8-T4)
+
+`ecvt run` checks every request before it leaves:
+
+| Check | Source | Default |
+|---|---|---|
+| environment | target `environment`, or `--environment` (cannot loosen `prod`) | dev |
+| methods | `prod`: GET / HEAD / OPTIONS only; `--allow-prod-writes "<reason>"` lifts it and writes the reason to `<out-dir>/audit.jsonl` | any outside prod |
+| hosts | `--base-url` must be the target's host or in its `allowed_hosts`; loopback names count as one | the base URL's host |
+| rate | target `rate_limit_per_s`, or `--rate-limit` | dev none · staging 20/s · prod 5/s |
+| kill switch | `--kill-file`, `ECVT_KILL_FILE` | `<out-dir>/STOP` |
+
+While the kill file exists, nothing is sent and the remaining scenarios are recorded
+as `stopped`. A refused request is recorded with `error_type: refused`.

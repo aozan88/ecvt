@@ -58,6 +58,8 @@ class PluginContext:
     timeout_s: float = 10.0
     max_parallel: int = 20
     options: dict[str, str] = field(default_factory=dict)
+    safety: Any = None
+    """`ecvt.run_safety.RunSafety` (M8-T4): a plugin that sends requests checks each one."""
 
 
 @dataclass(frozen=True)

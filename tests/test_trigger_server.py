@@ -86,7 +86,8 @@ def _idle(url, timeout=5.0):
 
 def test_health(server):
     url, _, _ = server
-    assert _call(f"{url}/health") == (200, {"status": "ok", "busy": False, "auth": True, "runs": True})
+    assert _call(f"{url}/health") == (200, {"status": "ok", "busy": False, "auth": True, "runs": True,
+                                       "runs_off": None})
 
 
 def test_a_valid_request_runs_once_with_parsed_fields(server):

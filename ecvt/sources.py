@@ -225,6 +225,8 @@ class TargetSource(_Source):
     base_url_env: str | None = None
     environment: Literal["dev", "staging", "prod"]  # no default: prod must be said (M8-T4)
     auth: Auth = Field(default_factory=lambda: NoAuth(type="none"))
+    allowed_hosts: list[str] = Field(default_factory=list)  # besides the base URL's own host (M8-T4)
+    rate_limit_per_s: float | None = Field(default=None, gt=0)  # default by environment (M8-T4)
 
     check_env = field_validator("base_url_env")(lambda cls, v: _env_name(v))
 
