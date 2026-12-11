@@ -100,6 +100,19 @@ class Progress:
         os.replace(tmp, self.path)
 
 
+def _run_safety(args: argparse.Namespace, out_dir: Path) -> Any:
+    """M8-T4: environment, host allowlist, rate limit and kill switch of this run."""
+    from ecvt import run_safety
+
+    safety = run_safety.build(
+        base_url=args.base_url, target_dir=args.target, environment=args.environment,
+        rate_per_s=args.rate_limit, kill_file=args.kill_file, allow_prod_writes=args.allow_prod_writes,
+        out_dir=out_dir,
+    )  # fmt: skip
+    print(f"run safety — {safety.describe()}", flush=True)
+    return run_safety.activate(safety)
+
+
 def run_chain(args: argparse.Namespace) -> int:
     with tracing.span("ecvt run", {"ecvt.via": "chain", "ecvt.target": args.target,
                                    "ecvt.plugin": args.plugin}) as root:  # fmt: skip
@@ -109,10 +122,11 @@ def run_chain(args: argparse.Namespace) -> int:
 def _run_chain(args: argparse.Namespace, root: Any) -> int:
     # Resolved before anything is spent: an unknown or unimplemented plugin
     # must fail here, not after a paid scenario-generation call.
-    plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout))
     out_dir = Path(args.out_dir)
     if args.timestamped:
         out_dir = out_dir / "runs" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    safety = _run_safety(args, out_dir)
+    plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout, safety=safety))
     out_dir.mkdir(parents=True, exist_ok=True)
     root.set_attrs({"ecvt.run_dir": str(out_dir)})
 
@@ -376,7 +390,8 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
 
     # Same fail-fast as run_chain: the Manager would otherwise spend a02 and a03
     # before its execution stage found the plugin unusable.
-    load_plugin(args.plugin, PluginContext(base_url=args.base_url))
+    safety = _run_safety(args, Path(args.out_dir))
+    load_plugin(args.plugin, PluginContext(base_url=args.base_url, safety=safety))
     os.environ["ECVT_BASE_URL"] = args.base_url
     os.environ["ECVT_SUBAGENT_MODEL"] = args.model
     runs_dir = Path(args.out_dir) / "runs"
@@ -1048,6 +1063,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Where the target is running.")
     run.add_argument("--out-dir", default="artifacts", help="Where to write the three files.")
+    run.add_argument("--environment", choices=("dev", "staging", "prod"),
+                     help="Default: the target source's environment in <target>/ecvt.yaml, else dev. "
+                     "prod sends only GET / HEAD / OPTIONS (M8-T4).")  # fmt: skip
+    run.add_argument("--allow-prod-writes", metavar="REASON",
+                     help="Let a prod run write; the reason goes to the run's audit.jsonl.")  # fmt: skip
+    run.add_argument("--rate-limit", type=float, metavar="PER_S",
+                     help="Requests per second (default: ecvt.yaml, else dev none, staging 20, prod 5).")  # fmt: skip
+    run.add_argument("--kill-file", help="While this file exists nothing is sent "
+                     "(default: $ECVT_KILL_FILE, else <out-dir>/STOP).")  # fmt: skip
     run.add_argument(
         "--timestamped",
         action="store_true",

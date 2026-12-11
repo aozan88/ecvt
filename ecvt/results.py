@@ -37,6 +37,12 @@ class ErrorType(str, Enum):
     CAPTURE = "capture"
     """A `save` path was absent from the response."""
 
+    REFUSED = "refused"
+    """Run safety refused the request: a write in prod, or a host off the allowlist (M8-T4)."""
+
+    STOPPED = "stopped"
+    """The kill switch was on; the request was not sent (M8-T4)."""
+
 
 class StepResult(BaseModel):
     """One HTTP call's outcome."""
@@ -98,6 +104,9 @@ class RunOutcome(str, Enum):
 
     ACTION_ERROR = "action_error"
     """Setup succeeded but no action attempt reached the target."""
+
+    STOPPED = "stopped"
+    """Not run: the kill switch was on before the scenario started (M8-T4)."""
 
 
 class ExecutionRecord(BaseModel):
