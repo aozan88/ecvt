@@ -8,6 +8,10 @@
 >
 > **v2 (M5–M7):** change flow, domain graph, PR workflow and selection are drawn in
 > [`diagrams/`](diagrams/README.md); this text predates them.
+>
+> **Etap 3 (M8–M12):** the access layer, security / audit, watcher → change record,
+> Agent Console and federation v0 sit around this pipeline without changing it:
+> [`etap3-layers.md`](etap3-layers.md).
 
 ## 1. System context
 

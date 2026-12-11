@@ -7,5 +7,6 @@ Create a new Architecture Decision Record:
 3. Draft the file `docs/11-decisions/NNNN-<kebab-title>.md` using the ADR
    format in `docs/conventions.md` (Status/Date/Context/Decision/
    Consequences/Alternatives Considered).
-4. Keep it to max 1 page. Set Status = Accepted and Date = today.
+4. Keep it to max 1 page. Set Status = Proposed and Date = today; the owner accepts it.
 5. Do NOT modify existing Accepted ADRs.
+6. Add the row to `docs/11-decisions/README.md` (number · title · status).

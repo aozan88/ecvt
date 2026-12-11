@@ -1,12 +1,10 @@
 # ECVT — Project Root Instructions
 
-> DRAFT — bu taslaktır. Tam versiyona sonra çekilecek (bkz. ADR 0003).
-
 You are working in the ECVT (Edge Case Validation Toolkit) repository —
 an AI Quality Engineering Platform built with Claude Agent SDK + n8n.
 
 ## Project Status
-- Plan: Project 00 (Claude Docs, repodan okunmaz). Durum: `ROADMAP.md`.
+- Plan: Master Plan v8 (Project 00 / Drive; `ROADMAP.md` is the status source).
 - Architecture reference: Mapping v3. Etap 1 export: `docs/10-roadmap/README.md`.
 - Build order (v7): Scenario → Execution → Evaluation (M1), then Domain
   Intelligence + Manager (M2). Runtime pipeline order (rule 4) is unchanged.
@@ -48,8 +46,8 @@ underscores only — no leading digit, no hyphens):
 `a08_reporting`, `a09_knowledge`.
 
 ## Key References
-- Plan: Project 00 (Claude Docs, repodan okunmaz). Mapping v3 is the
-  architecture reference; Master Plan v6.2 is archive only.
+- Plan: Master Plan v8 (Project 00 / Drive; `ROADMAP.md` is the status source).
+  Mapping v3 is the architecture reference; Master Plan v6.2 is archive only.
 - `.docx` files are gitignored; local copies in `docs/12-research/` are optional.
 - Roadmap / milestone status: `ROADMAP.md` — each PR ticks its box and adds its link
 - Conventions: `docs/conventions.md`

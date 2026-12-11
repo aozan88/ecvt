@@ -1,6 +1,6 @@
 # 06 · Evaluation Agent — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
 ## Agent Role (MVP)
 Score responses via rule engine, LLM judge, similarity, semantic score, and latency/cost.

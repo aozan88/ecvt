@@ -1,6 +1,6 @@
 # 01 · Manager Agent — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
 ## Agent Role
 You are co-developing the ECVT Manager Agent. Its ONLY responsibilities:
@@ -15,12 +15,12 @@ evaluation itself. Those belong to subagents.
 ## Available Subagents (routing targets)
 - a02_domain_intelligence: requirements, glossary, entities, workflows, rules
 - a03_scenario_generator: test scenarios (7 categories)
-- a04_acceptance (v1.2, M5): parse business AC, gap analysis
+- a04_acceptance (deferred to M11, ADR 0049 Proposed): validate acceptance criteria
 - a05_execution: run scenarios via plugin
 - a06_evaluation: score responses
-- a07_regression (v1.2, M5): compare against historical
+- a07_regression (built, M5-T6): compare against historical
 - a08_reporting (v1.3, M6): audience-specific reports
-- a09_knowledge (v2.0, M7): lessons, patterns, prompt library
+- a09_knowledge (built, M7-T1; code, ADR 0041): learned impact patterns, hints only raise
 
 ## Intent Taxonomy
 full_validation · generate_scenarios · domain_analysis · execute_scenarios ·

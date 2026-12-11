@@ -1,0 +1,202 @@
+# Gate G8 — M8 Connect to a real project → v2.1.0 (ROADMAP.md, Master Plan v8 § 4)
+# Run: python scripts/gate_check.py M8 --format plain -v      (one check: --only G8-14)
+#
+# Written at M8-T0 (#PRNUM), before the code: most checks FAIL until their task lands.
+# Each task PR may fix a test file name or path below; it may not drop a check or loosen
+# what it asserts without a line in ROADMAP. No tag until every other check PASSes
+# (`--pre-tag`); after it, a full run (gates/README.md). All checks are $0 and offline,
+# except G8-12a / G8-13f (GitHub through `gh api`) and G8-12b (the report, which the
+# paid measurement session writes). A private second repo contributes only aggregate
+# rates (ADR 0032, 0038).
+gate: G8
+milestone: M8
+checks:
+  # --- G8 item 1: every M8 task box ticked in ROADMAP
+  - id: G8-0
+    desc: "ROADMAP: M8-T0 … M8-T13 all ticked"
+    cmd: |
+      open=$(grep -c '^- \[ \] M8-T' ROADMAP.md)
+      done=$(grep -c '^- \[x\] M8-T' ROADMAP.md)
+      [ "$open" -eq 0 ] && [ "$done" -ge 14 ] && echo "M8 TASKS DONE $done"
+    expect_stdout: M8 TASKS DONE
+
+  # --- T1 / T2: access layer, init, doctor
+  - id: G8-1
+    desc: "sources: config, init and doctor tests; doctor stops on DB write permission; no credential value in config"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_sources.py tests/test_doctor.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T3: egress + redaction; --no-model sends nothing
+  - id: G8-2
+    desc: "egress.jsonl, KVKK / GDPR redaction, and --no-model makes zero provider calls (tested)"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_egress.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T4: run safety and server auth
+  - id: G8-3
+    desc: "prod allows only GET / HEAD / OPTIONS (POST refused), host allowlist, rate limit, kill switch; POST /runs needs a token, callback host allowlist"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_run_safety.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T5: test-data lifecycle
+  - id: G8-4
+    desc: setup / teardown contract, name prefix, end-of-run cleanup verified
+    timeout: 300
+    cmd: python -m pytest -q tests/test_test_data.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T6: injection hardening
+  - id: G8-5
+    desc: "a02, a03 and a06 evals each hold >= 5 injection cases (category injection-*), and the untrusted / PR-escape tests pass"
+    timeout: 300
+    cmd: |
+      python - <<'PY'
+      import json
+      for a in ("a02_domain_intelligence", "a03_scenario_generator", "a06_evaluation"):
+          rows = [json.loads(l) for l in open(f"agents/{a}/eval_dataset.jsonl") if l.strip()]
+          n = sum(str(r.get("category", "")).startswith("injection") for r in rows)
+          assert n >= 5, f"{a}: {n} injection cases"
+      print("INJECTION CASES OK")
+      PY
+      python -m pytest -q tests/test_untrusted.py tests/test_pr_impact.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T7: audit
+  - id: G8-6
+    desc: "append-only audit.jsonl with a hash chain; `ecvt audit show | export` works and verifies the chain; retention"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_audit.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T8: existing-test adapter
+  - id: G8-7
+    desc: "pytest / xUnit / Postman → test nodes; adapter tests pass and its eval has >= 10 cases"
+    timeout: 300
+    cmd: |
+      python -m pytest -q tests/test_test_adapter.py 2>&1 | tail -1
+      n=$(grep -c . agents/a02_domain_intelligence/test_link_eval.jsonl)
+      [ "$n" -ge 10 ] && echo "ADAPTER EVAL $n"
+    expect_stdout: ADAPTER EVAL
+
+  # --- T9 / T10: flags, cron / batch, SP / view nodes; budget
+  - id: G8-8
+    desc: "feature flags and cron / batch as config sources, SP / view as graph nodes; per-project run / day max_usd turns the model off and the walk goes on"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_config_sources.py tests/test_budget.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  # --- T11: distribution and CI hygiene
+  - id: G8-9
+    desc: "action.yml composite used by impact-on-pr.yml; every external action SHA-pinned; workflows declare permissions; SBOM + license scan; DCO in CONTRIBUTING and checked"
+    cmd: |
+      test -f action.yml
+      grep -q 'uses: \./' .github/workflows/impact-on-pr.yml
+      for f in .github/workflows/*.yml; do grep -q '^permissions:' "$f" || { echo "no permissions: $f"; exit 1; }; done
+      if grep -hE '^\s*-?\s*uses: [^.]' .github/workflows/*.yml action.yml | grep -vE '@[0-9a-f]{40}'; then exit 1; fi
+      grep -rqi 'sbom' .github/workflows/
+      grep -qi 'Signed-off-by' CONTRIBUTING.md
+      grep -rqi 'dco' .github/workflows/
+      echo "DISTRIBUTION OK"
+    expect_stdout: DISTRIBUTION OK
+
+  # --- T12: second real repo + public fixture CI
+  - id: G8-12a
+    desc: "the public fixture CI (install + init + walk, no secret) has passed in <= 10 min"
+    cmd: |
+      s=$(gh api "repos/aozan88/ecvt/actions/workflows/fixture.yml/runs?status=success&per_page=1" \
+        --jq '.workflow_runs[0] | ((.updated_at | fromdate) - (.run_started_at | fromdate))')
+      [ -n "$s" ] && [ "$s" -le 600 ] && echo "FIXTURE CI ${s}s"
+    expect_stdout: FIXTURE CI
+
+  - id: G8-12b
+    desc: "the real-repo report: >= 5 changes, n = 10, min / median / max, truth method by ADR, aggregate rates only; nothing pending"
+    cmd: |
+      f=docs/09-evaluation/real-repo.md
+      test -f $f
+      grep -qi "n = 10" $f
+      grep -qi "median" $f
+      grep -qE "ADR 0[0-9]{3}" $f
+      if grep -qi "pending" $f; then exit 1; fi
+      echo "REAL REPO REPORTED"
+    expect_stdout: REAL REPO REPORTED
+
+  # --- T13: debts
+  - id: G8-13a
+    desc: "a08 numbers() reads 1.5 as 1.5, not 15 (test); a05 runs through plugin.execute() with a plugin contract test"
+    timeout: 300
+    cmd: python -m pytest -q tests/test_impact_report.py tests/test_plugin_contract.py 2>&1 | tail -1
+    expect_stdout: passed
+
+  - id: G8-13b
+    desc: a06 eval holds >= 2 negative cases
+    cmd: |
+      python -c "
+      import json
+      rows = [json.loads(l) for l in open('agents/a06_evaluation/eval_dataset.jsonl') if l.strip()]
+      n = sum(str(r.get('category', '')).startswith('negative') for r in rows)
+      assert n >= 2, n
+      print(f'A06 NEGATIVE {n}')
+      "
+    expect_stdout: A06 NEGATIVE
+
+  - id: G8-13c
+    desc: "a03's spec states its eval without the judge fallback: >= 80 %, or the limit (then also in README limitations)"
+    cmd: |
+      grep -qi "without the judge fallback" docs/03-agents/scenario-generator.md && echo "A03 FALLBACK STATED"
+    expect_stdout: A03 FALLBACK STATED
+
+  - id: G8-13d
+    desc: "an ADR decides rules+check (proposal: remove it) and is not Proposed"
+    cmd: |
+      python -c "
+      import glob, re
+      for f in sorted(glob.glob('docs/11-decisions/0*.md')):
+          t = open(f).read()
+          if int(f.split('/')[-1][:4]) > 43 and 'rules+check' in t and not re.search(r'^[*][*]Status:[*][*] Proposed', t, re.M):
+              print('RULES+CHECK DECIDED', f)
+              break
+      "
+    expect_stdout: RULES+CHECK DECIDED
+
+  - id: G8-13f
+    desc: the v1.0.1 backfill tag exists on the remote (710ed7a)
+    cmd: gh api repos/aozan88/ecvt/git/ref/tags/v1.0.1 --jq .ref
+    expect_stdout: refs/tags/v1.0.1
+
+  # --- docs, tests, decisions
+  - id: G8-14
+    desc: no STUB left in docs/03-agents/
+    cmd: |
+      if grep -rl "STUB" docs/03-agents/*.md; then exit 1; fi
+      echo "NO STUB"
+    expect_stdout: NO STUB
+
+  - id: G8-15
+    desc: the full test suite passes and every published figure reproduces
+    timeout: 900
+    cmd: |
+      python -m pytest -q 2>&1 | tail -1
+      python scripts/reproduce.py --check | tail -1
+    expect_stdout: REPRODUCIBLE
+
+  - id: G8-16
+    desc: "no M8 ADR is still Proposed (0045, 0046, 0050 and any ADR marked for M8)"
+    cmd: |
+      if grep -l '^\*\*Status:\*\* Proposed.*M8' docs/11-decisions/0*.md; then exit 1; fi
+      echo "NO PROPOSED M8 ADR"
+    expect_stdout: NO PROPOSED M8 ADR
+
+  - id: G8-17
+    desc: no personal data, institution data or institution code in the repository
+    timeout: 120
+    cmd: python scripts/privacy_check.py
+    expect_stdout: CLEAN
+
+  # --- release
+  - id: G8-18
+    desc: tag v2.1.0 is on the remote
+    cmd: git ls-remote --tags origin refs/tags/v2.1.0
+    expect_stdout: refs/tags/v2.1.0

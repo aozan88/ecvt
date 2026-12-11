@@ -1,8 +1,8 @@
 # 04 · Acceptance Agent — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
-## Agent Role (v1.2, M5)
+## Agent Role (deferred to M11; ADR 0049 Proposed)
 Parse business acceptance criteria into testable form and run gap analysis (missing coverage).
 
 ## Scope Boundary

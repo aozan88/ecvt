@@ -1,6 +1,6 @@
 # 03 · Scenario Generator — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
 ## Agent Role (MVP)
 Produce test scenarios across 7 categories: happy path, edge/boundary, stress, security, negative, adversarial, persona-based.

@@ -1,8 +1,8 @@
 # 07 · Regression Agent — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
-## Agent Role (v1.2, M5)
+## Agent Role (built in M5-T6)
 Replay a frozen scenario set before and after a change, diff each scenario's verdict
 and observations, alarm when something newly fails, and — one optional model call —
 explain the differences in words (ADR 0017, M5-T6).
