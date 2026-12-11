@@ -66,5 +66,34 @@ ecvt graph --sources ecvt.yaml -o graph.json # the graph from the sources, no fl
 `ecvt graph --target examples/wallet-api --schema examples/wallet-api/schema.sql`.
 The flags keep working.
 
-Next: `ecvt init` writes this file and `ecvt doctor` checks it (M8-T2). Doctor stops when
-the DB user can write.
+## `ecvt init` and `ecvt doctor` (M8-T2)
+
+```bash
+ecvt init [folder] [--force]        # writes ecvt.yaml from file names; keeps an existing one
+ecvt doctor [ecvt.yaml] [--offline] [--json]
+```
+
+`init` finds an OpenAPI contract (`openapi.*` / `swagger.*`, three levels down), the
+service config beside it, DDL / Alembic migrations and `docs/adr`-style folders. It writes
+every source with `send_to_model: false` and a target with `base_url_env` and
+`environment: dev`.
+
+`doctor` prints one line per check: PASS, WARN, SKIP, FAIL or STOP.
+
+| Source | Checked |
+|---|---|
+| repo | the folder, the contract parses (paths, operations), config files exist |
+| docs | files match the glob |
+| db | schema files parse. A live DSN: connect, then read privileges from the catalog. **STOP (exit 3) if the user can insert / update / delete, run DDL or owns the database.** Postgres `pg_roles` / `has_table_privilege` / `has_schema_privilege`; MySQL `SHOW GRANTS`; SQL Server `fn_my_permissions` + `sysadmin`; SQLite a same-value write, rolled back (`?mode=ro` passes) |
+| integration | a file parses; a URL answers (401 / 403 is a warning) |
+| target | credentials set, the base URL answers, OAuth2 issues a token; `prod` is a warning |
+
+`--offline` touches no network or database. Exit codes:
+
+- 0: PASS, WARN or SKIP only;
+- 1: a FAIL;
+- 3: a STOP.
+
+Doctor never prints a DSN or credential value. Drivers are extras: `pip install
+'ecvt[db-postgres]'`, `db-mysql` or `db-mssql`. For SQL Server, give an ODBC
+connection string.

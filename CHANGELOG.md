@@ -12,6 +12,11 @@ All notable changes to ECVT are documented here. Format based on
   names only; a secret-shaped value anywhere in the file is refused by field, never echoed.
   `ecvt sources` lists them; `ecvt graph --sources` builds the graph from them
   (`setup/ecvt-yaml.md`, `examples/wallet-api/ecvt.yaml`).
+- **`ecvt init` / `ecvt doctor`** (M8-T2): `init` writes a first `ecvt.yaml` from a project's
+  file names, every source `send_to_model: false`. `doctor` checks each source and
+  **stops (exit 3) when a database user can write**, reading privileges from the catalog
+  (Postgres, MySQL, SQL Server, SQLite); targets get credential, reachability and OAuth2
+  token checks. Database drivers are extras: `ecvt[db-postgres|db-mysql|db-mssql]`.
 
 ### Docs
 - Etap 3 kickoff (M8-T0): `ROADMAP.md` now runs v2.0.0 → v3.0.0-beta.1 → v3.0.0 (M8–M11, Beta, K, M12,

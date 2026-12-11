@@ -605,6 +605,37 @@ def list_sources(args: argparse.Namespace) -> int:
     return 0
 
 
+def init_project(args: argparse.Namespace) -> int:
+    """`ecvt init`: write a first ecvt.yaml from the folder's file names (M8-T2)."""
+    from ecvt import init_config
+
+    try:
+        path, data = init_config.write(Path(args.dir), force=args.force)
+    except (FileExistsError, OSError, ValueError) as exc:
+        print(f"Not written: {exc}", file=sys.stderr)
+        return 1
+    found = ", ".join(f"{s['id']} ({s['type']})" for s in data["sources"])
+    print(f"{path}: {len(data['sources'])} source(s): {found}")
+    print("Everything is send_to_model: false. Fill the target's URL / auth env names, then: ecvt doctor")
+    return 0
+
+
+def run_doctor(args: argparse.Namespace) -> int:
+    """`ecvt doctor`: check every source; stop when a database user can write (M8-T2)."""
+    from ecvt import doctor, sources
+    from ecvt.llm import load_env
+
+    load_env()  # credentials may live in .env, like the API key
+    try:
+        project = sources.load(args.path)
+    except sources.SourcesError as exc:
+        print(f"Cannot use the config: {exc}", file=sys.stderr)
+        return 1
+    checks = doctor.run(project, env=os.environ, offline=args.offline)
+    print(doctor.render(checks, project, as_json=args.json))
+    return doctor.exit_code(checks)
+
+
 def write_change(args: argparse.Namespace) -> int:
     """`ecvt change`: the typed change record of one change folder — by code, plus one
     model call for a decision or integration document (M6-T2)."""
@@ -921,6 +952,15 @@ def build_parser() -> argparse.ArgumentParser:
     srcs.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")
     srcs.add_argument("--json", action="store_true", help="Machine-readable output.")
 
+    init = sub.add_parser("init", help="Write a first ecvt.yaml from the project folder (M8-T2).")
+    init.add_argument("dir", nargs="?", default=".", help="The project folder (default: here).")
+    init.add_argument("--force", action="store_true", help="Replace an existing ecvt.yaml.")
+
+    doc = sub.add_parser("doctor", help="Check every source in ecvt.yaml; stops if a DB user can write (M8-T2).")
+    doc.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")
+    doc.add_argument("--offline", action="store_true", help="No network, no database connection.")
+    doc.add_argument("--json", action="store_true", help="Machine-readable output.")
+
     change = sub.add_parser(
         "change", help="Diff a change folder into a typed change record (ADR 0027, 0033)."
     )
@@ -1109,6 +1149,12 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "sources":
         return list_sources(args)
+
+    if args.command == "init":
+        return init_project(args)
+
+    if args.command == "doctor":
+        return run_doctor(args)
 
     if args.command == "change":
         return write_change(args)

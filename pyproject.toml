@@ -35,6 +35,11 @@ dev = [
   "pytest-asyncio",
   "ruff",
 ]
+# Live schema reading (`dsn_env`, ADR 0045): only the driver for the database in use.
+# `ecvt doctor` names the one it misses. SQLite needs nothing.
+db-postgres = ["psycopg[binary]"]
+db-mysql = ["pymysql"]
+db-mssql = ["pyodbc"]
 
 [project.scripts]
 ecvt = "ecvt.cli:main"
