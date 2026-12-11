@@ -1112,11 +1112,38 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def egress_rules(args: argparse.Namespace) -> dict[str, Any]:
+    """The egress session of one command (M8-T3): no model at all under --no-model; the
+    strictest `send_to_model` of the target's ecvt.yaml sources; egress.jsonl beside the
+    command's output."""
+    from ecvt import egress
+    from ecvt.sources import SourcesError, load
+
+    policy, ids = "true", []
+    target = getattr(args, "target", None)
+    if target and (Path(target) / "ecvt.yaml").is_file():
+        try:
+            policy, ids = egress.policy_of(load(Path(target) / "ecvt.yaml"))
+        except SourcesError:
+            policy = "false"  # an ecvt.yaml that does not parse sends nothing
+    where = next((getattr(args, k) for k in ("flow_dir", "out_dir", "run_dir") if getattr(args, k, None)), None)
+    if where is None and getattr(args, "out", None):
+        where = Path(args.out).parent
+    return {"allow_model": not getattr(args, "no_model", False), "policy": policy, "sources": ids,
+            "log_path": Path(where or "runs") / egress.LOG_FILE}  # fmt: skip
+
+
 def main(argv: list[str] | None = None) -> int:
+    from ecvt import egress
+
     load_env()
     parser = build_parser()
     args = parser.parse_args(argv)
+    with egress.session(**egress_rules(args)):
+        return dispatch(parser, args)
 
+
+def dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.command == "report":
         if (Path(args.run_dir) / "impact.json").is_file():
             return write_impact_report(args)

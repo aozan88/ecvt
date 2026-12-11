@@ -31,6 +31,7 @@ from typing import Any
 
 from ecvt.audience_reports import Doc, render_html, render_markdown
 from ecvt.change_flow import build_flow
+from ecvt.egress import mask, mask_text
 
 SCHEMA_VERSION = "1.0"
 
@@ -298,12 +299,12 @@ def write_impact_reports(flow_dir: str | Path, *, lang: str = "en", use_model: b
     flow_dir = Path(flow_dir)
     report = build_report(flow_dir, lang=lang, use_model=use_model, client=client, model=model)
     out = flow_dir / "impact-report.json"
-    out.write_text(json.dumps(report, indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
+    out.write_text(json.dumps(mask(report), indent=1, ensure_ascii=False, sort_keys=True) + "\n", encoding="utf-8")
     written = [out]
     for name, build in (("dev", build_dev), ("qa", build_qa), ("business", build_business)):
         doc = build(report)
         for ext, render in (("md", render_markdown), ("html", lambda d: render_html(d, lang=lang))):
             path = flow_dir / f"report-impact-{name}.{ext}"
-            path.write_text(render(doc), encoding="utf-8")
+            path.write_text(mask_text(render(doc)), encoding="utf-8")  # M8-T3
             written.append(path)
     return written, report
