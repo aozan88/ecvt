@@ -195,6 +195,12 @@ class Scenario(ScenarioCore):
     traces: Traces | None = Field(
         default=None, description="Graph node names this scenario depends on (computed, M5-T2)."
     )
+    teardown: list[HttpStep] = Field(
+        default_factory=list,
+        exclude_if=lambda v: not v,  # files without a teardown stay byte-identical
+        description="Steps that undo setup, run after the probes (M8-T5). Not asked of the model: "
+        "the target's test_data contract adds a delete per created resource.",
+    )
 
 
 LOAD_CATEGORIES: tuple[ScenarioCategory, ...] = (

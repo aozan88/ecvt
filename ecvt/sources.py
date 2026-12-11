@@ -37,6 +37,8 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from ecvt.test_data import TestDataContract
+
 CONFIG_FILE = "ecvt.yaml"
 CONFIG_VERSION = 1
 
@@ -227,6 +229,7 @@ class TargetSource(_Source):
     auth: Auth = Field(default_factory=lambda: NoAuth(type="none"))
     allowed_hosts: list[str] = Field(default_factory=list)  # besides the base URL's own host (M8-T4)
     rate_limit_per_s: float | None = Field(default=None, gt=0)  # default by environment (M8-T4)
+    test_data: TestDataContract | None = None  # prefix, created resources, cleanup (M8-T5)
 
     check_env = field_validator("base_url_env")(lambda cls, v: _env_name(v))
 

@@ -113,6 +113,35 @@ def _run_safety(args: argparse.Namespace, out_dir: Path) -> Any:
     return run_safety.activate(safety)
 
 
+def _test_data(args: argparse.Namespace) -> Any:
+    """M8-T5: the target's test_data contract (or none) for this run."""
+    from ecvt import test_data
+    from ecvt.run_safety import target_settings
+
+    lifecycle = test_data.TestDataRun(contract=target_settings(args.target).get("test_data"))
+    if lifecycle.contract is not None:
+        print(f"test data — names start with {lifecycle.stamp_prefix}; "
+              f"{len(lifecycle.contract.resources)} resource rule(s) for cleanup", flush=True)
+    return test_data.activate(lifecycle)
+
+
+def _cleanup_report(lifecycle: Any, out_dir: Path) -> bool:
+    """Write cleanup.json; False when the contract requires a clean run and data was left."""
+    from ecvt.test_data import summary, write_report
+
+    if lifecycle is None or lifecycle.report is None:
+        return True
+    write_report(out_dir, lifecycle.report)
+    print("      " + summary(lifecycle.report))
+    return lifecycle.report["ok"] or not lifecycle.report.get("required")
+
+
+def _left_behind(out_dir: Path) -> int:
+    print(f"\nStopped: test data left on the target (test_data.required); see {out_dir}/cleanup.json",
+          file=sys.stderr)  # fmt: skip
+    return 1
+
+
 def run_chain(args: argparse.Namespace) -> int:
     with tracing.span("ecvt run", {"ecvt.via": "chain", "ecvt.target": args.target,
                                    "ecvt.plugin": args.plugin}) as root:  # fmt: skip
@@ -126,7 +155,9 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
     if args.timestamped:
         out_dir = out_dir / "runs" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
     safety = _run_safety(args, out_dir)
-    plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout, safety=safety))
+    lifecycle = _test_data(args)
+    plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout,
+                                                    safety=safety, test_data=lifecycle))  # fmt: skip
     out_dir.mkdir(parents=True, exist_ok=True)
     root.set_attrs({"ecvt.run_dir": str(out_dir)})
 
@@ -190,6 +221,7 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         for record in records:
             outcomes[record.outcome.value] = outcomes.get(record.outcome.value, 0) + 1
         print("      " + ", ".join(f"{k}={v}" for k, v in sorted(outcomes.items())))
+        clean = _cleanup_report(lifecycle, out_dir)
 
     # --- 3. evaluate
     with tracing.span("evaluate"):
@@ -253,7 +285,7 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         progress.at("report", "Dev + Business reports")
         _write_report(args, out_dir)
     progress.finish()
-    return 0
+    return 0 if clean else _left_behind(out_dir)
 
 
 def manager_request(target: str, plugin: str) -> str:
@@ -391,7 +423,8 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
     # Same fail-fast as run_chain: the Manager would otherwise spend a02 and a03
     # before its execution stage found the plugin unusable.
     safety = _run_safety(args, Path(args.out_dir))
-    load_plugin(args.plugin, PluginContext(base_url=args.base_url, safety=safety))
+    lifecycle = _test_data(args)
+    load_plugin(args.plugin, PluginContext(base_url=args.base_url, safety=safety, test_data=lifecycle))
     os.environ["ECVT_BASE_URL"] = args.base_url
     os.environ["ECVT_SUBAGENT_MODEL"] = args.model
     runs_dir = Path(args.out_dir) / "runs"
@@ -441,6 +474,7 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
         rec = state["stages"][s]
         print(f"      {s}: {rec['status']} (attempts {rec['attempts']}) {rec['summary'] or ''}")
     out_dir = export_run_files(state, runs_dir, time.perf_counter() - started)
+    clean = _cleanup_report(lifecycle, out_dir)  # M8-T5, also for a failed run
     if tracing.enabled():
         meta = json.loads((out_dir / "run.json").read_text(encoding="utf-8"))
         root.set_attrs({"ecvt.run_dir": str(out_dir), "ecvt.run_id": run_id,
@@ -454,7 +488,7 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
         progress.at("report", "Dev + Business reports")
         _write_report(args, out_dir)
     progress.finish()
-    return 0
+    return 0 if clean else _left_behind(out_dir)
 
 
 def _write_report(args: argparse.Namespace, out_dir: Path) -> None:

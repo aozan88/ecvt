@@ -120,6 +120,10 @@ class ExecutionRecord(BaseModel):
     actions: list[StepResult] = Field(default_factory=list)
     probes: list[StepResult] = Field(default_factory=list)
     bindings: dict[str, str] = Field(default_factory=dict)
+    created: list[dict[str, Any]] = Field(default_factory=list, exclude_if=lambda v: not v)
+    """Resources this scenario created, per the target's test_data contract (M8-T5)."""
+    teardown: list[StepResult] = Field(default_factory=list, exclude_if=lambda v: not v)
+    """The scenario's teardown and the contract's deletes, after the probes (M8-T5)."""
     note: str | None = None
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     elapsed_ms: float = 0.0
