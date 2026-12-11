@@ -16,6 +16,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from ecvt.egress import mask
+
 
 class StepOutcome(str, Enum):
     OK = "ok"
@@ -127,7 +129,9 @@ def write_executions_jsonl(path: str | Path, records: list[ExecutionRecord]) -> 
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as fh:
         for record in records:
-            fh.write(record.model_dump_json(exclude_none=True) + "\n")
+            # M8-T3: credentials (auth headers, tokens, URL secrets) never reach the file.
+            data = mask(record.model_dump(mode="json", exclude_none=True))
+            fh.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n")
     return path
 
 

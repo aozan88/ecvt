@@ -17,6 +17,12 @@ All notable changes to ECVT are documented here. Format based on
   **stops (exit 3) when a database user can write**, reading privileges from the catalog
   (Postgres, MySQL, SQL Server, SQLite); targets get credential, reachability and OAuth2
   token checks. Database drivers are extras: `ecvt[db-postgres|db-mysql|db-mssql]`.
+- **Egress + redaction** (M8-T3): every model request passes `ecvt/egress.py`. `--no-model`
+  sends nothing (socket-level test, `--knowledge` on too); `send_to_model: false` refuses,
+  `redacted` removes credentials and KVKK / GDPR personal data (e-mail, TR mobile, T.C.
+  kimlik no, IBAN, card, IPv4) first. `egress.jsonl` logs bytes, sha256, sources and
+  redaction counts, never text. Credentials are masked in `executions.jsonl` and every
+  report.
 
 ### Docs
 - Etap 3 kickoff (M8-T0): `ROADMAP.md` now runs v2.0.0 → v3.0.0-beta.1 → v3.0.0 (M8–M11, Beta, K, M12,

@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from ecvt import tracing
+from ecvt import egress, tracing
 
 DEFAULT_SUBAGENT_MODEL = os.environ.get("ECVT_SUBAGENT_MODEL", "claude-haiku-5-5")
 # The planner (ADR 0020): Haiku met a01's bar at 100% over 3 runs, as Sonnet did (M4-T3).
@@ -535,20 +535,24 @@ def structured_call(
     the model as a correction. Raises StructuredCallError if every attempt
     fails — the partial Usage is attached so the caller can still log spend.
     """
+    tools = [tool] if isinstance(tool, dict) else list(tool)
+    label = " or ".join(t["name"] for t in tools)
+    texts = [system] if isinstance(system, str) else list(system)
+    # M8-T3: refused here (--no-model, send_to_model: false) before any client exists,
+    # and redacted here when a source is send_to_model: redacted.
+    texts, user, redactions = egress.prepare_request(label, texts, user)
+
     if client is None:
         import anthropic  # imported here so tests need no API key
 
         client = anthropic.Anthropic()
 
-    texts = [system] if isinstance(system, str) else list(system)
     system_blocks: list[dict[str, Any]] = [{"type": "text", "text": t} for t in texts]
     if cache_system:
         system_blocks[-1]["cache_control"] = {"type": "ephemeral"}
 
-    tools = [tool] if isinstance(tool, dict) else list(tool)
     names = {t["name"] for t in tools}
     tool_choice = tool_choice_for(model, tools)
-    label = " or ".join(t["name"] for t in tools)
     extra: dict[str, Any] = {"output_config": {"effort": effort}} if effort else {}
     validators = validate if isinstance(validate, dict) else dict.fromkeys(names, validate)
 
@@ -566,15 +570,17 @@ def structured_call(
                 usage=usage,
             )
         with tracing.span(label) as call_span:
-            response = client.messages.create(
-                model=model,
-                max_tokens=budget,
-                system=system_blocks,
-                tools=tools,
-                tool_choice=tool_choice,
-                messages=messages,
+            request = {
+                "model": model,
+                "max_tokens": budget,
+                "system": system_blocks,
+                "tools": tools,
+                "tool_choice": tool_choice,
+                "messages": messages,
                 **extra,
-            )
+            }
+            egress.record(label, model, attempt, request, redactions)
+            response = client.messages.create(**request)
             usage.add_response(response)
             if tracing.enabled():
                 this_call = Usage(model=model)

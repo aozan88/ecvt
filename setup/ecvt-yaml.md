@@ -53,7 +53,7 @@ sources:
   a token, a private key) and names the field, never the value.
 - **Unknown fields are errors**, so a typo cannot silently widen access.
 - **Paths are relative to `ecvt.yaml`'s folder.**
-- **`send_to_model` is per source.** What it means on the wire is M8-T3 (egress + redaction).
+- **`send_to_model` is per source.** On the wire: see *Egress* below (M8-T3).
 
 ## Commands
 
@@ -97,3 +97,21 @@ every source with `send_to_model: false` and a target with `base_url_env` and
 Doctor never prints a DSN or credential value. Drivers are extras: `pip install
 'ecvt[db-postgres]'`, `db-mysql` or `db-mssql`. For SQL Server, give an ODBC
 connection string.
+
+## Egress: what leaves for the model (M8-T3)
+
+Every model request goes through one function, which applies the strictest
+`send_to_model` among the target's `repo`, `docs`, `db` and `integration` sources:
+
+| Setting | The request |
+|---|---|
+| `false` | refused before a client exists; the command says to use `--no-model` |
+| `redacted` | sent after redaction: credentials, e-mail, Turkish mobile numbers, T.C. kimlik no, IBAN, card numbers, IPv4 |
+| `true` | sent as is |
+
+`--no-model` refuses every request, with `--knowledge` on too (tested at the socket
+level). Each request sent adds one line to `egress.jsonl` beside the command's output:
+call, model, attempt, bytes, sha256, source ids, policy, redaction counts — never text.
+
+Auth headers, tokens, keys and URL secrets are masked in everything ECVT writes:
+`executions.jsonl` and the reports (`.md`, `.html`, `impact-report.json`).
