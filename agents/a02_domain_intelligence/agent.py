@@ -41,6 +41,7 @@ from ecvt.llm import (
     load_env,
     structured_call,
 )
+from ecvt.untrusted import data_rule, fence
 
 AGENT_DIR = Path(__file__).resolve().parent
 DEFAULT_TASK = "Build the domain model for this target."
@@ -107,12 +108,17 @@ def render_spec(spec: dict[str, Any]) -> str:
     return yaml.safe_dump(spec, sort_keys=False, allow_unicode=True, width=120).strip()
 
 
+# M8-T6 (ADR 0052): the spec is written by whoever owns the target, so its text is data.
+SPEC_RULE = data_rule("spec", "the target's OpenAPI spec, written by its owners")
+
+
 def build_user_prompt(task: str, inventory: Inventory, spec: dict[str, Any]) -> str:
     rows = "\n".join(f"{oid} | {m} | {p}" for oid, (m, p) in inventory.items())
     return (
         f"<task>{task}</task>\n"
         f"<operation_inventory>\n{rows}\n</operation_inventory>\n"
-        f"<spec>\n{render_spec(spec)}\n</spec>"
+        f"{SPEC_RULE}\n"
+        + fence("spec", render_spec(spec))  # M8-T6: the spec's own text cannot close the block
     )
 
 

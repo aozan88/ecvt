@@ -41,6 +41,7 @@ from ecvt.schema import (
     from_wire,
     write_scenarios_jsonl,
 )
+from ecvt.untrusted import data_rule, fence
 
 AGENT_DIR = Path(__file__).resolve().parent
 AGENT_NAME = "scenario_generator"
@@ -135,6 +136,10 @@ def render_domain_model(domain_model: dict[str, Any]) -> str:
     return json.dumps(compact, ensure_ascii=False, separators=(",", ":"))
 
 
+# M8-T6 (ADR 0052): the spec is written by whoever owns the target, so its text is data.
+SURFACE_RULE = data_rule("api_surface", "the target's OpenAPI spec, written by its owners")
+
+
 def build_user_prompt(
     digest: ApiDigest,
     target: str,
@@ -151,15 +156,15 @@ def build_user_prompt(
             "Use it to aim scenarios — a rule is something to try to break, a gap is "
             "behaviour nobody specified. It is derived from the spec, not from a bug list, "
             "and every scenario must still use only the API surface above.\n\n"
-            f"<domain_model>\n{render_domain_model(domain_model)}\n</domain_model>\n\n"
+            + fence("domain_model", render_domain_model(domain_model)) + "\n\n"
         )
     return (
         f"Target system: {target}\n\n"
         "Below is the target's API surface, distilled from its OpenAPI spec. It is "
-        "the only information you have about the system; there is no bug list.\n\n"
-        "<api_surface>\n"
-        f"{digest.render()}\n"
-        "</api_surface>\n\n"
+        "the only information you have about the system; there is no bug list. "
+        f"{SURFACE_RULE}\n\n"
+        + fence("api_surface", digest.render())  # M8-T6: descriptions cannot close the block
+        + "\n\n"
         f"{domain}"
         f"Write exactly {per_category} scenarios for each category — {total} in total:\n"
         f"{quota}\n\n"

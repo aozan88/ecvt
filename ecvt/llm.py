@@ -537,6 +537,13 @@ def structured_call(
     """
     tools = [tool] if isinstance(tool, dict) else list(tool)
     label = " or ".join(t["name"] for t in tools)
+    # M8-T6 (ADR 0052): a model tool here is an output schema, validated and never run.
+    # A server tool (web search, code execution, bash, a computer) would act on the
+    # model's word, so none is accepted.
+    acting = [t.get("name", "?") for t in tools if t.get("type") not in (None, "custom")]
+    if acting:
+        raise ValueError(f"{label}: tools that act ({', '.join(acting)}) are not allowed; "
+                         "a model tool in ECVT is an output schema (ADR 0052)")  # fmt: skip
     texts = [system] if isinstance(system, str) else list(system)
     # M8-T3: refused here (--no-model, send_to_model: false) before any client exists,
     # and redacted here when a source is send_to_model: redacted.

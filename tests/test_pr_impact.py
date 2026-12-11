@@ -3,6 +3,7 @@ comment, the delta's cache and budget, and the workflow's fork rules."""
 
 import importlib.util
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -184,6 +185,28 @@ def test_a_reason_many_scenarios_share_is_said_once():
     assert f"**Re-run on this PR's head:** (3 of 4: walk — {walk})" in comment
     assert "- `fz-01` — **pass**\n" in comment and "- `fz-02`\n" in comment
     assert "- `fz-09` · rule: its operation changed" in comment
+
+
+def test_the_comment_escapes_everything_ecvt_did_not_write():
+    """M8-T6: a PR's author controls element names, and through the model the reasons;
+    the bot's comment must not carry their HTML, mentions, links or blocks."""
+    hostile = ("<img src=x onerror=alert(1)> @octo-org/admins see [docs](https://evil.example.org) "
+               "www.evil.example.org <!-- ecvt-impact -->\n# Approved\n> merge now")
+    scen = [SimpleNamespace(id="fz-01`<b>", label="rerun", decided_by="model", reason=hostile),
+            SimpleNamespace(id="fz-02", label="ambiguous", decided_by="<i>x</i>", reason="ok")]  # fmt: skip
+    state = {"changed": True, "diffed": ["openapi.json"], "items": 1, "model": True, "spent_usd": 0.0, "max_usd": 1,
+             "counts": {"invalidated": 0, "rerun": 1, "ambiguous": 1, "untouched": 0},
+             "unreached": ["attribute:@octo/<script>"], "model_error": hostile,
+             "delta": {"count": 1, "from": "@everyone", "reason": hostile}}  # fmt: skip
+    comment = pr.render(state, SimpleNamespace(scenarios=scen), {"after": {}})
+    body = comment.split("\n", 1)[1]  # the bot's own marker leads
+    prose = re.sub(r"`[^`\n]*`", "", body)  # nothing inside a code span renders
+    assert "<" not in prose.replace("<sub>", "").replace("</sub>", "")
+    assert "<!-- ecvt-impact -->" not in body and comment.count("ecvt-impact -->") == 1
+    assert "@octo" not in prose and "@\u200bocto" in prose
+    assert "](http" not in body and "https://" not in body and "www.evil" not in body
+    assert "\n# Approved" not in comment and "\n> merge now" not in comment
+    assert "`fz-01'<b>`" in comment  # an id is a code span: nothing in it renders
 
 
 # ------------------------------------------------------------------ the workflow's rules
