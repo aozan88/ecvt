@@ -65,7 +65,7 @@ Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta 
 
 > Kaynak: Master Plan v8 § 4, § 7. Erişim gelmeden yapılan iş fixture / mock'la, PR'da "erişim bekliyor". Kapı `gates/M8.yaml`.
 
-- [ ] M8-T0 Etap 3 kickoff (kod yok): bu ROADMAP, Etap 2 detayı `docs/10-roadmap/etap2.md`'ye; mimari katmanlar; ADR indeksi `docs/11-decisions/README.md` (eski numara eşlemesi, 0004 boşluğu, standart sapmaları); STUB spec'ler dolduruldu / ertelendi; CLAUDE.md'lerde DRAFT kalktı, plan kaynağı v8; Proposed ADR taslakları 0045–0049; `gates/M8.yaml`; arşiv ve a08 tasarımı erişim bekliyor · #PRNUM
+- [ ] M8-T0 Etap 3 kickoff (kod yok): bu ROADMAP, Etap 2 detayı `docs/10-roadmap/etap2.md`'ye; mimari katmanlar; ADR indeksi `docs/11-decisions/README.md` (eski numara eşlemesi, 0004 boşluğu, standart sapmaları); STUB spec'ler dolduruldu / ertelendi; CLAUDE.md'lerde DRAFT kalktı, plan kaynağı v8; Proposed ADR taslakları 0045–0049; `gates/M8.yaml`; arşiv ve a08 tasarımı erişim bekliyor · #149
 - [ ] M8-T1 Tek erişim katmanı `ecvt.yaml` `sources:`: repo; docs (klasör / URL); db (DSN env'den; şema + SP / view / trigger; satır okuma varsayılan kapalı); integrations (dış OpenAPI, webhook kontratı); hedef kimliği (API key, OAuth2 client credentials, rol başına test kullanıcısı). Kaynak başına `type`, konum, credential env adı, `send_to_model: false | redacted | true`, `owner`. Credential config'e yazılmaz · ADR 0045 (Proposed)
 - [ ] M8-T2 `ecvt init` + `ecvt doctor`; doctor DB'de yazma yetkisi görürse durur
 - [ ] M8-T3 Egress + redaksiyon: genelleştirilmiş politika (KVKK / GDPR kişisel veri kalıpları); `egress.jsonl` (kaynak id, bayt, hash, redaksiyon sayısı); `--no-model` sıfır sağlayıcı trafiği, testli

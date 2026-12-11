@@ -1,7 +1,7 @@
 # Gate G8 — M8 Connect to a real project → v2.1.0 (ROADMAP.md, Master Plan v8 § 4)
 # Run: python scripts/gate_check.py M8 --format plain -v      (one check: --only G8-14)
 #
-# Written at M8-T0 (#PRNUM), before the code: most checks FAIL until their task lands.
+# Written at M8-T0 (#149), before the code: most checks FAIL until their task lands.
 # Each task PR may fix a test file name or path below; it may not drop a check or loosen
 # what it asserts without a line in ROADMAP. No tag until every other check PASSes
 # (`--pre-tag`); after it, a full run (gates/README.md). All checks are $0 and offline,
