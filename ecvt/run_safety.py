@@ -160,7 +160,9 @@ def target_settings(target_dir: str | Path | None, environ: dict[str, str] | Non
     strict = "prod" if "prod" in envs else ("staging" if "staging" in envs else "dev")
     urls = [t.base_url or environ.get(t.base_url_env or "", "") for t in targets]
     rates = [t.rate_limit_per_s for t in targets if t.rate_limit_per_s]
+    contracts = [t.test_data for t in targets if t.test_data is not None]
     return {
+        "test_data": contracts[0] if len(contracts) == 1 else None,
         "environment": strict,
         "target_hosts": sorted({host_of(u) for u in urls if u}),
         "allowed_hosts": sorted({h.lower() for t in targets for h in t.allowed_hosts}),

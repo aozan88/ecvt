@@ -153,9 +153,10 @@ def _plugin(stage_input: dict[str, Any]) -> Any:
 
     name = stage_input["slots"].get("plugin") or "rest_api"
     try:
-        from ecvt import run_safety  # M8-T4: the run's safety, set by `ecvt run --manager`
+        from ecvt import run_safety, test_data  # M8-T4 / T5: set by `ecvt run --manager`
 
-        return load_plugin(name, PluginContext(base_url=_base_url(), safety=run_safety.ACTIVE))
+        return load_plugin(name, PluginContext(base_url=_base_url(), safety=run_safety.ACTIVE,
+                                               test_data=test_data.ACTIVE))  # fmt: skip
     except PluginError as exc:
         raise _error_cls()(str(exc), retryable=False) from exc
 

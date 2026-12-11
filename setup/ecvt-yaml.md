@@ -130,3 +130,5 @@ Auth headers, tokens, keys and URL secrets are masked in everything ECVT writes:
 
 While the kill file exists, nothing is sent and the remaining scenarios are recorded
 as `stopped`. A refused request is recorded with `error_type: refused`.
+
+What a run creates, how it is named and that it is gone at the end: `setup/test-data.md` (M8-T5).

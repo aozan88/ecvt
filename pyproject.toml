@@ -20,7 +20,7 @@ dependencies = [
   "jsonschema",
   "httpx",
   "mcp>=2.3,<3",  # ecvt-eval server and a06's client (M3-T3); 2.x API: MCPServer, Client
-  "pydantic>=2",
+  "pydantic>=2.11",  # Field(exclude_if=...), M8-T5
   "python-dotenv",
   "pyyaml",
 ]

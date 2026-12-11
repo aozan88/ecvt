@@ -28,6 +28,11 @@ All notable changes to ECVT are documented here. Format based on
   "<reason>"` lifts it and is written to `audit.jsonl`. `--base-url` must be the target's
   host or in its `allowed_hosts`; a rate limit (dev none, staging 20/s, prod 5/s) and a
   kill file (`<out-dir>/STOP`) stop a run without losing what it observed.
+- **Test-data lifecycle** (M8-T5): a target's `test_data` contract in `ecvt.yaml` stamps
+  names with `<prefix><run tag>-`, records every resource a run creates, deletes it right
+  after its scenario (also after a failed setup) and verifies at the end that it is gone:
+  `cleanup.json` lists what is left and why. `required: true` fails a run that leaves
+  data. Without a contract the run's writes are still counted (`setup/test-data.md`).
 
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without
