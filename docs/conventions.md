@@ -56,7 +56,7 @@ research/<topic>                # exploratory, may be deleted
 ```
 # ADR NNNN — [Title]
 
-**Status:** Accepted | Superseded | Deprecated
+**Status:** Proposed | Accepted | Rejected | Superseded | Deprecated
 **Date:** YYYY-MM-DD
 **Context:** [2-3 paragraphs — why this decision was needed]
 **Decision:** [1-2 paragraphs — what was decided]

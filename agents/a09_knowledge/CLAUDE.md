@@ -1,6 +1,6 @@
 # 09 · Knowledge Agent — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
 ## Agent Role (v2.0, M7)
 Learn from past change flows which kinds of link changed a replay, and hint the

@@ -1,13 +1,13 @@
 # ECVT — Agent Artefakt Standardı v1
 
-**Amaç:** 7 subagent × 5 dosya = 35 artefakt. Bu doküman o 5 dosyanın standardını tanımlar.
+**Amaç:** 9 agent (a01–a09; a04 M11'e ertelendi) × 5 dosya = 45 artefakt. Bu doküman o 5 dosyanın standardını tanımlar.
 İlk agent (Manager) bu standardı oturtur; sonrakiler kopyala-değiştir.
 
-**Nerede kullanılır:** Her agent'ın kendi Claude Project'inde (01–08). Bu dosyayı o project'e
+**Nerede kullanılır:** Her agent'ın kendi Claude Project'inde (01–09). Bu dosyayı o project'e
 yükle, "standart bu, bu agent için içeriği birlikte yazalım" de.
 
 **Kural:** Standart burada sabit — içerik agent'a özel. Standarttan sapıyorsan sebebini
-`docs/adr/` altında bir ADR ile yaz.
+`docs/11-decisions/` altında bir ADR ile yaz (bilinen sapmalar: ADR 0050).
 
 ---
 
@@ -245,7 +245,7 @@ async def run_<agent>(user_input: str):
 Bir agent şunlar tamamsa `dev` branch'e merge edilebilir:
 
 1. 5 dosyanın hepsi var ve yukarıdaki DoD kutuları işaretli
-2. `eval-runner.py` bu agent'ın dataset'inde **≥%75** skor veriyor
+2. `eval-runner.py` bu agent'ın dataset'inde **≥%80** skor veriyor (ADR 0050)
 3. Manager'dan dispatch edildiğinde doğru şekilde tetikleniyor (1 canlı deneme)
 4. `AgentDefinition.description` Manager'ın diğer agent'larla karıştırmasına yol açmıyor
 
@@ -256,7 +256,7 @@ Bir agent şunlar tamamsa `dev` branch'e merge edilebilir:
 - Branch: `feature/<agent-name>`
 - Commit: `feat(<agent-name>): add system_prompt + tools schema`
 - PR açıklaması: hangi DoD maddeleri tamam, eval skoru kaç
-- PR yeşil = `eval-on-pr.yml` geçti (skor ≥%75)
+- PR yeşil = `eval-on-pr.yml` geçti (skor ≥%80)
 
 ---
 

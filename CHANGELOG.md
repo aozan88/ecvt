@@ -5,6 +5,15 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+### Docs
+- Etap 3 kickoff (M8-T0): `ROADMAP.md` now runs v2.0.0 → v3.0.0-beta.1 → v3.0.0 (M8–M11, Beta, K, M12,
+  cut order); Etap 2's detail moved to `docs/10-roadmap/etap2.md`. New layers around the
+  unchanged pipeline: `docs/02-architecture/etap3-layers.md`. ADR index
+  `docs/11-decisions/README.md` (old-number map, 0004 gap, agent-standard deviations);
+  Proposed ADRs 0045–0050; `gates/M8.yaml`. Agent specs a07 / a08 / a09 written, a04
+  deferred to M11; DRAFT markers removed; a05 `CLAUDE.md` aligned with ADR 0018.
+- G7-6 now reads v2.0.0's ADRs (0001–0044) only, so Etap 3 drafts do not reopen a closed gate.
+
 ## [2.0.0] — 2026-12-10
 M7 closes 2026: ECVT follows a change on every pull request, at $0 by default, and every
 published figure is reproduced by one command. Measured on the wallet (8 labelled

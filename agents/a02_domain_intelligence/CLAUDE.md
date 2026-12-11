@@ -1,6 +1,6 @@
 # 02 · Domain Intelligence Agent — Sub-Project Instructions
 
-> DRAFT — inherits from root `CLAUDE.md`. Full version later.
+> Inherits from root `CLAUDE.md`.
 
 ## Agent Role (MVP)
 Extract requirements, glossary, entities, workflows, and business rules from any system or spec.

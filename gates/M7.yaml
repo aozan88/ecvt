@@ -109,9 +109,9 @@ checks:
 
   # --- G7 item 6: no Proposed ADR in v2.0.0
   - id: G7-6
-    desc: no ADR is left Proposed
+    desc: "no ADR of v2.0.0 (0001–0044) is left Proposed; Etap 3 drafts (0045+) are decided in their own gate"
     cmd: |
-      left=$(grep -l "^\*\*Status:\*\* Proposed" docs/11-decisions/*.md || true)
+      left=$(grep -l "^\*\*Status:\*\* Proposed" docs/11-decisions/00[0-3]*.md docs/11-decisions/004[0-4]*.md || true)
       [ -z "$left" ] || { echo "Proposed: $left"; exit 1; }
       echo "NO PROPOSED ADR"
     expect_stdout: NO PROPOSED ADR
