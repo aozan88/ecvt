@@ -55,7 +55,8 @@ Long titles are shortened; the file holds the full one.
 | 0047 | [Federation v0: one ECVT per domain, surfaces in a git registry (hub-spoke)](0047-federation-v0-git-registry.md) | Proposed (M10) |
 | 0048 | [Flaky separation re-runs a scenario on the base; it does not retry a received response](0048-flaky-rerun-on-base.md) | Proposed (M9) |
 | 0049 | [a04's role: validate criteria against run results (supersedes ADR 0017's "a03 mode" row)](0049-a04-validates-acceptance-criteria.md) | Proposed (M11) |
-| 0050 | [Where ECVT departs from the agent standard v1, and why](0050-agent-standard-deviations.md) | Proposed (M8) |
+| 0050 | [Agent standard v1.1: recorded deviations and three new rules](0050-agent-standard-deviations.md) | Proposed (M8) |
+| 0051 | [Graph schema 1.3: `test`, `procedure` and `view` nodes; knowledge.json pinned to the graph schema](0051-graph-schema-1-3.md) | Proposed (M8) |
 
 **0004 gap.** No 0004 file exists in any commit; 0005 and 0006 were first added in
 `e0d59f6` (2026-10-23) next to 0001–0003. The gap was noted as a roadmap TODO in
@@ -72,6 +73,7 @@ above are authoritative; no file was ever renamed (git history has one name per 
 |---|---|---|
 | "0014 — a05 N/A" (old chats) | **0018** | a05 is deterministic; its prompt and tool files are N/A. 0014 is the ecvt-eval MCP server. |
 | "0015 — judge MCP server" (proposal) | **0014**, rejected alternative | 0014 puts only the rules in the server; "Judge inside the server too — rejected" (0014 l. 38). 0015 is "Defer the demo video past v1.0". |
+| "ADR 0013 — POST /runs" (old proposal, archive) | **0016** (async `POST /runs`); auth in M8-T4 | 0013 is plugin execution granularity. `POST /runs` is ADR 0016; its token and callback allowlist are M8-T4 work, no ADR number reserved. |
 | Etap 2 ROADMAP role table (now `docs/10-roadmap/etap2.md:54`) "a02 … strict tool, ADR 0021" | **0021** says the opposite | 0021 rejects strict tool use for a02 (0021 l. 34); a02 uses `tool_choice: any`, no `strict` (`agents/a02_domain_intelligence/agent.py:12`). Strict is 0019 (a03). Corrected in the archive copy (M8-T0). |
 
 ## Deviations from the agent standard
@@ -94,7 +96,7 @@ naming 0017. The standard's ADR path `docs/adr/` (l. 10) is this folder.
 
 ## How to add an ADR
 
-Next free number: **0051** (highest + 1; 0004 stays unused). Start as `Proposed`,
+Next free number: **0052** (highest + 1; 0004 stays unused). Start as `Proposed`,
 use the format in `docs/conventions.md` (max 1 page), and once `Accepted` do not edit
 the body (root `CLAUDE.md`) — a change is a new ADR that amends or supersedes it.
 `/adr` drafts as `Proposed` (M8-T0). Milestone-bound drafts carry the milestone that decides them.

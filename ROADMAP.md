@@ -57,7 +57,7 @@ Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta 
 | --- | --- |
 | Push edilmemiş dallar: `feature/manager-m3-t5` (3b31680), `feature/m7-t0-router-prompt` (fe06e3b), 1cf0ec7, f53f704 (a05 SKILL'in geniş sürümü). Her biri push ya da "terk"; karar buraya yazılır | [ ] karar bekliyor (commit'ler bu repoda / CI'da yok) |
 | Project 08'in a08-*.md dosyaları (M3-T4 tasarımı + 2 şablon) → `docs/03-agents/reporting/` | [ ] dosyalar bekleniyor |
-| Yatay proje dökümleri (`archive/horizontal/NN-*.md`) → `docs/03-agents/archive/` (privacy_check + `ECVT_PRIVATE_TERMS` geçmeyen satır çıkar, yalnız Project 00'da kalır) | [ ] dökümler bekleniyor |
+| Yatay proje dökümleri (9 döküm + a01 / a02 / a06 / a08 tasarımları) sahibinin makinesinde `docs/03-agents/projects-archive/` altında, untracked ve `.gitignore`'da (#150) → `python scripts/privacy_check.py --path docs/03-agents/projects-archive` geçen dosyalar `docs/03-agents/archive/`'a; `a08-report-design.md` + iki şablon `docs/03-agents/reporting/`'e. Geçmeyen satır çıkar, yalnız Project 00'da kalır | [ ] bulut oturumu klasöre erişemiyor; sahibi taşır ya da klasörü açar |
 | `git tag -a v1.0.1 710ed7a` + push | [ ] M8-T13 |
 | Erişim (v8 § 10): ikinci gerçek repo + dokümanları, şema okuyan DB kullanıcısı, test ortamı + rol başına kullanıcı, sahip etiketlemesi; PyPI hesabı + trusted publisher; Azure DevOps org + GitLab hesabı | [ ] M8 başı / ortası |
 
@@ -65,20 +65,20 @@ Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta 
 
 > Kaynak: Master Plan v8 § 4, § 7. Erişim gelmeden yapılan iş fixture / mock'la, PR'da "erişim bekliyor". Kapı `gates/M8.yaml`.
 
-- [ ] M8-T0 Etap 3 kickoff (kod yok): bu ROADMAP, Etap 2 detayı `docs/10-roadmap/etap2.md`'ye; mimari katmanlar; ADR indeksi `docs/11-decisions/README.md` (eski numara eşlemesi, 0004 boşluğu, standart sapmaları); STUB spec'ler dolduruldu / ertelendi; CLAUDE.md'lerde DRAFT kalktı, plan kaynağı v8; Proposed ADR taslakları 0045–0049; `gates/M8.yaml`; arşiv ve a08 tasarımı erişim bekliyor · #149
+- [ ] M8-T0 Etap 3 kickoff (kod yok): bu ROADMAP, Etap 2 detayı `docs/10-roadmap/etap2.md`'ye; mimari katmanlar; ADR indeksi `docs/11-decisions/README.md` (eski numara eşlemesi, 0004 boşluğu, standart sapmaları); STUB spec'ler dolduruldu / ertelendi; CLAUDE.md'lerde DRAFT kalktı, plan kaynağı v8; Proposed ADR taslakları 0045–0049; `gates/M8.yaml`; arşiv ve a08 tasarımı erişim bekliyor · #149 · ek (kickoff v2): ADR 0050 standart v1.1 (kanıt önce, kodla doğrulanabilen llm-judge olmaz, `python-check` resmî), ADR 0051 graph şeması 1.3, eski "0013 POST /runs" eşlemesi, arşiv klasörü `.gitignore`'da · #150
 - [x] M8-T1 Tek erişim katmanı `ecvt.yaml` `sources:`: repo; docs (klasör / URL); db (DSN env'den; şema + SP / view / trigger; satır okuma varsayılan kapalı); integrations (dış OpenAPI, webhook kontratı); hedef kimliği (API key, OAuth2 client credentials, rol başına test kullanıcısı). Kaynak başına `type`, konum, credential env adı, `send_to_model: false | redacted | true`, `owner`. Credential config'e yazılmaz · ADR 0045 (Proposed) · `ecvt/sources.py` (Pydantic, `extra=forbid`, tip ayrımlı birleşim): sırrı andıran her değer alan yoluyla reddedilir, değer yazılmaz; `*_env` alanları yalnız env adı; credential kullanım anında okunur (`auth_headers`: API key, OAuth2 client credentials tek token isteği, rol başına Basic); hedefin `environment`'ı zorunlu (varsayılan yok); db `rows` kapalı, `rows` + `send_to_model: true` reddedilir · `ecvt sources [--json]` (env adları + set / NOT SET), `ecvt graph --sources` (bayrak yerine kaynaklar; wallet'te bayraklı graph'la byte-aynı) · örnek `examples/wallet-api/ecvt.yaml`, `setup/ecvt-yaml.md` · test: `tests/test_sources.py` (43, offline) · #151
 - [ ] M8-T2 `ecvt init` + `ecvt doctor`; doctor DB'de yazma yetkisi görürse durur
-- [ ] M8-T3 Egress + redaksiyon: genelleştirilmiş politika (KVKK / GDPR kişisel veri kalıpları); `egress.jsonl` (kaynak id, bayt, hash, redaksiyon sayısı); `--no-model` sıfır sağlayıcı trafiği, testli
+- [ ] M8-T3 Egress + redaksiyon: genelleştirilmiş politika (KVKK / GDPR kişisel veri kalıpları); `egress.jsonl` (kaynak id, bayt, hash, redaksiyon sayısı); `--no-model` sıfır sağlayıcı trafiği, testli — `--knowledge` açıkken de. Auth header'ı ve credential yalnız egress'te değil `executions.jsonl`'de, audit'te ve raporlarda (md, html, `impact-report.json`) da maskelenir; test raporları da tarar
 - [ ] M8-T4 Koşu güvenliği: ortam `dev | staging | prod`, prod'da yalnız GET / HEAD / OPTIONS (override açık ve audit'li); host allowlist; hız sınırı; durdurma anahtarı; `trigger_server` / `eval_server`: `POST /runs` token'lı, `callback_url` host allowlist'i, varsayılan yalnız localhost
 - [ ] M8-T5 Test verisi yaşam döngüsü: setup / teardown sözleşmesi, ad öneki, koşu sonu temizlik doğrulaması
-- [ ] M8-T6 Injection sertleştirme: ADR 0030 genişletilir; yan etkili model aracı yok; PR yorumu kaçışlı (HTML, @mention, tanımsız link); a02 / a03 / a06 eval'lerinde ≥ 5 injection vakası
-- [ ] M8-T7 Audit: koşu başına append-only `audit.jsonl` (tetikleyen, config hash, kaynak hash'leri, egress ref, karar + kanıt + kaynak etiketi, çıktı hash'i, maliyet); `ecvt audit show | export`; saklama ayarı · ADR 0046 (Proposed)
-- [ ] M8-T8 Mevcut test adapter'ı: pytest / xUnit / Postman → `test` düğümü; test → operasyon kenarı statik, olmazsa tek strict a02 çağrısı (`inferred`, alıntılı, maliyet sınırlı); çıktıda "hangi mevcut testler kırılır" bölümü; eval ≥ 10 vaka
-- [ ] M8-T9 Feature flag ve cron / batch tanımları config kaynağı; SP / view graph düğümü
-- [ ] M8-T10 Bütçe: proje başına koşu / gün `max_usd`; aşımda model kapanır, walk devam eder
+- [ ] M8-T6 Injection sertleştirme: ADR 0030 genişletilir; yan etkili model aracı yok; a01 `setting_sources=[]` (geliştirici CLAUDE.md'si runtime'a girmez — e144dab'da yapıldı, `tests/test_manager_runners.py` sınıyor; T6 bunu kapıya bağlar); PR yorumu kaçışlı (HTML, @mention, tanımsız link); a02 / a03 / a06 eval'lerinde ≥ 5 injection vakası
+- [ ] M8-T7 Audit: koşu başına append-only `audit.jsonl` (tetikleyen, config hash, kaynak hash'leri, egress ref, karar + kanıt + kaynak etiketi, çıktı hash'i, maliyet); `ecvt audit show | export`; saklama ayarı · ADR 0046 (Proposed) · maliyet: `ResultMessage.model_usage` model başına (Manager Sonnet / Haiku adaptör ayrı, yetim thread dahil) `run.json`'a ve audit'e; T10 bütçe tavanı bu toplamdan
+- [ ] M8-T8 Mevcut test adapter'ı: pytest / xUnit / Postman → `test` düğümü; test → operasyon kenarı statik, olmazsa tek strict a02 çağrısı (`inferred`, alıntılı, maliyet sınırlı); çıktıda "hangi mevcut testler kırılır" bölümü; eval ≥ 10 vaka · graph şeması 1.3 (ADR 0051, Proposed; 1.2 = owner / department, ADR 0042)
+- [ ] M8-T9 Feature flag ve cron / batch tanımları config kaynağı; SP / view graph düğümü (ADR 0051) · şema değişince `knowledge.json` imzaları sessizce kaymaz: graph şema sürümünü taşır, uyuşmayan reddedilir (test); private sistemde `knowledge.json` repo dışında
+- [ ] M8-T10 Bütçe: proje başına koşu / gün `max_usd` (T7'nin `model_usage` toplamından); aşımda model kapanır, walk devam eder
 - [ ] M8-T11 Dağıtım: PyPI trusted publishing (ad alınmışsa ADR); Docker / GHCR; `action.yml` composite (config yolu, mod walk | model, max-usd), `impact-on-pr.yml` onu kullanır ve sabit wallet-api yolu kalkar; CI'sız çalışan CLI + Azure DevOps ve GitLab şablonu; dar `permissions:`, SHA pin, SBOM + bağımlılık / lisans taraması, CONTRIBUTING'de DCO + DCO kontrolü
 - [ ] M8-T12 İkinci gerçek repo (sahibi verir): init → doctor → ≥ 5 gerçek değişiklik, n = 10; truth yöntemi ADR'ı (sahibin ECVT çıktısını görmeden etiketi ya da aynı PR'da değişen testler); private sistemse public'e yalnız toplu oran; varsa Türkçe doküman kaynağı; küçük public fixture CI: kurulum + init + walk ≤ 10 dk, secret yok
-- [ ] M8-T13 Borçlar: rules+check ADR'ı (öneri: kaldır); a03 eval judge fallback'siz ≥ %80 ya da sınır limitations'ta; a05 eval ve CLI `plugin.execute()` üzerinden + plugin sözleşme testi; a08 `numbers()` hatası ("1.5" → "15") testle; a06 eval ≥ 2 negatif vaka; a02 eval: 2 başarısız vaka ve di-006…012 doğrulaması; sahibi: `git tag -a v1.0.1 710ed7a`
+- [ ] M8-T13 Borçlar: rules+check ADR'ı (öneri: kaldır); a03 eval judge fallback'siz ≥ %80 ya da sınır limitations'ta; a05 eval ve CLI `plugin.execute()` üzerinden + plugin sözleşme testi; a08 `numbers()` hatası ("1.5" → "15") testle; eval hijyeni (standart v1.1, ADR 0050): a03, a05, a06 eval'leri ≥ 12 vaka ve ≥ 2 negatif vaka; a02 eval: 2 başarısız vaka ve di-006…012 doğrulaması; sahibi: `git tag -a v1.0.1 710ed7a`
 
 Kapı G8 (`gates/M8.yaml`)
 
@@ -87,7 +87,7 @@ Kapı G8 (`gates/M8.yaml`)
 - [ ] Fixture CI ≤ 10 dk, secret yok
 - [ ] T12 gerçek repo ölçümü raporlu (n = 10, min / medyan / maks)
 - [ ] pytest + `reproduce.py --check` PASS
-- [ ] M8'e ait Proposed ADR kalmaz (0045, 0046; M9–M11 taslakları kendi milestone'unda karara bağlanır)
+- [ ] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır)
 - [ ] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
 
 ## M9 · Change Impact etkileşimli · `v2.2.0`
@@ -98,6 +98,7 @@ Kapı G8 (`gates/M8.yaml`)
 - [ ] Üretilen senaryoları pytest / xUnit / Postman olarak dışa aktarma
 - [ ] Ölçek: artımlı graph güncelleme + cache; sentetik büyük graph (≥ 2000 operasyon) için performans bütçesi
 - [ ] Agent Console + Settings ekranı (watcher ayarları dahil), audit'li
+- [ ] M9 başında: a01'de "a02 düşerse a03 bloklanıyor" bağı (non-blocking ya da plandan çıkar)
 - [ ] Doğruluk revizyonu (M8 gerçek repo bulgularına göre): a06 hükümden önce gerekçe; judge maliyeti yerine tipli invariant'lar; a06 similarity / BLEU uygula ya da kaldır; a05 wallet kuralları 9 vs 7; a08 boşlukları what-if raporuna
 
 Kapı özü: what-if uçtan uca test; düzeltme → suppress kalıcı; dışa aktarılan testler hedef framework'te koşar; performans bütçesi tutar; Console ayarı `ecvt.yaml` + audit'e yazılır.
@@ -107,6 +108,7 @@ Kapı özü: what-if uçtan uca test; düzeltme → suppress kalıcı; dışa ak
 - [ ] Watcher'lar (sistem ayarı): git push / PR, migration, config / flag, doküman hash'i, dış OpenAPI / AsyncAPI, deploy webhook → change record. n8n akışı watcher → change record ile değişir
 - [ ] Deploy sonrası salt-okunur replay
 - [ ] Kaynak genişletme: AsyncAPI (event üretici / tüketici), GraphQL SDL, gRPC proto
+- [ ] Önce: a08 rp-009 (Türkçe Business özeti 2/10) düzelir, sonra birim bildirimi
 - [ ] Birim bildirimi: iş dilinde (TR / EN), birim bazlı yetki (temel RBAC), n8n kanalı (e-posta / Slack / Teams), sızıntı eval'i = 0
 - [ ] Federasyon v0: `ecvt surface export`, git tabanlı registry, domain'ler arası etki isteği / cevabı; iki domain demosu (wallet + ikinci örnek servis) · ADR 0047 (Proposed)
 - [ ] Model sağlayıcı ayarı (Anthropic API / Bedrock / Azure / yerel), veri yerleşimi için

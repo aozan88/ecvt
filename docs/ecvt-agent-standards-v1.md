@@ -1,4 +1,8 @@
-# ECVT — Agent Artefakt Standardı v1
+# ECVT — Agent Artefakt Standardı v1 (v1.1: ADR 0050, Proposed)
+
+> **v1.1 (ADR 0050):** çıktı şemasında kanıt / gerekçe alanı karar alanından önce gelir;
+> kodla doğrulanabilen kriter `llm-judge` olmaz; `python-check` resmî puanlama tipidir.
+> Kod-only roller (a05, a09) ve `aNN_snake` klasör adı ADR 0050'deki sapmalardır.
 
 **Amaç:** 9 agent (a01–a09; a04 M11'e ertelendi) × 5 dosya = 45 artefakt. Bu doküman o 5 dosyanın standardını tanımlar.
 İlk agent (Manager) bu standardı oturtur; sonrakiler kopyala-değiştir.
@@ -132,6 +136,7 @@ No prose outside the JSON object.
 
 ### Standart
 - Anthropic tool-use formatı: `name`, `description`, `input_schema` (JSON Schema)
+- Karar veren çıktıda kanıt / gerekçe alanı karar alanından önce gelir (v1.1).
 - `description` en kritik alan — modelin tool'u **ne zaman** seçeceğini burası belirler.
   Tek cümle "ne yapar" + tek cümle "ne zaman kullan".
 - Her property'nin kendi `description`'ı olur. `required` her zaman açıkça yazılır.
@@ -214,7 +219,7 @@ async def run_<agent>(user_input: str):
 ### Standart
 - Her satır bir bağımsız test case (JSON Lines — satır sonunda virgül yok).
 - Zorunlu alanlar: `id`, `input`, `category`, `scoring`
-- `scoring` değerleri: `keyword-match` | `schema-valid` | `llm-judge`
+- `scoring` değerleri: `keyword-match` | `schema-valid` | `python-check` | `llm-judge` (v1.1); kodla doğrulanabilen kriter `llm-judge` olmaz
 - Kategori dağılımı — agent başına **min 12 case**:
   - %60 happy path (tipik kullanım)
   - %25 edge case (eksik girdi, muğlak istek, aşırı geniş kapsam)
@@ -236,7 +241,7 @@ async def run_<agent>(user_input: str):
 - [ ] ≥12 case, üç kategori de temsil edilmiş
 - [ ] Her `id` benzersiz ve agent prefix'li (`mr-`, `mgr-`, `qa-`…)
 - [ ] Rubric'ler ölçülebilir ("iyi olsun" değil, "≥3 pain point içersin")
-- [ ] En az 1 negatif case var (agent'ın sınırını test eder)
+- [ ] En az 2 negatif case var (agent'ın sınırını test eder; v1.1)
 
 ---
 

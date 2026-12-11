@@ -131,16 +131,17 @@ checks:
     expect_stdout: passed
 
   - id: G8-13b
-    desc: a06 eval holds >= 2 negative cases
+    desc: "a03, a05 and a06 evals hold >= 12 cases and >= 2 negative cases (standard v1.1)"
     cmd: |
       python -c "
       import json
-      rows = [json.loads(l) for l in open('agents/a06_evaluation/eval_dataset.jsonl') if l.strip()]
-      n = sum(str(r.get('category', '')).startswith('negative') for r in rows)
-      assert n >= 2, n
-      print(f'A06 NEGATIVE {n}')
+      for a in ('a03_scenario_generator', 'a05_execution', 'a06_evaluation'):
+          rows = [json.loads(l) for l in open(f'agents/{a}/eval_dataset.jsonl') if l.strip()]
+          n = sum(str(r.get('category', '')).startswith('negative') for r in rows)
+          assert len(rows) >= 12 and n >= 2, (a, len(rows), n)
+      print('EVAL HYGIENE OK')
       "
-    expect_stdout: A06 NEGATIVE
+    expect_stdout: EVAL HYGIENE OK
 
   - id: G8-13c
     desc: "a03's spec states its eval without the judge fallback: >= 80 %, or the limit (then also in README limitations)"
@@ -183,7 +184,7 @@ checks:
     expect_stdout: REPRODUCIBLE
 
   - id: G8-16
-    desc: "no M8 ADR is still Proposed (0045, 0046, 0050 and any ADR marked for M8)"
+    desc: "no M8 ADR is still Proposed (0045, 0046, 0050, 0051 and any ADR marked for M8)"
     cmd: |
       if grep -l '^\*\*Status:\*\* Proposed.*M8' docs/11-decisions/0*.md; then exit 1; fi
       echo "NO PROPOSED M8 ADR"

@@ -20,6 +20,10 @@ All notable changes to ECVT are documented here. Format based on
   `docs/11-decisions/README.md` (old-number map, 0004 gap, agent-standard deviations);
   Proposed ADRs 0045–0050; `gates/M8.yaml`. Agent specs a07 / a08 / a09 written, a04
   deferred to M11; DRAFT markers removed; a05 `CLAUDE.md` aligned with ADR 0018.
+- Kickoff addendum: agent standard v1.1 in ADR 0050 (evidence before decision; what code
+  can check is not `llm-judge`; `python-check` official), ADR 0051 graph schema 1.3 (test,
+  procedure, view nodes; knowledge.json pinned to the graph schema), M8 scope notes from
+  the archive scan; the local archive folder is git-ignored until it passes privacy_check.
 - G7-6 now reads v2.0.0's ADRs (0001–0044) only, so Etap 3 drafts do not reopen a closed gate.
 
 ## [2.0.0] — 2026-12-10
