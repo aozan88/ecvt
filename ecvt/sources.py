@@ -247,10 +247,17 @@ Source = Annotated[
 ]
 
 
+class AuditSettings(_Model):
+    """`audit:` in ecvt.yaml (M8-T7, ADR 0046): how long a run's audit.jsonl is kept."""
+
+    retention_days: int | None = Field(default=None, ge=1)  # None: keep every file
+
+
 class ProjectConfig(_Model):
     version: Literal[1]
     project: str
     sources: list[Source]
+    audit: AuditSettings | None = None
 
     @field_validator("sources")
     @classmethod

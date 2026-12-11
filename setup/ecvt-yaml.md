@@ -123,7 +123,7 @@ Auth headers, tokens, keys and URL secrets are masked in everything ECVT writes:
 | Check | Source | Default |
 |---|---|---|
 | environment | target `environment`, or `--environment` (cannot loosen `prod`) | dev |
-| methods | `prod`: GET / HEAD / OPTIONS only; `--allow-prod-writes "<reason>"` lifts it and writes the reason to `<out-dir>/audit.jsonl` | any outside prod |
+| methods | `prod`: GET / HEAD / OPTIONS only; `--allow-prod-writes "<reason>"` lifts it and writes the reason to the run's `audit.jsonl` | any outside prod |
 | hosts | `--base-url` must be the target's host or in its `allowed_hosts`; loopback names count as one | the base URL's host |
 | rate | target `rate_limit_per_s`, or `--rate-limit` | dev none · staging 20/s · prod 5/s |
 | kill switch | `--kill-file`, `ECVT_KILL_FILE` | `<out-dir>/STOP` |
@@ -132,3 +132,19 @@ While the kill file exists, nothing is sent and the remaining scenarios are reco
 as `stopped`. A refused request is recorded with `error_type: refused`.
 
 What a run creates, how it is named and that it is gone at the end: `setup/test-data.md` (M8-T5).
+
+## Audit (M8-T7, ADR 0046)
+
+Each `ecvt run` appends to `audit.jsonl` in its run folder (`<out-dir>/`, or
+`runs/<run_id>/` with `--manager`): who started it (`cli`, `page`, `pr`, `ci`, `watcher`)
+and the `ecvt.yaml` hash, each source's hash, a pointer to each `egress.jsonl` line, each
+decision with its evidence line and label (`rule`, `model`, ...), each output's hash, one
+`cost` line per model call. Hashes, ids and pointers only; every line holds the previous
+line's hash, so an edit shows. `run.json` gets `model_usage` per model (failed attempts and
+abandoned stage threads included); M8-T10's budget cap reads its `cost_usd`.
+
+    ecvt audit show artifacts/runs/<run>              # verify the chain, list the events
+    ecvt audit export artifacts --since 2026-12-01 --format csv -o audit.csv
+
+`export` refuses a broken chain. `audit: {retention_days: 90}` in `ecvt.yaml` removes whole
+audit files older than that at the next run, and that run's audit records the removal.

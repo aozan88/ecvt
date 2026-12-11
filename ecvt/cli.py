@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from agents.a06_evaluation.agent import DEFAULT_JUDGE_PARALLEL
-from ecvt import tracing
+from ecvt import audit, tracing
 from ecvt.execution import DEFAULT_BASE_URL
 from ecvt.llm import DEFAULT_MANAGER_MODEL, DEFAULT_SUBAGENT_MODEL, Usage, load_env
 from ecvt.reporting import (
@@ -100,14 +100,14 @@ class Progress:
         os.replace(tmp, self.path)
 
 
-def _run_safety(args: argparse.Namespace, out_dir: Path) -> Any:
+def _run_safety(args: argparse.Namespace, out_dir: Path, audit_path: Path | None = None) -> Any:
     """M8-T4: environment, host allowlist, rate limit and kill switch of this run."""
     from ecvt import run_safety
 
     safety = run_safety.build(
         base_url=args.base_url, target_dir=args.target, environment=args.environment,
         rate_per_s=args.rate_limit, kill_file=args.kill_file, allow_prod_writes=args.allow_prod_writes,
-        out_dir=out_dir,
+        out_dir=out_dir, audit_path=audit_path,
     )  # fmt: skip
     print(f"run safety — {safety.describe()}", flush=True)
     return run_safety.activate(safety)
@@ -136,6 +136,16 @@ def _cleanup_report(lifecycle: Any, out_dir: Path) -> bool:
     return lifecycle.report["ok"] or not lifecycle.report.get("required")
 
 
+def _open_audit(args: argparse.Namespace, run_dir: Path, run_id: str, via: str) -> audit.RunAudit:
+    """M8-T7 (ADR 0046): the run's audit.jsonl, opened before anything is sent; old audit
+    files past `audit.retention_days` are removed, and the removal is an event here."""
+    ra = audit.RunAudit.open(run_dir, run_id, via=via, target=args.target, plugin=args.plugin,
+                             environment=args.environment, status_file=args.status_file)  # fmt: skip
+    if days := audit.retention_days(args.target):
+        audit.prune(Path(args.out_dir), days, ra.log)
+    return ra
+
+
 def _left_behind(out_dir: Path) -> int:
     print(f"\nStopped: test data left on the target (test_data.required); see {out_dir}/cleanup.json",
           file=sys.stderr)  # fmt: skip
@@ -149,11 +159,23 @@ def run_chain(args: argparse.Namespace) -> int:
 
 
 def _run_chain(args: argparse.Namespace, root: Any) -> int:
-    # Resolved before anything is spent: an unknown or unimplemented plugin
-    # must fail here, not after a paid scenario-generation call.
     out_dir = Path(args.out_dir)
     if args.timestamped:
         out_dir = out_dir / "runs" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    run_id = audit.new_run_id()
+    ra = _open_audit(args, out_dir, run_id, "chain")
+    code, status = 1, "failed"
+    try:
+        code = _chain(args, root, out_dir, run_id, ra)
+        status = "completed"
+        return code
+    finally:
+        ra.close(status, code)
+
+
+def _chain(args: argparse.Namespace, root: Any, out_dir: Path, run_id: str, ra: audit.RunAudit) -> int:
+    # Resolved before anything is spent: an unknown or unimplemented plugin
+    # must fail here, not after a paid scenario-generation call.
     safety = _run_safety(args, out_dir)
     lifecycle = _test_data(args)
     plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout,
@@ -178,6 +200,7 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         if args.scenarios:
             _stage(f"reusing scenarios from {args.scenarios}", 1, total)
             progress.at("generate", "reusing scenarios")
+            ra.source("scenarios", args.scenarios)
             scenarios = read_scenarios_jsonl(args.scenarios)
             # A run directory stands on its own: the reports read the scenarios from
             # it, so a reused set is copied in rather than referenced.
@@ -190,9 +213,11 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
 
             _stage("generating scenarios", 1, total)
             progress.at("generate", "generating scenarios")
+            spec = _spec_path(args.target)
+            ra.source("spec", spec)
             try:
                 scenario_set, result = generate_scenario_set(
-                    spec_path=_spec_path(args.target),
+                    spec_path=spec,
                     target=args.target,
                     model=args.scenario_model or args.model,
                     per_category=args.per_category,
@@ -246,10 +271,12 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         _merge(usage, judge_usage)
         by_stage["evaluate"] = _stage_cost(judge_usage)
         write_scores_jsonl(scores_path, scores)
+        ra.decisions(scores_path)
 
     stats = summarize(scores)
     elapsed = time.perf_counter() - started
     run_meta: dict[str, Any] = {
+        "run_id": run_id,
         "target": args.target,
         "base_url": args.base_url,
         "plugin": plugin.name,
@@ -269,6 +296,9 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         # `usage` merges tokens under one model, which misprices a run whose
         # generator differs from its judge (M4-T5).
         "usage": {**usage.as_dict(), "cost_usd": _total_cost(by_stage), "by_stage": by_stage},
+        # M8-T7: every model call of the run per model, failed attempts included;
+        # the M8-T10 budget cap reads model_usage.cost_usd.
+        "model_usage": audit.model_usage(),
     }
     (out_dir / "run.json").write_text(
         json.dumps(run_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -372,6 +402,9 @@ def export_run_files(state: dict[str, Any], runs_dir: Path, elapsed_s: float = 0
                 for s, u in zip(state["plan"], stage_usage, strict=True)
             },
         },
+        # M8-T7: per model, the Manager's SDK session (Sonnet, Haiku relays) apart from
+        # every stage model call — an abandoned stage thread's calls included.
+        "model_usage": audit.model_usage(session),
     }
     (run_dir / "run.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -416,19 +449,36 @@ def run_via_manager(args: argparse.Namespace) -> int:
 
 
 def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
+    from agents.a01_manager.agent import new_run_id
+
+    runs_dir = Path(args.out_dir) / "runs"
+    run_id = new_run_id()
+    ra = _open_audit(args, runs_dir / run_id, run_id, f"manager:{args.manager_mode}")
+    code, status = 1, "failed"
+    try:
+        code = _manager(args, root, runs_dir, run_id, ra)
+        status = "completed"
+        return code
+    finally:
+        state_file = runs_dir / run_id / "state.json"
+        state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
+        ra.close(state.get("status") or status, code, session=state.get("manager_session"),
+                 skip=("state.tmp",))  # fmt: skip
+
+
+def _manager(args: argparse.Namespace, root: Any, runs_dir: Path, run_id: str, ra: audit.RunAudit) -> int:
     from agents.a01_manager.agent import STAGES as MANAGER_STAGES
-    from agents.a01_manager.agent import new_run_id, run_manager
+    from agents.a01_manager.agent import run_manager
     from agents.a01_manager.planner import run_planned
 
     # Same fail-fast as run_chain: the Manager would otherwise spend a02 and a03
     # before its execution stage found the plugin unusable.
-    safety = _run_safety(args, Path(args.out_dir))
+    safety = _run_safety(args, Path(args.out_dir), audit_path=ra.log.path)
     lifecycle = _test_data(args)
     load_plugin(args.plugin, PluginContext(base_url=args.base_url, safety=safety, test_data=lifecycle))
+    ra.source("spec", Path(args.target) if Path(args.target).is_file() else Path(args.target) / SPEC_NAME)
     os.environ["ECVT_BASE_URL"] = args.base_url
     os.environ["ECVT_SUBAGENT_MODEL"] = args.model
-    runs_dir = Path(args.out_dir) / "runs"
-    run_id = new_run_id()
     started = time.perf_counter()
     print(f"[manager:{args.manager_mode}] {run_id}", flush=True)
     stages = list(MANAGER_STAGES)
@@ -475,6 +525,7 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
         print(f"      {s}: {rec['status']} (attempts {rec['attempts']}) {rec['summary'] or ''}")
     out_dir = export_run_files(state, runs_dir, time.perf_counter() - started)
     clean = _cleanup_report(lifecycle, out_dir)  # M8-T5, also for a failed run
+    ra.decisions(out_dir / "scores.jsonl")
     if tracing.enabled():
         meta = json.loads((out_dir / "run.json").read_text(encoding="utf-8"))
         root.set_attrs({"ecvt.run_dir": str(out_dir), "ecvt.run_id": run_id,
@@ -958,6 +1009,36 @@ def write_impact_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def audit_command(args: argparse.Namespace) -> int:
+    """`ecvt audit show <run>` and `ecvt audit export` (M8-T7, ADR 0046)."""
+    if args.audit_command == "show":
+        path = Path(args.run)
+        path = path / audit.AUDIT_FILE if path.is_dir() else path
+        if not path.is_file():
+            print(f"No audit file at {path}", file=sys.stderr)
+            return 1
+        rows = audit.show(path)
+        print("\n".join(rows))
+        return 0 if audit.verify(path).ok else 1
+    if not audit.find(Path(args.root)):
+        print(f"No audit.jsonl under {args.root}", file=sys.stderr)
+        return 1
+    try:
+        text = audit.export(Path(args.root), since=args.since, fmt=args.format)
+    except audit.AuditBroken as exc:
+        print(f"Refused: {exc}", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"--since: {exc}", file=sys.stderr)
+        return 2
+    if args.output:
+        Path(args.output).write_text(text, encoding="utf-8")
+        print(f"{text.count(chr(10)) - (args.format == 'csv')} event(s) → {args.output}")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -1088,6 +1169,16 @@ def build_parser() -> argparse.ArgumentParser:
     delta.add_argument("--count", type=int, default=6, help="How many new scenarios.")
     delta.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
     delta.add_argument("-o", "--out", help="Where to write it (default: runs/delta-<id>.jsonl).")
+
+    aud = sub.add_parser("audit", help="Read a run's audit.jsonl, or export them all (M8-T7, ADR 0046).")
+    aud_sub = aud.add_subparsers(dest="audit_command", required=True)
+    show = aud_sub.add_parser("show", help="Check one run's hash chain and list its events.")
+    show.add_argument("run", help="A run directory, or its audit.jsonl.")
+    exp = aud_sub.add_parser("export", help="Every audit line under a folder; refuses if a chain is broken.")
+    exp.add_argument("root", nargs="?", default="artifacts", help="Folder searched for audit.jsonl files.")
+    exp.add_argument("--since", help="Only events at or after this ISO date or time (UTC if no zone).")
+    exp.add_argument("--format", choices=("jsonl", "csv"), default="jsonl")
+    exp.add_argument("-o", "--output", help="Write here instead of stdout.")
 
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     run.add_argument(
@@ -1231,6 +1322,9 @@ def dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
 
     if args.command == "graph":
         return write_graph(args)
+
+    if args.command == "audit":
+        return audit_command(args)
 
     if args.command == "sources":
         return list_sources(args)

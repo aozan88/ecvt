@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from ecvt import egress, tracing
+from ecvt import audit, egress, tracing
 
 DEFAULT_SUBAGENT_MODEL = os.environ.get("ECVT_SUBAGENT_MODEL", "claude-haiku-5-5")
 # The planner (ADR 0020): Haiku met a01's bar at 100% over 3 runs, as Sonnet did (M4-T3).
@@ -589,9 +589,11 @@ def structured_call(
             egress.record(label, model, attempt, request, redactions)
             response = client.messages.create(**request)
             usage.add_response(response)
+            this_call = Usage(model=model)
+            this_call.add_response(response)
+            # M8-T7: every call, kept or abandoned, counts toward the run's model_usage
+            audit.LEDGER.add(label, model, attempt, this_call.as_dict())
             if tracing.enabled():
-                this_call = Usage(model=model)
-                this_call.add_response(response)
                 call_span.set_attrs(tracing.generation_attributes(
                     model=model, usage=this_call, attempt=attempt,
                     stop_reason=getattr(response, "stop_reason", None),
