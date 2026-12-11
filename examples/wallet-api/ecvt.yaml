@@ -1,0 +1,27 @@
+# ECVT project config for the wallet example (ADR 0045, M8-T1): every input ECVT may
+# read is one source. Credentials are env var *names*; nothing here is a secret.
+# `ecvt graph --sources examples/wallet-api/ecvt.yaml` builds the same graph as
+# `ecvt graph --target examples/wallet-api --schema examples/wallet-api/schema.sql`.
+version: 1
+project: wallet-api
+sources:
+  - id: api
+    type: repo
+    path: .
+    contract: openapi.json
+    config: [config.yaml]
+    send_to_model: true      # public example; a private repo would say redacted or false
+    owner: ecvt-examples
+
+  - id: store
+    type: db
+    schema_files: [schema.sql]   # offline DDL; a live database is `dsn_env: <ENV NAME>`
+    send_to_model: true
+    owner: ecvt-examples
+
+  - id: wallet
+    type: target
+    base_url: http://127.0.0.1:8000
+    environment: dev
+    auth:
+      type: none
