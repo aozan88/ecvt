@@ -1,6 +1,6 @@
 # ADR 0047 — Federation v0: one ECVT per domain, surfaces in a git registry (hub-spoke)
 
-**Status:** Proposed (decided in M10, after the two-domain demo)
+**Status:** Proposed (decided in M10; Master Plan v9 D-12: RC ships the surface schema and this ADR, the live two-domain demo is first on the RC cut list)
 **Date:** 2026-12-11
 **Context:** ECVT runs as one process over one graph (`graph.json`, ADR 0028) and one set
 of credentials. A large organisation breaks that four ways (Master Plan v8 § 8):
