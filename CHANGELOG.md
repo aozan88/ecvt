@@ -5,6 +5,33 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
+## [2.1.0] — 2026-12-14
+M8 closes: ECVT connects to a real project safely and installs anywhere. One
+`ecvt.yaml` names every source; `ecvt init` writes it and `ecvt doctor` checks it. The
+project's own tests join the graph, each link with its evidence. Measured on a second
+real repository against its own tests, with the truth fixed before any run (ADR 0054;
+aggregate rates in `docs/09-evaluation/real-repo.md`).
+
+- **Connect** (8A):
+  - One access layer: repo, docs, db, integrations and the target's identity, with
+    credentials as env var names only (T1, T2).
+  - `send_to_model` per source, KVKK / GDPR redaction, and an `egress.jsonl` of sizes
+    and hashes (T3).
+  - In prod, only GET / HEAD / OPTIONS go out (T4); a test-data lifecycle (T5);
+    injection hardening (T6).
+  - A hash-chained `audit.jsonl` (T7).
+  - pytest / xUnit / Postman tests as graph nodes, each link with its provenance (T8).
+  - Flags, schedules, procedures and views (T9).
+  - Run and day `max_usd` (T10).
+- **Install and run** (8B): pip, a non-root image, a composite GitHub Action, GitLab and
+  Azure DevOps templates, SBOM and license scans, DCO (T11); a public fixture CI under a
+  minute (T12).
+- **Breaking:** the `rules+check` route is removed (ADR 0053, amends 0043). An old
+  `route.json` is still read.
+- **Docs**: the landing page shows ECVT on your repository (EN + TR).
+
+The M8 ADRs (0045, 0046, 0050–0054) are decided; 0047–0049 belong to M9–M11.
+
 ### Added
 - **Real-repo runner** (M8-T12, ADR 0054): `scripts/real_repo.py`, in four steps from a
   working folder outside both repositories. `--select` picks the changes by rule before
