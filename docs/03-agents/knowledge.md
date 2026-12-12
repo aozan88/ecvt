@@ -28,7 +28,7 @@ route. Not a Manager stage (`agents/a01_manager/` does not call it).
 |---|---|
 | `ecvt knowledge runs/ -o runs/knowledge.json` | `learn(flows)` → `knowledge.json` (`write_knowledge`) |
 | `ecvt impact --change … --scenarios … --knowledge runs/knowledge.json` | `hint_impact` after the model |
-| `scripts/pr_impact.py --knowledge` | the same, in the PR workflow |
+| `ecvt pr prepare --knowledge` | the same, in the PR workflow (`action.yml`) |
 | `scripts/knowledge_benchmark.py`, `scripts/private_replay.py --knowledge` | measurement (M7-T2) |
 
 ## 3. Signature

@@ -105,7 +105,7 @@ follows dependency, so it reaches a scenario from any element it depends on.
 sequenceDiagram
   participant GH as GitHub PR
   participant WF as impact-on-pr.yml
-  participant PI as pr_impact.py
+  participant PI as ecvt pr (action.yml)
   participant B as base app, port 8001
   participant H as head app, port 8000
   GH->>WF: pull_request (examples/wallet-api/**)

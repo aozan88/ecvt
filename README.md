@@ -80,6 +80,13 @@ what the PR newly broke from what already failed. One comment is kept up to date
 
 A scheduled run replays the frozen set on main every night.
 
+**On your repository:** the same check is a GitHub Action (`uses: aozan88/ecvt@<sha>`,
+[`action.yml`](action.yml)), a GitLab or Azure DevOps job ([`templates/ci/`](templates/ci/)), a
+container (`ghcr.io/aozan88/ecvt`), or four `ecvt pr` commands with no CI at all. Your
+`ecvt.yaml` names the target's files. Install, inputs and the supply-chain checks
+(pinned actions, SBOM, vulnerability and licence scans, DCO):
+[setup/distribution.md](setup/distribution.md).
+
 ## Architecture
 
 ```mermaid

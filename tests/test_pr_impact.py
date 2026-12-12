@@ -1,7 +1,6 @@
 """Continuous validation on a PR (M7-T3): the change folder from git, the walk's
 comment, the delta's cache and budget, and the workflow's fork rules."""
 
-import importlib.util
 import json
 import re
 import shutil
@@ -16,9 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 WALLET = ROOT / "examples" / "wallet-api"
 WORKFLOW = ROOT / ".github" / "workflows" / "impact-on-pr.yml"
 
-spec = importlib.util.spec_from_file_location("pr_impact", ROOT / "scripts" / "pr_impact.py")
-pr = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(pr)
+from ecvt import pr_impact as pr
 
 
 @pytest.fixture
@@ -27,7 +24,7 @@ def repo(tmp_path, monkeypatch):
     root = tmp_path / "repo"
     target = root / "examples" / "wallet-api"
     (target / "scenarios").mkdir(parents=True)
-    for name in ("openapi.json", "config.yaml", "schema.sql"):
+    for name in ("openapi.json", "config.yaml", "schema.sql", "ecvt.yaml"):
         shutil.copy(WALLET / name, target / name)
     shutil.copy(WALLET / "scenarios" / "frozen-v1.jsonl", target / "scenarios")
     git = ["git", "-c", "user.email=t@t", "-c", "user.name=t"]
@@ -39,7 +36,9 @@ def repo(tmp_path, monkeypatch):
 
 
 def _prepare(out: Path, *extra: str) -> dict:
-    assert pr.main(["prepare", "--base", "HEAD", "--title", "t", "--out", str(out), *extra]) == 0
+    where = [] if "--config" in extra else ["--target", "examples/wallet-api"]
+    assert pr.main(["prepare", "--base", "HEAD", "--title", "t", "--out", str(out), *where,
+                    "--scenarios", "examples/wallet-api/scenarios/frozen-v1.jsonl", *extra]) == 0
     return json.loads((out / "state.json").read_text())
 
 
@@ -83,6 +82,47 @@ def test_a_new_operation_nobody_calls_is_said_to_need_new_cases_not_the_model(re
     assert "no existing scenario calls it" in comment and "names no operation" not in comment
 
 
+def test_ecvt_yaml_names_the_target_and_its_files(repo, tmp_path):
+    """M8-T11: the action takes the project's ecvt.yaml, not a fixed wallet path."""
+    assert pr.layout("examples/wallet-api/ecvt.yaml", None) == (
+        "examples/wallet-api", (("contract", "openapi.json"), ("config", "config.yaml"), ("schema", "schema.sql")))
+    shutil.copy(WALLET / "changes" / "c2-history-endpoint" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    state = _prepare(tmp_path / "out", "--config", "examples/wallet-api/ecvt.yaml")
+    assert state["target"] == "examples/wallet-api" and state["counts"]["invalidated"] == 5
+
+
+def test_a_target_at_the_repository_root_and_a_nested_contract(repo, tmp_path):
+    (repo / "api").mkdir()
+    shutil.move(repo / "examples/wallet-api/openapi.json", repo / "api/openapi.json")
+    (repo / "ecvt.yaml").write_text("version: 1\nproject: p\nsources:\n"
+                                    "  - {id: r, type: repo, path: ., contract: api/openapi.json}\n")  # fmt: skip
+    subprocess.run(["git", "add", "-A"], cwd=repo, check=True)
+    subprocess.run(["git", "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "move"], cwd=repo, check=True)
+    assert pr.layout("ecvt.yaml", None) == (".", (("contract", "api/openapi.json"),))
+    shutil.copy(WALLET / "changes" / "c2-history-endpoint" / "openapi.json", repo / "api/openapi.json")
+    state = _prepare(tmp_path / "out", "--config", "ecvt.yaml")
+    assert state["diffed"] == ["contract"] and (tmp_path / "out/change/before/api/openapi.json").is_file()
+
+
+def test_prepare_needs_a_config_or_a_target_and_says_what_is_wrong(repo, tmp_path, capsys):
+    with pytest.raises(SystemExit):
+        pr.main(["prepare", "--base", "HEAD", "--scenarios", "s.jsonl"])
+    args = ["prepare", "--base", "HEAD", "--scenarios", "s.jsonl", "--out", str(tmp_path / "o")]
+    assert pr.main([*args, "--config", "missing/ecvt.yaml"]) == 2
+    assert "cannot read" in capsys.readouterr().err
+
+
+def test_ecvt_pr_runs_from_any_folder_with_repo(repo, tmp_path, monkeypatch, capsys):
+    from ecvt.cli import main as cli
+
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(pr, "REPO_ROOT", tmp_path)  # --repo sets it back to the checkout
+    out = tmp_path / "out"
+    assert cli(["pr", "--repo", str(repo), "prepare", "--base", "HEAD", "--config", "examples/wallet-api/ecvt.yaml",
+                "--scenarios", "examples/wallet-api/scenarios/frozen-v1.jsonl", "--out", str(out)]) == 0  # fmt: skip
+    assert json.loads((out / "state.json").read_text())["changed"] is False
+
+
 def test_unreached_groups_say_why_each_is_unreached():
     line = pr.unreached(["operation:GET /x", "config_key:fee", "rule:r1"], model=False)
     assert line == ("`operation:GET /x` — no existing scenario calls it; new cases (label `impact:delta`) can · "
@@ -101,7 +141,7 @@ def test_the_pr_text_alone_is_a_change_only_for_the_model(repo, tmp_path):
 def _changed(out: Path, spent: float = 0.0, cap: float = 0.25) -> None:
     out.mkdir(parents=True, exist_ok=True)
     pr._save(out, {"changed": True, "target": "examples/wallet-api", "delta_hash": "abc", "spent_usd": spent,
-                   "max_usd": cap})  # fmt: skip
+                   "max_usd": cap, "scenarios": "examples/wallet-api/scenarios/frozen-v1.jsonl"})  # fmt: skip
     (out / "change.json").write_text(json.dumps({"id": "pr", "kind": "api", "title": "t", "document": "t"}))
     (out / "impact.json").write_text(json.dumps({"change": "pr", "kind": "api", "mode": "rules-only"}))
 
@@ -242,8 +282,59 @@ def test_the_workflow_keeps_pr_text_out_of_commands():
 def test_the_model_and_the_delta_need_their_labels():
     steps = {s.get("name", ""): s for s in _workflow()["jobs"]["pr"]["steps"]}
     model = steps["Impact — model (label impact:model, same-repo PRs only)"]
-    assert "env.USE_MODEL == 'true'" in model["if"] and "--model --max-usd" in model["run"]
+    assert "env.USE_MODEL == 'true'" in model["if"] and model["uses"] == "./"
+    assert model["with"]["mode"] == "model" and "MAX_USD" in model["with"]["max-usd"]
     walk = steps["Impact — walk ($0)"]
-    assert "--model" not in walk["run"] and "secrets" not in json.dumps(walk)
+    assert walk["with"]["mode"] == "walk" and "secrets" not in json.dumps(walk)
     env = _workflow()["jobs"]["pr"]["env"]
     assert "'impact:model'" in env["USE_MODEL"] and "'impact:delta'" in env["WANT_DELTA"]
+
+
+# ------------------------------------------------------------------ the action (M8-T11)
+
+ACTION = ROOT / "action.yml"
+
+
+def test_the_action_takes_every_input_through_the_environment():
+    """No `${{ }}` text inside a command: an input, a title or a body could close the
+    quote and run as shell. PR text reaches ECVT only as files."""
+    action = yaml.safe_load(ACTION.read_text())
+    assert action["runs"]["using"] == "composite"
+    for step in action["runs"]["steps"]:
+        assert "${{" not in step.get("run", ""), step.get("name")
+    text = json.dumps(action)
+    assert text.count("github.event.pull_request.title") == 1 and "secrets." not in text
+    [prepare] = [s for s in action["runs"]["steps"] if s.get("id") == "ecvt"]
+    assert "--title-file" in prepare["run"] and "mode must be walk or model" in prepare["run"]
+    assert action["inputs"]["mode"]["default"] == "walk"  # $0 unless asked
+
+
+def test_the_workflow_runs_ecvt_through_the_action_with_no_fixed_target():
+    wf = _workflow()
+    steps = wf["jobs"]["pr"]["steps"]
+    assert sum(1 for s in steps if s.get("uses") == "./") == 4  # walk, model, delta, finish
+    assert wf["env"]["CONFIG"].endswith("ecvt.yaml")
+    runs = " ".join(s.get("run", "") for job in wf["jobs"].values() for s in job["steps"])
+    assert "examples/wallet-api" not in runs and "pr_impact.py" not in runs
+
+
+def test_the_action_runs_prepare_as_a_workflow_would(repo, tmp_path):
+    """The action's shell step, run here with its inputs as env vars."""
+    action = yaml.safe_load(ACTION.read_text())
+    [step] = [s for s in action["runs"]["steps"] if s.get("id") == "ecvt"]
+    shutil.copy(WALLET / "changes" / "c2-history-endpoint" / "openapi.json", repo / "examples/wallet-api/openapi.json")
+    (tmp_path / "ecvt-pr-title.txt").write_text("Drop history")
+    (tmp_path / "ecvt-pr-body.md").write_text("")
+    env = {"PATH": __import__("os").environ["PATH"], "RUNNER_TEMP": str(tmp_path), "CMD": "prepare",
+           "CONFIG": "examples/wallet-api/ecvt.yaml", "TARGET": "", "MODE": "walk", "MAX_USD": "0.25",
+           "SCENARIOS": "examples/wallet-api/scenarios/frozen-v1.jsonl", "BASE": "HEAD", "OUT": "runs/pr",
+           "CACHE": ".ecvt-delta", "RUN": "", "GITHUB_OUTPUT": str(tmp_path / "out.txt")}  # fmt: skip
+    if shutil.which("ecvt") is None:
+        pytest.skip("the ecvt console script is not installed")
+    done = subprocess.run(["bash", "-c", step["run"]], cwd=repo, env=env, capture_output=True, text=True, check=False)
+    assert done.returncode == 0, done.stderr
+    outputs = (tmp_path / "out.txt").read_text()
+    assert "comment=runs/pr/comment.md" in outputs and "rerun=0" in outputs and "delta-hash=" in outputs
+    bad = subprocess.run(["bash", "-c", step["run"]], cwd=repo, env={**env, "MODE": "model;id"},
+                         capture_output=True, text=True, check=False)  # fmt: skip
+    assert bad.returncode == 2 and "mode must be walk or model" in bad.stdout

@@ -28,7 +28,7 @@ Entry points:
 |---|---|
 | `ecvt regression --before <run> --after <run> [--impact] [--explain --change] [--fail-on-alarm]` | `diff_runs` → `explain` (`ecvt/cli.py` `write_regression`) |
 | `ecvt impact --change … --scenarios … --before-url … --after-url …` | change → impact → route → replay both → `diff_runs` (`ecvt/cli.py` `_change_flow`) |
-| PR workflow (`impact-on-pr.yml` → `scripts/pr_impact.py`) | base vs. head replay of the selected scenarios → `diff_runs`, writes `regression.json` |
+| PR workflow (`impact-on-pr.yml` → `action.yml` → `ecvt pr`) | base vs. head replay of the selected scenarios → `diff_runs`, writes `regression.json` |
 
 Replays run a05 as code (ADR 0018). a09 learns from the `regression.json` this
 agent writes (ADR 0041).

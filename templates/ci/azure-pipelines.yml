@@ -1,0 +1,86 @@
+# ECVT change impact on an Azure DevOps pull request (M8-T11). Add as a pipeline and set
+# it as a build validation policy on your main branch. The walk is $0 and needs no key.
+#
+# Optional pipeline variables (secret):
+#   ANTHROPIC_API_KEY   with ecvtMode=model, the model reads the PR text (budget-capped)
+# The comment is posted with the pipeline's own token: give the build service
+# "Contribute to pull requests" on the repository, or set postComment to false.
+# The PR title and description reach ECVT only as files, never on a command line.
+
+trigger: none
+pr:
+  branches:
+    include: [main]
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  ecvtConfig: ecvt.yaml                     # your project's ecvt.yaml (ADR 0045)
+  ecvtScenarios: tests/ecvt/scenarios.jsonl
+  ecvtMode: walk                            # walk ($0) | model
+  ecvtMaxUsd: "0.25"
+  ecvtVersion: v2.1.0                       # a released tag; pin it
+  postComment: "true"
+
+steps:
+  - checkout: self
+    fetchDepth: 0                           # the base commit must be in the clone
+    persistCredentials: true
+
+  - task: UsePythonVersion@0
+    inputs:
+      versionSpec: "3.11"
+
+  - bash: pip install --quiet "git+https://github.com/aozan88/ecvt@${ECVT_VERSION}"
+    displayName: Install ECVT
+    env:
+      ECVT_VERSION: $(ecvtVersion)
+
+  - bash: |
+      set -euo pipefail
+      base=$(git merge-base HEAD "origin/${TARGET_BRANCH#refs/heads/}")
+      api="$ORG_URL$PROJECT/_apis/git/repositories/$REPO_ID/pullRequests/$PR_ID?api-version=7.1"
+      curl -sf -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" "$api" > pr.json || echo '{}' > pr.json
+      python3 -c 'import json; d=json.load(open("pr.json")); open(".ecvt-title.txt","w").write(d.get("title","")); open(".ecvt-body.md","w").write(d.get("description",""))'
+      model=""
+      key="${ANTHROPIC_API_KEY:-}"
+      case "$key" in '$('*) key="" ;; esac  # an undefined variable arrives as its own name
+      if [ "$ECVT_MODE" = "model" ] && [ -n "$key" ]; then model="--model"; fi
+      ecvt pr prepare --base "$base" --config "$ECVT_CONFIG" --scenarios "$ECVT_SCENARIOS" \
+        --title-file .ecvt-title.txt --body-file .ecvt-body.md --out runs/pr --max-usd "$ECVT_MAX_USD" $model
+    displayName: ECVT — what the PR reaches
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      ANTHROPIC_API_KEY: $(ANTHROPIC_API_KEY)
+      TARGET_BRANCH: $(System.PullRequest.TargetBranch)
+      ORG_URL: $(System.CollectionUri)
+      PROJECT: $(System.TeamProjectId)
+      REPO_ID: $(Build.Repository.ID)
+      PR_ID: $(System.PullRequest.PullRequestId)
+      ECVT_CONFIG: $(ecvtConfig)
+      ECVT_SCENARIOS: $(ecvtScenarios)
+      ECVT_MODE: $(ecvtMode)
+      ECVT_MAX_USD: $(ecvtMaxUsd)
+
+  # Your replays go here, as in .github/workflows/impact-on-pr.yml: start the target at the
+  # base and at the PR's head, `ecvt run --scenarios runs/pr/rerun.jsonl` into
+  # runs/pr/before and runs/pr/replay, then `ecvt pr finish --out runs/pr`.
+
+  - bash: |
+      python3 -c 'import json; print(json.dumps({"comments": [{"content": open("runs/pr/comment.md").read(), "commentType": 1}], "status": 1}))' > thread.json
+      curl -sf -X POST -H "Authorization: Bearer $SYSTEM_ACCESSTOKEN" -H "Content-Type: application/json" \
+        --data @thread.json \
+        "$ORG_URL$PROJECT/_apis/git/repositories/$REPO_ID/pullRequests/$PR_ID/threads?api-version=7.1" > /dev/null
+    displayName: Post the comment
+    condition: and(succeeded(), eq(variables['postComment'], 'true'))
+    env:
+      SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      ORG_URL: $(System.CollectionUri)
+      PROJECT: $(System.TeamProjectId)
+      REPO_ID: $(Build.Repository.ID)
+      PR_ID: $(System.PullRequest.PullRequestId)
+
+  - publish: runs/pr
+    artifact: ecvt-impact
+    condition: always()

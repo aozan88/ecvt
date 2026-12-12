@@ -1276,6 +1276,10 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument("--format", choices=("jsonl", "csv"), default="jsonl")
     exp.add_argument("-o", "--output", help="Write here instead of stdout.")
 
+    pr = sub.add_parser("pr", add_help=False, help="Continuous validation on a pull request: prepare, delta, "
+                        "finish, summary (M7-T3; `ecvt pr --help`). What `action.yml` runs (M8-T11).")  # fmt: skip
+    pr.add_argument("pr_args", nargs=argparse.REMAINDER)
+
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     _budget_arg(run)
     run.add_argument(
@@ -1410,6 +1414,11 @@ def main(argv: list[str] | None = None) -> int:
     from ecvt import budget, egress
 
     load_env()
+    argv = sys.argv[1:] if argv is None else list(argv)
+    if argv[:1] == ["pr"]:  # its own parser: `ecvt pr --repo R prepare …` (options before the step)
+        from ecvt.pr_impact import main as pr_main
+
+        return pr_main(argv[1:])
     parser = build_parser()
     args = parser.parse_args(argv)
     try:

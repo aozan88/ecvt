@@ -6,6 +6,25 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Distribution** (M8-T11, `setup/distribution.md`):
+  - `action.yml`, a composite GitHub Action: `command` (prepare · delta · finish ·
+    summary), `config` (ecvt.yaml) or `target`, `scenarios`, `mode` (walk · model),
+    `max-usd`. Every input reaches the shell as an env var; the PR text only as files.
+    `impact-on-pr.yml` now runs ECVT through it (`uses: ./`), and the wallet path is no
+    longer fixed in its commands.
+  - `ecvt pr …`: the PR check moved into the package (`ecvt/pr_impact.py`), so pip, the
+    image and other CIs run it. `--config ecvt.yaml` names the contract, settings and
+    schema; `--repo` sets the checkout. `scripts/pr_impact.py` still works.
+  - `Dockerfile` (non-root, git, only the package) and `release.yml`: on a version tag,
+    PyPI by trusted publishing (once the owner sets it up) and `ghcr.io/aozan88/ecvt`
+    with an SBOM attestation and provenance. The tag must match `pyproject.toml`.
+  - `templates/ci/gitlab-ci.yml` and `azure-pipelines.yml`: walk by default, MR / PR
+    text as files, the comment posted when a token is given.
+  - Supply chain: every workflow declares `permissions:`; every outside action is pinned
+    to a commit SHA. `ci.yml` writes a CycloneDX SBOM of the runtime set, runs
+    `pip-audit`, and fails on a non-permissive licence.
+  - `CONTRIBUTING.md` with the DCO, and `dco.yml` checks outside PRs' sign-offs
+    (`scripts/dco_check.py`).
 - **Access layer** (M8-T1, ADR 0045 Proposed): `ecvt.yaml` `sources:` lists every input ECVT
   may read — `repo`, `docs`, `db` (schema only; rows off), `integration`, `target`
   (environment, API key / OAuth2 client credentials / role users). Credentials are env var

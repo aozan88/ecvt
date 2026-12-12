@@ -1,0 +1,47 @@
+# ECVT change impact on a GitLab merge request (M8-T11). Copy into your .gitlab-ci.yml
+# (or `include:` it) and set the three variables below. The walk is $0 and needs no key.
+#
+# Optional CI/CD variables (Settings > CI/CD > Variables, masked and protected):
+#   ANTHROPIC_API_KEY   with ECVT_MODE=model, the model reads the MR text (budget-capped)
+#   ECVT_GITLAB_TOKEN   a project access token (api scope) to post the comment on the MR;
+#                       without it the comment is a job artifact only
+# The MR title and description reach ECVT only as files, never on a command line.
+# Protected variables are not given to pipelines of MRs from forks, so a fork walks.
+
+ecvt-impact:
+  image: python:3.11-slim
+  stage: test
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+  variables:
+    GIT_DEPTH: "0"                           # the base commit must be in the clone
+    ECVT_CONFIG: ecvt.yaml                   # your project's ecvt.yaml (ADR 0045)
+    ECVT_SCENARIOS: tests/ecvt/scenarios.jsonl
+    ECVT_MODE: walk                          # walk ($0) | model
+    ECVT_MAX_USD: "0.25"
+    ECVT_VERSION: "v2.1.0"                   # a released tag; pin it
+  script:
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends git > /dev/null
+    - pip install --quiet "git+https://github.com/aozan88/ecvt@${ECVT_VERSION}"
+    - printf '%s' "$CI_MERGE_REQUEST_TITLE" > "$CI_PROJECT_DIR/.ecvt-title.txt"
+    - printf '%s' "$CI_MERGE_REQUEST_DESCRIPTION" > "$CI_PROJECT_DIR/.ecvt-body.md"
+    - |
+      model=""
+      if [ "$ECVT_MODE" = "model" ] && [ -n "${ANTHROPIC_API_KEY:-}" ]; then model="--model"; fi
+      ecvt pr prepare --base "$CI_MERGE_REQUEST_DIFF_BASE_SHA" --config "$ECVT_CONFIG" \
+        --scenarios "$ECVT_SCENARIOS" --title-file .ecvt-title.txt --body-file .ecvt-body.md \
+        --out runs/pr --max-usd "$ECVT_MAX_USD" $model
+    # Your replays go here, as in .github/workflows/impact-on-pr.yml: start the target at
+    # the base and at the MR's head, `ecvt run --scenarios runs/pr/rerun.jsonl` into
+    # runs/pr/before and runs/pr/replay, then `ecvt pr finish --out runs/pr`.
+    - |
+      if [ -n "${ECVT_GITLAB_TOKEN:-}" ]; then
+        python3 -c 'import json,sys; print(json.dumps({"body": open("runs/pr/comment.md").read()}))' > runs/pr/note.json
+        curl -sf -X POST -H "PRIVATE-TOKEN: $ECVT_GITLAB_TOKEN" -H "Content-Type: application/json" \
+          --data @runs/pr/note.json \
+          "$CI_API_V4_URL/projects/$CI_PROJECT_ID/merge_requests/$CI_MERGE_REQUEST_IID/notes" > /dev/null
+      fi
+  artifacts:
+    when: always
+    paths: [runs/pr/]
+    expire_in: 30 days
