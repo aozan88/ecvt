@@ -145,6 +145,8 @@ class RepoSource(_Located):
     contract: str | None = None  # OpenAPI file, relative to the repo
     config: list[str] = Field(default_factory=list)  # config files the service reads
     tests: list[str] = Field(default_factory=list)  # existing tests (files or folders), M8-T8
+    flags: list[str] = Field(default_factory=list)  # feature-flag files (flagd / `flags:`), M8-T9
+    schedules: list[str] = Field(default_factory=list)  # crontab, Kubernetes CronJob or `schedules:`, M8-T9
 
 
 class DocsSource(_Located):

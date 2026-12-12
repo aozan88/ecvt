@@ -106,7 +106,7 @@ def test_a_table_rename_is_one_item(tmp_path):
 @pytest.mark.parametrize("statement", [
     "ALTER TABLE nowhere ADD COLUMN x int",          # names a table the state lacks
     "ALTER TABLE t DROP CONSTRAINT not_there",       # names a constraint it lacks
-    "CREATE VIEW v AS SELECT 1",                     # not modelled
+    "CREATE SEQUENCE s START 1",                     # not modelled
     "CREATE UNIQUE INDEX u ON t (lower(name))",      # an expression index
     "ALTER TABLE t MODIFY name varchar(20)",         # another dialect's syntax
 ])  # fmt: skip

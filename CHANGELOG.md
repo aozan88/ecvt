@@ -56,6 +56,16 @@ All notable changes to ECVT are documented here. Format based on
   unlinked ones and the coverage gap. `--link-tests-with-model`: one strict, quoted,
   capped a02 call for the tests code could not link. Graph schema 1.3 (`test`,
   `procedure`, `view` nodes; `tests` edges; edge `attrs`); 1.2 graphs stay readable.
+- **Flags, scheduled jobs, views and procedures** (M8-T9, ADR 0051 Proposed): `ecvt graph
+  --flags / --schedules` (or `flags:` / `schedules:` on the repo source) read flagd or plain
+  flag files, crontabs, Kubernetes CronJobs and `schedules:` files as `config_key` nodes
+  with `kind: flag | cron`; `change.yaml` diffs them. Schema files now give `view` and
+  `procedure` nodes (PostgreSQL, SQL Server, MySQL, Oracle) with `reads` / `writes` /
+  `calls` edges read from the body by code; a db source's `objects` limits them. A
+  changed procedure also starts the walk at the tables it writes.
+  `knowledge.json` records `graph_schema`; a file learned on another graph schema is
+  refused with how to rebuild it. `knowledge.path` (settings) keeps a private target's
+  file outside the repository (`setup/config-and-db-sources.md`).
 
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without

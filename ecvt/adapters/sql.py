@@ -9,15 +9,19 @@ the statements ECVT models are parsed here, everything else is kept as
 
 Modelled: tables; columns with type, NOT NULL, DEFAULT; PRIMARY KEY, UNIQUE,
 FOREIGN KEY / REFERENCES and CHECK constraints (column or table level, named or
-not); unique indexes (as unique constraints); renames of tables and columns.
+not); unique indexes (as unique constraints); renames of tables and columns; views,
+procedures, functions and triggers with what their bodies read, write and call
+(`ecvt.adapters.routines`, M8-T9).
 Read and ignored, because they change no behaviour: non-unique indexes, transaction
 control, `SET`, `ANALYZE`, `COMMENT ON`.
 
 Ids (ADR 0028), kept apart from the contract's by a `db.` prefix:
 - `entity:db.transfers`
 - `attribute:db.transfers.amount`
+- `view:db.daily_totals`, `procedure:db.settle_day` (a function or trigger too)
 
-Edges: entity `has_attribute` attribute. A foreign key is an attribute of the
+Edges: entity `has_attribute` attribute; a view or procedure `reads` / `writes` an
+entity (or `reads` a view) and `calls` a procedure, all `explicit`: its body says so. A foreign key is an attribute of the
 column (`references: accounts.id`), not an edge: which contract entity a table
 stores is an inferred link, not something the schema states.
 
@@ -33,6 +37,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from ecvt.adapters.routines import Routine, dropped, split_routines
 from ecvt.graph import Evidence, Graph, Source, pointer
 
 SOURCE_ID = "schema"
@@ -122,6 +127,7 @@ class Schema:
     indexes: dict[str, tuple[str, Constraint | None]] = field(
         default_factory=dict
     )  # name -> (table, unique)
+    routines: dict[str, Routine] = field(default_factory=dict)  # views, procedures, functions, triggers
 
     def table(self, name: str) -> Table:
         if name not in self.tables:
@@ -136,7 +142,7 @@ class Schema:
 
     def baseline(self) -> Schema:
         """This state as the start of a diff: every name is its own origin."""
-        out = Schema(unsupported=list(self.unsupported), indexes=dict(self.indexes))
+        out = Schema(unsupported=list(self.unsupported), indexes=dict(self.indexes), routines=dict(self.routines))
         for t in self.tables.values():
             cols = {n: replace(c, origin=n) for n, c in t.columns.items()}
             out.tables[t.name] = Table(t.name, cols, list(t.constraints), t.name, t.defined_at)
@@ -223,6 +229,13 @@ def apply(schema: Schema, op: Op) -> None:
         t.constraints = [c for c in t.constraints if c.name != a["name"]]
         if len(t.constraints) == before:
             raise SchemaError(f"no constraint {a['name']!r} on {op.table}")
+    elif op.action == "create_routine":  # CREATE OR REPLACE and a snapshot read again both replace
+        routine: Routine = a["routine"]
+        schema.routines[routine.name] = replace(routine, at=at)
+    elif op.action == "drop_routine":
+        if a["name"] not in schema.routines:
+            raise SchemaError(f"no view or routine {a['name']!r}")
+        del schema.routines[a["name"]]
     elif op.action == "create_index":
         schema.indexes[a["name"]] = (op.table, None)
     elif op.action == "drop_index":
@@ -580,6 +593,9 @@ def _statement(text: str, at: str) -> list[Op]:
             i = _skip(tokens, 2, "CONCURRENTLY")
             i = _skip(tokens, i, "IF", "EXISTS")
             return [Op("drop_index", None, at, {"name": _ident(tokens[i])})]
+        name = dropped(text)
+        if name is not None:
+            return [Op("drop_routine", None, at, {"name": name})]
         raise SchemaError("statement not modelled")
     except (SchemaError, IndexError, ValueError):
         table = table_hint or _table_named(tokens)
@@ -599,14 +615,15 @@ def _table_named(tokens: list[str]) -> str | None:
 
 
 def sql_ops(text: str, label: str) -> list[Op]:
-    clean = _strip_comments(text)
-    ops: list[Op] = []
+    clean, routines = split_routines(_strip_comments(text), label)
+    ops: list[tuple[int, list[Op]]] = [(int(r.at.rsplit(":", 1)[1]), [Op("create_routine", r.on, r.at, {"routine": r})])
+                                       for r in routines]  # fmt: skip
     for piece, offset in _split(clean, ";"):
         if piece.strip():
             lead = len(piece) - len(piece.lstrip())
             line = clean.count("\n", 0, offset + lead) + 1
-            ops += _statement(piece, f"{label}:{line}")
-    return ops
+            ops.append((line, _statement(piece, f"{label}:{line}")))
+    return [op for _, group in sorted(ops, key=lambda x: x[0]) for op in group]
 
 
 # ------------------------------------------------------------------ Alembic
@@ -910,20 +927,28 @@ def column_attrs(table: Table, col: Column) -> dict[str, Any]:
             "references": single["foreign"].detail if "foreign" in single else None}  # fmt: skip
 
 
+OBJECTS = ("tables", "columns", "constraints", "procedures", "views", "triggers")  # a db source's `objects`
+_OBJECT_OF = {"view": "views", "materialized_view": "views", "procedure": "procedures", "function": "procedures",
+              "trigger": "triggers"}  # fmt: skip
+
+
 class SQLAdapter:
     """Emits the tables and columns of a schema state."""
 
-    def __init__(self, schema: Schema, sources: list[Source], *, source_id: str = SOURCE_ID):
+    def __init__(self, schema: Schema, sources: list[Source], *, source_id: str = SOURCE_ID,
+                 objects: list[str] | None = None):  # fmt: skip
         self.schema = schema
         self.sources = sources
         self.source_id = source_id
+        self.objects = set(OBJECTS if objects is None else objects)
 
     @classmethod
-    def from_files(cls, paths: list[str | Path], *, root: str | Path | None = None) -> SQLAdapter:
+    def from_files(cls, paths: list[str | Path], *, root: str | Path | None = None,
+                   objects: list[str] | None = None) -> SQLAdapter:  # fmt: skip
         files = [Path(p) for p in paths]
         sources = [Source.of_file(SOURCE_ID if len(files) == 1 else f"{SOURCE_ID}_{i + 1}", "schema", p, root)
                    for i, p in enumerate(files)]  # fmt: skip
-        return cls(build_schema(files), sources)
+        return cls(build_schema(files), sources, objects=objects)
 
     def emit(self, graph: Graph) -> None:
         for src in self.sources:
@@ -940,6 +965,27 @@ class SQLAdapter:
                     {k: v for k, v in column_attrs(t, col).items() if v is not None}
                 )
                 graph.add_edge(eid, aid, "has_attribute", Evidence(ev_source, ptr))
+        self._emit_routines(graph, ev_source)
+
+    def _emit_routines(self, graph: Graph, ev_source: str) -> None:
+        """Views and routines, then what their bodies read, write and call (ADR 0051)."""
+        routines = sorted((r for r in self.schema.routines.values() if _OBJECT_OF[r.kind] in self.objects),
+                          key=lambda r: r.name)  # fmt: skip
+        for r in routines:
+            nid = graph.add_node(r.node_type, f"db.{r.name}", source=ev_source, pointer=pointer("routines", r.name),
+                                 kind=r.kind, store="db", defined_at=r.at, body_sha256=r.body_sha256)  # fmt: skip
+            if r.on:
+                graph.nodes[nid].attrs["on"] = r.on
+        tables = set(self.schema.tables)
+        views = {r.name for r in routines if r.node_type == "view"}
+        procedures = {r.name for r in routines if r.node_type == "procedure"}
+        kinds = {r.name: r.node_type for r in routines}
+        for r in routines:
+            here = Evidence(ev_source, pointer("routines", r.name))
+            for verb, names in r.references(tables, views, procedures).items():
+                for name in names:
+                    target = entity_id(name) if name in tables else f"{kinds[name]}:db.{name}"
+                    graph.add_edge(r.node_id, target, verb, here)
 
 
 _WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})

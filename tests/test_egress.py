@@ -12,6 +12,7 @@ from typing import Any
 import pytest
 
 from ecvt import egress
+from ecvt.graph import SCHEMA_VERSION
 from ecvt.llm import structured_call
 from ecvt.results import ExecutionRecord, RunOutcome, StepResult, write_executions_jsonl
 
@@ -177,7 +178,8 @@ def test_no_model_with_knowledge_opens_no_socket(tmp_path, monkeypatch):
 
     monkeypatch.chdir(ROOT)
     knowledge = tmp_path / "knowledge.json"
-    knowledge.write_text(json.dumps({"schema_version": "1.0", "sources": [], "signatures": {}}))
+    knowledge.write_text(json.dumps({"schema_version": "1.1", "graph_schema": SCHEMA_VERSION, "sources": [],
+                                     "signatures": {}}))  # fmt: skip
     connects: list[Any] = []
     monkeypatch.setattr(socket.socket, "connect", lambda self, addr: connects.append(addr))
     monkeypatch.setattr(socket, "create_connection", lambda addr, *a, **k: connects.append(addr))

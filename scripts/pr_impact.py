@@ -125,8 +125,12 @@ def prepare(args: argparse.Namespace) -> int:
                         selection=args.selection)  # fmt: skip
     if args.knowledge and Path(args.knowledge).is_file():
         from agents.a09_knowledge.agent import Knowledge, hint_impact
+        from ecvt.graph import (
+            SCHEMA_VERSION as GRAPH_SCHEMA,  # a file learned on another graph is refused
+        )
 
-        impact = hint_impact(impact, record, scenarios, Knowledge.read(args.knowledge), source=args.knowledge)
+        impact = hint_impact(impact, record, scenarios, Knowledge.read(args.knowledge, graph_schema=GRAPH_SCHEMA),
+                             source=args.knowledge)  # fmt: skip
     impact.write(out / "impact.json")
     record.write(out / "change.json")
     rerun = set(impact.ids("rerun"))

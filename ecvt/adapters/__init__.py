@@ -35,12 +35,13 @@ from ecvt.adapters.api import APIAdapter, OperationIndex
 from ecvt.adapters.config import ConfigAdapter
 from ecvt.adapters.csharp import CSharpAdapter
 from ecvt.adapters.docs import CHANGE_DOC, DocAdapter
+from ecvt.adapters.flags import CronAdapter, FlagAdapter, runtime_config_adapters
 from ecvt.adapters.scenarios import ScenarioAdapter
 from ecvt.adapters.sql import SQLAdapter, link_operations
 from ecvt.adapters.tests import TestAdapter
 from ecvt.graph import Graph
 
-__all__ = ["APIAdapter", "Adapter", "CSharpAdapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter", "TestAdapter",
+__all__ = ["APIAdapter", "Adapter", "CSharpAdapter", "ConfigAdapter", "CronAdapter", "DocAdapter", "FlagAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter", "TestAdapter",
            "build_graph", "graph_before"]  # fmt: skip
 
 
@@ -65,13 +66,18 @@ def build_graph(
     root: str | Path | None = None,
     tests: list[str | Path] | None = None,
     test_links: list | None = None,
+    flags: list[str | Path] | None = None,
+    schedules: list[str | Path] | None = None,
+    db_objects: list[str] | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
     same inputs give the same file on any machine. `change_documents` are the two
     versions of a changed decision or integration document, `(kind, path, source id)`,
     read under one name so a section is one node (ADR 0039). `code` are C# source
     folders or files (ADR 0040). `ownership` is an ownership map; `x-owner` in the
-    contract and `Owner:` lines in documents are read either way (ADR 0042)."""
+    contract and `Owner:` lines in documents are read either way (ADR 0042). `flags` and
+    `schedules` are feature-flag and cron files; `db_objects` limits which views and
+    routines the schema gives (a db source's `objects`, ADR 0051)."""
     from ecvt import ownership as owners  # here: ecvt.ownership imports the adapters
 
     graph = Graph(target=target)
@@ -79,8 +85,9 @@ def build_graph(
     adapters: list[Adapter] = [api]
     if config is not None:
         adapters.append(ConfigAdapter(config, root=root))
+    adapters += runtime_config_adapters(flags, schedules, root)
     if schema:
-        adapters.append(SQLAdapter.from_files(schema, root=root))
+        adapters.append(SQLAdapter.from_files(schema, root=root, objects=db_objects))
     documents = [DocAdapter(p, kind=kind, root=root, index=api.index())
                  for kind, paths in (("decision", docs), ("integration", integration_docs)) for p in paths or []]
     documents += [DocAdapter(p, kind=kind, root=root, index=api.index(), name=CHANGE_DOC, source_id=sid)
@@ -113,9 +120,12 @@ def graph_before(record, *, spec: str | Path, scenarios: str | Path | None = Non
         spec.parent / "config.yaml" if (spec.parent / "config.yaml").exists() else None
     )
     schema = [p for sid, p in sorted(src.items()) if sid.startswith("schema_before")]
+    flags = [p for sid, p in sorted(src.items()) if sid.startswith("flags_before")]
+    schedules = [p for sid, p in sorted(src.items()) if sid.startswith("schedules_before")]
     documents = [
         (record.kind, src[sid], sid) for sid in ("document_before", "document_after") if sid in src
     ]
     return build_graph(spec.parent.name, spec=src.get("contract_before", spec), config=config, scenarios=scenarios,
                        schema=schema or None, change_documents=documents or None, ownership=ownership,
-                       root=base, tests=tests, test_links=test_links)  # fmt: skip
+                       root=base, tests=tests, test_links=test_links, flags=flags or None,
+                       schedules=schedules or None)  # fmt: skip
