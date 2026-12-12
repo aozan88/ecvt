@@ -172,6 +172,7 @@ docs and the scripts' flags together.
 | a03 eval, 3 runs | `python scripts/reproduce.py a03-eval` | ~$0.11 | [change-impact-m7](docs/09-evaluation/change-impact-m7.md) |
 | IKYS walk / hybrid / model, n = 10 (M7-D) | `python scripts/reproduce.py ikys-m7 --manifest …` | ~$0.4 | [hybrid-selection](docs/09-evaluation/hybrid-selection.md) |
 | IKYS Knowledge, time-ordered (M7-D) | `python scripts/reproduce.py ikys-knowledge --manifest …` | $0 | [knowledge](docs/09-evaluation/knowledge.md) |
+| Second real repo, own tests (M8-T12) | `python scripts/reproduce.py real-repo --manifest …` | ~$0.5 | [real-repo](docs/09-evaluation/real-repo.md) |
 | a09 eval | `python scripts/reproduce.py a09-eval` | $0 | [eval set](agents/a09_knowledge/eval_dataset.jsonl) |
 
 The IKYS replay needs the private manifest, which never enters this repository; only its

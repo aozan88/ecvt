@@ -34,6 +34,27 @@ scripts/fixture_walk.sh examples/fixture-library /tmp/library
 `.github/workflows/fixture.yml` runs it on every PR and push, inside 10 minutes (gate
 G8-12a).
 
+## A repository you may not write to (M8-T12)
+
+`ecvt init <checkout> --out work/ecvt.yaml` writes the config in a working folder; its
+paths point back into the checkout, and nothing is written there. The real-repo
+measurement (ADR 0054) runs from that folder:
+
+```bash
+git clone https://github.com/aozan88/ecvt && pip install ./ecvt   # beside the checkout
+mkdir work && ecvt init ../app --out work/ecvt.yaml   # add `tests:` if none was found
+ecvt doctor work/ecvt.yaml --offline
+# work/real-repo.yaml: config: ecvt.yaml · code: [../app/src] · rev: <sha> · n: 5 · labels: labels.yaml
+python ecvt/scripts/real_repo.py work/real-repo.yaml --select   # changes.yaml, label-sheet.md
+# label the changes the sheet lists into work/labels.yaml BEFORE the next line (method B)
+python ecvt/scripts/real_repo.py work/real-repo.yaml --runs 1   # walk, $0; locks the truth
+python ecvt/scripts/real_repo.py work/real-repo.yaml --model --runs 10   # spend.measurement
+python ecvt/scripts/real_repo.py work/real-repo.yaml --score --rates work/real-repo-rates.json
+```
+
+The model arm needs the repo source opened (`send_to_model: redacted` or `true`). Only
+the rates file is copied into `docs/09-evaluation/real-repo.md`.
+
 ## The pull-request check, in any CI or none
 
 Four steps, the same in every template and in the action:

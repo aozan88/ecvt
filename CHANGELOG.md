@@ -6,6 +6,18 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Real-repo runner** (M8-T12, ADR 0054): `scripts/real_repo.py`, in four steps from a
+  working folder outside both repositories. `--select` picks the changes by rule before
+  any run (newest non-merge commits touching contract, settings, schema or code; pure
+  renames skipped) and writes a label sheet. The first run locks the truth: method A
+  (co-changed existing tests, from git), and the sha256 of the change list and of the
+  blind labels (method B). Then the walk ($0) and the model arm (n runs, behind
+  `spend.measurement` and `send_to_model`). `--score` writes aggregate rates only,
+  test-file precision / recall (A, B, all; min / median / max), coverage gap and cost.
+  Registered as figure `real-repo`.
+- **`ecvt init --out FILE`**: the config goes to a working folder, its paths rebased to
+  point into the project, which is left untouched. `init` also finds test folders
+  (`tests/`, `*.Tests`, `*Tests`) and writes them as the repo source's `tests`.
 - **Public fixture CI** (M8-T12, gate G8-12a): `examples/fixture-library` (library
   loans: its own domain, six scenarios, one pending change to the contract and a
   setting) and `scripts/fixture_walk.sh`. Run by `fixture.yml` after a plain

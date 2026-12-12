@@ -300,6 +300,58 @@ def test_init_keeps_an_existing_config_unless_forced(tmp_path, capsys):
     assert main(["init", str(tmp_path), "--force"]) == 0
 
 
+def _files(folder: Path) -> dict[str, float]:
+    return {str(f.relative_to(folder)): f.stat().st_mtime for f in folder.rglob("*")}
+
+
+def test_init_out_writes_outside_the_project_with_rebased_paths(tmp_path):
+    """M8-T12: the checkout stays untouched; the config's paths point back into it."""
+    make_service(tmp_path / "checkout" / "svc")
+    before = _files(tmp_path / "checkout")
+    out = tmp_path / "work" / "ecvt.yaml"
+    assert main(["init", str(tmp_path / "checkout" / "svc"), "--out", str(out)]) == 0
+    assert _files(tmp_path / "checkout") == before  # nothing written in the project
+    p = sources.load(out)
+    by_id = {s.id: s for s in p.sources}
+    assert p.name == "svc"
+    assert by_id["api"].path == "../checkout/svc/api"
+    assert by_id["db"].schema_files == ["../checkout/svc/db/001_init.sql"]
+    assert by_id["decisions"].path == "../checkout/svc/docs/adr"
+    assert p.path(by_id["api"], "openapi.yaml").resolve() == (tmp_path / "checkout/svc/api/openapi.yaml").resolve()
+    failing = {(c.source, c.check) for c in doctor.run(p, env={}, offline=True) if c.status == "FAIL"}
+    assert failing == {("target", "base_url")}  # every rebased path resolves
+
+
+def test_init_out_keeps_an_existing_file_and_refuses_a_folder(tmp_path, capsys):
+    make_service(tmp_path / "svc")
+    (tmp_path / "work").mkdir()
+    assert main(["init", str(tmp_path / "svc"), "--out", str(tmp_path / "work")]) == 1
+    assert "is a folder" in capsys.readouterr().err
+    out = tmp_path / "work" / "ecvt.yaml"
+    assert main(["init", str(tmp_path / "svc"), "--out", str(out)]) == 0
+    assert main(["init", str(tmp_path / "svc"), "--out", str(out)]) == 1
+    assert main(["init", str(tmp_path / "svc"), "--out", str(out), "--force"]) == 0
+    assert main(["init", str(tmp_path / "missing"), "--out", str(tmp_path / "w2" / "ecvt.yaml")]) == 1
+    assert not (tmp_path / "w2").exists()
+
+
+def test_init_finds_test_folders_relative_to_the_repo_source(tmp_path):
+    make_service(tmp_path)
+    (tmp_path / "tests" / "Api.Tests").mkdir(parents=True)
+    (tmp_path / "tests" / "Api.Tests" / "LoansTests.cs").write_text("class LoansTests {}\n")
+    (tmp_path / "latest").mkdir()
+    (tmp_path / "latest" / "test_x.py").write_text("def test_x(): pass\n")  # not a test folder name
+    (tmp_path / "Empty.Tests").mkdir()  # no test file: skipped
+    _, data = init_config.write(tmp_path)
+    api = next(s for s in data["sources"] if s["id"] == "api")
+    assert api["tests"] == ["../tests"]
+    out = tmp_path / "work" / "ecvt.yaml"
+    init_config.write(tmp_path, out=out)
+    p = sources.load(out)
+    repo = p.get("api")
+    assert p.path(repo, repo.tests[0]).resolve() == (tmp_path / "tests").resolve()
+
+
 def test_init_then_doctor_only_asks_for_the_target_url(tmp_path):
     make_service(tmp_path)
     init_config.write(tmp_path)

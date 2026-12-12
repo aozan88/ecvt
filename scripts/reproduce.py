@@ -177,6 +177,18 @@ FIGURES: dict[str, Figure] = {
         "~$0.07",
         ["spend.measurement", "the private manifest (outside this repository): --manifest"],
     ),
+    "real-repo": Figure(
+        "a second real repository's own tests, walk and model n = 10 (M8-T12, ADR 0054), aggregate rates only",
+        "docs/09-evaluation/real-repo.md",
+        [
+            [PY, "scripts/real_repo.py", "MANIFEST", "--select"],
+            [PY, "scripts/real_repo.py", "MANIFEST", "--runs", "1"],
+            [PY, "scripts/real_repo.py", "MANIFEST", "--model", "--runs", "10"],
+            [PY, "scripts/real_repo.py", "MANIFEST", "--score", "--rates", "REAL_RATES"],
+        ],
+        "~$0.5",
+        ["spend.measurement", "the working folder's real-repo.yaml (outside both repositories): --manifest"],
+    ),
     "a09-eval": Figure(
         "a09 Knowledge eval cases (bar 80%)",
         "agents/a09_knowledge/eval_dataset.jsonl",
@@ -187,12 +199,11 @@ FIGURES: dict[str, Figure] = {
 
 # Where a private figure's outputs go: beside the manifest, never in this repository.
 BESIDE = {"RATES": "replay/rates.json", "RATES_HYBRID": "replay/rates-hybrid.json",
-          "REPLAY_MODEL": "replay-model", "REPLAY_HYBRID": "replay-hybrid", "KNOWLEDGE": "knowledge.json"}  # fmt: skip
+          "REPLAY_MODEL": "replay-model", "REPLAY_HYBRID": "replay-hybrid", "KNOWLEDGE": "knowledge.json",
+          "REAL_RATES": "real-repo-rates.json"}  # fmt: skip
 PLACEHOLDERS = {"MANIFEST", *BESIDE}
 # Docs that only cite figures published elsewhere (each linked to its source doc).
-# real-repo.md is a skeleton until the owner's session measures it (M8-T12, ADR 0054); the
-# runner's PR registers its figure and takes it out of this set. G8-12b fails meanwhile.
-NOT_FIGURES = {"README.md", "case-study.md", "real-repo.md"}
+NOT_FIGURES = {"README.md", "case-study.md"}
 
 
 def resolve(step: list[str], manifest: Path | None) -> list[str]:
@@ -252,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--list", action="store_true", help="List the figures ($0).")
     parser.add_argument("--check", action="store_true", help="Check the registry ($0).")
     parser.add_argument("--run", action="store_true", help="Run the steps (paid steps need spend).")
-    parser.add_argument("--manifest", type=Path, help="The private manifest (ikys-replay only).")
+    parser.add_argument("--manifest", type=Path, help="The private manifest (ikys-* and real-repo).")
     args = parser.parse_args(argv)
 
     if args.check:

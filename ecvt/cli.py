@@ -767,7 +767,8 @@ def init_project(args: argparse.Namespace) -> int:
     from ecvt import init_config
 
     try:
-        path, data = init_config.write(Path(args.dir), force=args.force)
+        path, data = init_config.write(Path(args.dir), force=args.force,
+                                        out=Path(args.out) if args.out else None)
     except (FileExistsError, OSError, ValueError) as exc:
         print(f"Not written: {exc}", file=sys.stderr)
         return 1
@@ -1177,6 +1178,8 @@ def build_parser() -> argparse.ArgumentParser:
     init = sub.add_parser("init", help="Write a first ecvt.yaml from the project folder (M8-T2).")
     init.add_argument("dir", nargs="?", default=".", help="The project folder (default: here).")
     init.add_argument("--force", action="store_true", help="Replace an existing ecvt.yaml.")
+    init.add_argument("--out", metavar="FILE", help="Write the config here instead of <dir>/ecvt.yaml; its paths "
+                      "are then relative to FILE's folder, and nothing is written inside <dir>.")  # fmt: skip
 
     doc = sub.add_parser("doctor", help="Check every source in ecvt.yaml; stops if a DB user can write (M8-T2).")
     doc.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")

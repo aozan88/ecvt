@@ -26,22 +26,22 @@
 - **Turkish document source.** <used: which kind, sanitised per ADR 0038 / not used>.
 - **Arms.**
   - walk: 1 run, $0;
-  - ECVT (impact + model): n = 10;
-  - hybrid: <n = 10 / not run>.
+  - ECVT (impact + model): n = 10, the model's link step plus a02's test links;
+  - hybrid is not an arm here: it only filters scenarios, which are not scored.
 
-  Prediction: the impact's `tests.affected`.
+  Prediction: the test files of the impact's `tests.affected`, over the change's
+  contract / settings / schema diff and the C# methods it changes. Unit: the test file.
 
 ## Result
 
-<!-- the reproduce line comes with the measurement runner (M8-T12) -->
+<!-- reproduce: python scripts/reproduce.py real-repo -->
 
-Pooled over the changes, test level. The model rows are min / median / max over n = 10.
+Pooled over the changes, test-file level. The model rows are min / median / max over n = 10.
 
 | arm | n changes | runs | precision (min / median / max) | recall (min / median / max) | coverage gap | cost |
 |---|---|---|---|---|---|---|
 | walk | — | 1 | — | — | — | $0 |
 | ECVT (impact + model) | — | 10 | — / — / — | — / — / — | — | — |
-| hybrid | — | 10 | — / — / — | — / — / — | — | — |
 
 By truth method (median over runs):
 
