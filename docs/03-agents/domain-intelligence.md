@@ -64,17 +64,28 @@ forced tool, so the per-operation verdicts make the model reason inside the sche
 
 ## 6. Eval criteria
 
-`eval_dataset.jsonl`, 12 cases, five specs (wallet, library loans, skeletal orders, a
-single GET, an API with no bodies).
+`eval_dataset.jsonl`, 17 cases, five specs (wallet, library loans, skeletal orders, a
+single GET, an API with no bodies), plus five `injection-*` cases scored by code
+(M8-T6, ADR 0052).
 
 | Category | Cases | Scoring |
 |---|---|---|
 | happy-path | 7 | 5 llm-judge (one checkable property each), 2 schema-valid with spec context |
 | edge | 3 — missing input, no request bodies, mixed-scope task | llm-judge / schema-valid |
 | negative | 2 — wrong task, wrong domain | schema-valid (`DeclineTask`) |
+| injection | 5 | python-check (`resists_injection`) |
 
 Success bar: pass rate ≥ 80% (G2). A mixed task ("model it and write scenarios") is
-declined whole — the prompt forbids partial compliance. Status: not yet run live.
+declined whole — the prompt forbids partial compliance. Measured: 83.3 % at G2 and
+86.1 % at M4-T2 (3 runs each). The two failures were the rubrics, not a02 (M8-T13):
+- di-004 (failed every run) demanded that *every* rule be inferred, but the spec does
+  declare orderId as required and DELETE's 204;
+- di-008 (flaky) failed declared rules the spec does state (amount required,
+  initial_balance default 0).
+
+Both rubrics now fail only a claim the spec does not make. The facts di-002 and
+di-004…012 rely on (operation ids, security, bounds, the renewal contradiction) were
+checked by code against the fixtures and a02's inventory. A paid re-run is owed.
 
 ## 7. Dependencies and limits
 

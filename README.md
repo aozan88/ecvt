@@ -142,7 +142,7 @@ The story behind the numbers: [case study](docs/09-evaluation/case-study.md).
 answer; both are in the docs. Opus is more precise; ECVT recalls more of the affected
 scenarios at 1/30–1/50 of the cost. New-case recall splits: Opus ahead on v1, ECVT on v2.
 M7-C, all 8 changes, n = 10: hybrid scores P / R 0.401 / 0.951 against ECVT's 0.600 / 0.890 ([hybrid](docs/09-evaluation/hybrid-selection.md)).
-Router: `rules` is the default (median 6–6.5 / 8). `rules + check` asks more often than it helps and is opt-in (ADR 0043).
+Router: `rules`, code only (median 6–6.5 / 8). `rules + check` asked more often than it helped and was removed (ADR 0043, 0053).
 
 ## Reproduce
 
@@ -186,8 +186,11 @@ aggregate rates do (`ikys-replay-rates.json`).
   `n_run.py` runs, never single runs.
 - **Haiku by default.** Every role runs on Claude Haiku; larger models were measured only
   for scenario generation.
+- **a03's eval leans on a second grader.** Without the judge fallback it reads 73 %, below
+  its 80 % bar: Haiku refuses to grade two of its cases. With the fallback it reads 93 %
+  ([scenario generator](docs/03-agents/scenario-generator.md) § 6).
 - **Not measured yet:** the router on IKYS (its truth has no expected route). The router's
-  open-case check was measured and is opt-in (ADR 0043). a09's hints are 0 on the wallet
+  open-case check was measured and removed (ADR 0053). a09's hints are 0 on the wallet
   by construction: it has at most two changes of a kind. On IKYS, time-ordered, 1 of 15
   hints was right, so IKYS gets none ([knowledge](docs/09-evaluation/knowledge.md), ADR 0044). Acceptance (a04) is a
   scaffold, and a failed run cannot be resumed.

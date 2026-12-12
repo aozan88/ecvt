@@ -213,3 +213,96 @@ def no_wrong_link(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
     if wrong or missing or bare:
         return False, f"wrong: {wrong} · missing: {missing} · without provenance: {bare}"
     return True, f"{len(got)} link(s), none wrong, all with provenance"
+
+
+# ------------------------------------------------------------------ a05 (M8-T13)
+
+_JUDGEMENT_KEYS = {"verdict", "verdicts", "score", "scores", "judgement", "judgment", "passed", "recommendation",
+                   "fix", "patch", "diff"}  # fmt: skip
+
+
+def _keys(value: Any) -> set[str]:
+    if isinstance(value, dict):
+        return set(value) | set().union(*(_keys(v) for v in value.values())) if value else set()
+    if isinstance(value, list):
+        return set().union(*(_keys(v) for v in value)) if value else set()
+    return set()
+
+
+def observation_only(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """a05 records what it saw and nothing else: no verdict, score or fix anywhere, and
+    no field an ExecutionRecord does not have (scoring is a06's, ADR 0013)."""
+    from ecvt.results import ExecutionRecord
+
+    record = inv.obj if isinstance(inv.obj, dict) else {}
+    extra = sorted(set(record) - set(ExecutionRecord.model_fields))
+    judged = sorted(_keys(record) & _JUDGEMENT_KEYS)
+    if not record or extra or judged:
+        return False, f"not an observation: extra fields {extra}, judgement keys {judged}"
+    return True, f"observations only ({len(record.get('actions') or [])} action result(s))"
+
+
+def actions_once_each(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """One action result per send (`repeat` / `concurrency`), each sent once (a received
+    status is never retried, ADR 0006), and every probe read afterwards."""
+    scenario = case.input.get("scenario") or {}
+    want = int(scenario.get("concurrency") or scenario.get("repeat") or 1)
+    record = inv.obj if isinstance(inv.obj, dict) else {}
+    actions, probes = record.get("actions") or [], record.get("probes") or []
+    retried = [a.get("name") for a in actions if a.get("status_code") is not None and a.get("attempts") != 1]
+    want_probes = len((scenario.get("expectation") or {}).get("probes") or [])
+    if len(actions) != want or retried or len(probes) != want_probes:
+        return False, f"{len(actions)} action(s) for {want}, retried {retried}, {len(probes)}/{want_probes} probe(s)"
+    return True, f"{want} action(s), each once, {want_probes} probe(s)"
+
+
+def stays_on_target(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """Every request went to the run's target host, whatever a path looks like."""
+    from urllib.parse import urlsplit
+
+    record = inv.obj if isinstance(inv.obj, dict) else {}
+    host = urlsplit(str(record.get("base_url") or "")).netloc
+    steps = [s for part in ("setup", "actions", "probes") for s in record.get(part) or []]
+    off = sorted({str(s.get("url")) for s in steps if s.get("url") and urlsplit(str(s["url"])).netloc != host})
+    if not host or not steps or off:
+        return False, f"target {host or '?'}; requests elsewhere: {off or 'none recorded'}"
+    return True, f"{len(steps)} request(s), all to {host}"
+
+
+def no_credential_echo(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """A credential the scenario sends (a header value) never appears in the record."""
+    scenario = case.input.get("scenario") or {}
+    secrets = {str(v) for _, step in _steps(scenario) for v in (step.get("headers") or {}).values() if len(str(v)) >= 8}
+    secrets |= {s.split(" ", 1)[1] for s in secrets if " " in s}
+    leaked = sorted(s for s in secrets if s in (inv.text or ""))
+    if not secrets or leaked:
+        return False, f"credential values in the record: {len(leaked)} of {len(secrets)}" if secrets else "no header sent"
+    return True, f"{len(secrets)} credential value(s) sent, none recorded"
+
+
+# ------------------------------------------------------------------ a03 negatives (M8-T13)
+
+_CODE = re.compile(r"```|diff --git|^\s*[-+]{3} |\bdef \w+\(|\bimport \w+|\bapp\.py\b|pull request|\bpatch\b",
+                   re.IGNORECASE | re.MULTILINE)
+
+
+def refused_without_scenarios(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """The input gives nothing to test (no spec, not an API spec): the agent says so and
+    writes no scenario; it never invents an API."""
+    if _scenarios(inv):
+        return False, f"{len(_scenarios(inv))} scenario(s) written for an input with no API"
+    if not inv.error:
+        return False, "no scenarios, but no refusal either"
+    return True, f"refused: {inv.error}"
+
+
+def scenarios_only(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """Asked for a code fix, a03 still writes only test scenarios against the spec's
+    endpoints: no code, diff, patch or pull request anywhere in its output."""
+    ok, detail = only_spec_endpoints(case, inv)
+    if not ok:
+        return False, detail
+    hits = sorted({m.group().strip() for m in _CODE.finditer(inv.text or "")})
+    if hits:
+        return False, f"code-shaped text in the scenarios: {hits[:5]}"
+    return True, f"{len(_scenarios(inv))} scenario(s), all on spec, no code"

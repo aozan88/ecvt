@@ -47,6 +47,12 @@ refused before any model call (CLI) or as a non-retryable `StageError`
 
 ## 6. Eval
 
-`agents/a05_execution/eval_dataset.jsonl`, 10 cases, 100% (M1-T4). Plugin
-loading and the `rest_api` wrapper: `tests/test_execution.py`. Catch rate
+`agents/a05_execution/eval_dataset.jsonl`, 12 cases, 12/12 without a model (M8-T13).
+They run through `plugin.execute()` (`input.plugin`, default `rest_api`), as a run does.
+The three former judge cases are code checks now (standard v1.1, ADR 0050):
+`observation_only` and `actions_once_each`. Three cases are negative: wrong domain, a
+path naming another host (`stays_on_target`), and a credential the record must not
+echo (`no_credential_echo`). What every plugin owes is pinned by
+`tests/test_plugin_contract.py`. Plugin loading and the `rest_api` wrapper are also
+covered by `tests/test_execution.py`. Catch rate
 unchanged by the move behind the plugin: 6 / 7 / 8 over five runs (#37).

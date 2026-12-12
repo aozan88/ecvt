@@ -229,7 +229,6 @@ def arm_ecvt(
     from agents.a03_scenario_generator.delta import generate_delta
     from ecvt.impact import map_impact
     from ecvt.schema import read_scenarios_jsonl, write_scenarios_jsonl
-    from ecvt.settings import load_settings
 
     record = _record(cid, inject, read_documents=True)
     scenarios = read_scenarios_jsonl(FROZEN)
@@ -237,9 +236,7 @@ def arm_ecvt(
         record, _graph(record), scenarios, change_file=CHANGES / cid / "change.yaml"
     )
     impact.write(out / "impact.json")
-    router = "rules"  # ADR 0043 (M7-B): the pipeline routes by the rules; the check is opt-in
-    route = route_change(record, impact, router=router, scenarios=scenarios,
-                         max_usd=float(load_settings()["router"]["max_usd"]))  # fmt: skip
+    route = route_change(record, impact)  # the rules (ADR 0043; ADR 0053 removed the check)
     route.write(out / "route.json")
     cost = _cost(record.usage) + _cost(impact.usage) + _cost(route.usage)
     new, delta_error, categories = [], None, {}

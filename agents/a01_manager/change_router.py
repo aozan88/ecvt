@@ -15,17 +15,13 @@ Code routes (`rules`): a change whose document has lines written to a model
 nothing links to the system. Invalidated scenarios or any behavioural change call for
 a delta; otherwise a re-run is enough.
 
-Whether a person must decide is the one question code cannot read, and the impact
-mapper's `ambiguous` label answered it badly (M7-T0: asked on c1, c6, c7, c8 in 2–4 of
-10 runs, on c3, the one open change, in 2). `rules+check` (the default with a model)
-asks it once, on its own: one call, the open-case check, reads the document and the
-reached scenarios and names any case the document leaves open, quoting the rule.
-A person is asked only for a named, quoted open case; otherwise the route is code's.
-The call is priced before it is made and skipped above `router.max_usd`
-(ecvt-settings.yaml); skipped or failed, the rules decide as before.
-
-M7-T0 removed the model router (`manager`): it tied a constant `generate_delta` and
-never asked a person (ADR 0043).
+Whether a person must decide is the one question code cannot read; the impact mapper's
+`ambiguous` label answers it. Two model answers were tried and removed:
+- the model router (`manager`), M7-T0: it tied a constant `generate_delta` and never
+  asked a person (ADR 0043);
+- the open-case check (`rules+check`), M7-B: one capped call that named a case the
+  document left open. It found the one open change every time, but asked a person on
+  changes the rules routed right, and lost to the rules and the constant (ADR 0053).
 """
 
 from __future__ import annotations
@@ -37,22 +33,15 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from ecvt.changes import ChangeRecord
-from ecvt.impact import ImpactRecord, _closest
-from ecvt.llm import DEFAULT_SUBAGENT_MODEL, StructuredCallError, _load_pricing, structured_call
-from ecvt.rule_changes import unmark
-from ecvt.untrusted import data_rule, fence
+from ecvt.impact import ImpactRecord
 
 AGENT_DIR = Path(__file__).resolve().parent
 SCHEMA_VERSION = "1.0"
-OPEN_TOOL = "open_cases"
-OPEN_MAX_TOKENS = 2048
-CHECK_ATTEMPTS = 3
-MAX_USD = 0.01  # default cap of one open-case check (router.max_usd)
 ROUTES = ("rerun_only", "generate_delta", "ask_human")
 Route = Literal["rerun_only", "generate_delta", "ask_human"]
 BEHAVIOURAL = ("added", "removed", "renamed", "changed", "type", "required", "enum", "value", "default",
                "primary_key", "unique", "reference", "check")  # fmt: skip
-Router = Literal["rules", "rules+check"]
+Router = Literal["rules", "rules+check"]  # rules+check: read only, a route.json before ADR 0053
 
 
 class RouteDecision(BaseModel):
@@ -68,8 +57,8 @@ class RouteDecision(BaseModel):
     rerun: list[str] = Field(default_factory=list)
     invalidated: list[str] = Field(default_factory=list)
     ambiguous: list[str] = Field(default_factory=list)
-    open_cases: list[dict[str, str]] = Field(default_factory=list, description="Cases the check found open.")
-    check: str | None = Field(default=None, description="What the open-case check did: asked, skipped (why), failed.")
+    open_cases: list[dict[str, str]] = Field(default_factory=list, description="Before ADR 0053: cases the check found open.")
+    check: str | None = Field(default=None, description="Before ADR 0053: what the open-case check did.")
     model: str | None = None
     usage: dict[str, Any] | None = None
 
@@ -125,15 +114,14 @@ def _suspect_route(record: ChangeRecord, impact: ImpactRecord, router: str) -> R
                                    "the impact stand?"))  # fmt: skip
 
 
-def _code_route(record: ChangeRecord, impact: ImpactRecord, router: Router,
-                ambiguous_asks: bool = True) -> RouteDecision:  # fmt: skip
+def _code_route(record: ChangeRecord, impact: ImpactRecord, router: Router) -> RouteDecision:
     if suspect := _suspect_route(record, impact, router):
         return suspect
     lists = _lists(impact)
     reached = any(s.label != "untouched" for s in impact.scenarios)
     unlinked = _unlinked(record, impact)
     base = {"change": record.id, "router": router, **lists}
-    if lists["ambiguous"] and ambiguous_asks:
+    if lists["ambiguous"]:
         ids = ", ".join(lists["ambiguous"])
         return RouteDecision(**base, route="ask_human",
                              reason=f"the change document does not decide {ids}",
@@ -157,146 +145,8 @@ def route_by_rules(record: ChangeRecord, impact: ImpactRecord) -> RouteDecision:
     return _code_route(record, impact, "rules")
 
 
-# ------------------------------------------------------------------ open-case check
-
-
-OPEN_SYSTEM = """\
-You check whether a change document settles every test scenario it reaches, so that
-a person is asked only when the document leaves a case open.
-
-You get the change document as it was communicated, the typed diff code took from
-the contract or settings, and the scenarios the change reaches. For each scenario,
-exactly once:
-- decided: the document's words, read with ordinary care, fix what the system must
-  now do for this scenario's requests — or the change leaves them alone. Most
-  scenarios are decided.
-- open: a rule of the document could apply to this scenario's requests, but the
-  document neither includes nor excludes the scenario's particular case, so the test
-  cannot be rewritten without asking. Name that case in one sentence (`case`) and
-  quote, verbatim, the rule that leaves it open (`quote`).
-
-Do not call a case open because the document is brief or because you would like more
-detail: only when two reasonable readings of it give the scenario different outcomes.
-`case` and `quote` are "" for decided.
-
-{RULES}
-"""
-
-
-def _open_tool(ids: list[str]) -> dict[str, Any]:
-    text = {"type": "string"}
-    return {
-        "name": OPEN_TOOL,
-        "description": "Return one verdict per scenario.",
-        "strict": True,
-        "input_schema": {
-            "type": "object", "additionalProperties": False, "required": ["scenarios"],
-            "properties": {"scenarios": {"type": "array", "items": {
-                "type": "object", "additionalProperties": False,
-                "required": ["id", "verdict", "case", "quote", "reason"],
-                "properties": {"id": {"type": "string", "enum": ids},
-                               "verdict": {"type": "string", "enum": ["decided", "open"]},
-                               "case": text, "quote": text, "reason": text}}}},
-        },
-    }  # fmt: skip
-
-
-def _norm(text: str) -> str:
-    return " ".join(text.replace("`", "").split()).lower()
-
-
-def render_check_input(record: ChangeRecord, impact: ImpactRecord, scenarios: dict[str, Any]) -> tuple[list[str], str]:
-    ids = sorted(s.id for s in impact.scenarios if s.label != "untouched" and s.id in scenarios)
-    diff = "\n".join(f"- {i.change} {i.element}: {json.dumps(i.before)} -> {json.dumps(i.after)}"
-                     for i in record.items) or "(none: the document is the whole change)"  # fmt: skip
-    blocks = []
-    for sid in ids:
-        body = scenarios[sid].model_dump(mode="json", exclude_none=True, exclude={"traces"})
-        blocks.append(f"### {sid}\n{json.dumps(body, ensure_ascii=False)}")
-    user = (fence("change_document", record.document, title=record.title)
-            + f"\n\nTyped diff:\n{diff}\n\nScenarios the change reaches ({len(ids)}):\n\n"
-            + "\n\n".join(blocks))  # fmt: skip
-    return ids, user
-
-
-def estimate_usd(model: str, system: str, user: str, max_tokens: int = OPEN_MAX_TOKENS) -> float | None:
-    """An upper bound before the call: about three characters a token in, the whole
-    `max_tokens` out, uncached. None when the model has no price (the call is skipped)."""
-    prices = _load_pricing().get(model)
-    if not prices:
-        return None
-    tokens_in = (len(system) + len(user)) / 3
-    return (tokens_in * float(prices.get("input", 0)) + max_tokens * float(prices.get("output", 0))) / 1_000_000
-
-
-def route_with_check(
-    record: ChangeRecord, impact: ImpactRecord, scenarios: dict[str, Any] | list[Any], *,
-    client: Any | None = None, model: str = DEFAULT_SUBAGENT_MODEL, max_usd: float = MAX_USD,
-) -> RouteDecision:  # fmt: skip
-    """The rules, with the open-case check deciding whether a person is asked."""
-    by_id = scenarios if isinstance(scenarios, dict) else {s.id: s for s in scenarios}
-    plain = _code_route(record, impact, "rules+check")
-    if impact.suspect or plain.route == "rerun_only" and not plain.ambiguous:
-        return plain.model_copy(update={"check": "not needed"})
-    if plain.route == "ask_human" and not plain.ambiguous:  # nothing links the change: code's call
-        return plain.model_copy(update={"check": "not needed"})
-    ids, user = render_check_input(record, impact, by_id)
-    if not ids:
-        return plain.model_copy(update={"check": "not needed: no reached scenario"})
-    system = OPEN_SYSTEM.format(RULES=data_rule("change_document", "the change as it was communicated"))
-    one = estimate_usd(model, system, user)
-    cost = None if one is None else one * CHECK_ATTEMPTS  # every attempt may be spent
-    if cost is None or cost > max_usd:
-        why = "no price for the model" if cost is None else f"estimate ${cost:.4f} over router.max_usd ${max_usd}"
-        return plain.model_copy(update={"check": f"skipped: {why}"})
-
-    source = record.evidence_text()
-    evidence = _norm(source)
-
-    def validate(data: dict[str, Any]) -> dict[str, Any]:
-        got = [x["id"] for x in data["scenarios"]]
-        problems = [] if sorted(got) == ids else [f"one verdict per scenario: {', '.join(ids)}"]
-        for x in data["scenarios"]:
-            if x["verdict"] == "open" and not (x["case"].strip() and x["quote"].strip()):
-                problems.append(f"{x['id']}: an open case needs its case and the rule's quote")
-            elif x["verdict"] == "open" and _norm(unmark(x["quote"]).strip().strip("\"'“”")) not in evidence:
-                closest = _closest(x["quote"], source)  # M7-B: the check paraphrased; show what to copy
-                problems.append(f"{x['id']}: quote {x['quote']!r} is not in the change, verbatim"
-                                + (f"; closest: {closest!r}" if closest else ""))
-        if problems:
-            raise ValueError("; ".join(problems))
-        return data
-
-    try:
-        result = structured_call(system=system, user=user, tool=_open_tool(ids), validate=validate,
-                                 client=client, model=model, max_tokens=OPEN_MAX_TOKENS,
-                                 max_attempts=CHECK_ATTEMPTS)  # fmt: skip
-    except StructuredCallError as exc:
-        return plain.model_copy(update={"check": f"failed: {exc.explain(OPEN_TOOL)[:300]}", "model": model,
-                                        "usage": exc.usage.as_dict()})  # fmt: skip
-    found = [{"id": x["id"], "case": x["case"], "quote": x["quote"]}
-             for x in result.data["scenarios"] if x["verdict"] == "open"]  # fmt: skip
-    extra = {"check": "asked", "open_cases": found, "model": model, "usage": result.usage.as_dict()}
-    if found:
-        cases = "; ".join(f"{f['id']}: {f['case']}" for f in found)
-        return plain.model_copy(update={**extra, "route": "ask_human", "delta_focus": [],
-                                        "ambiguous": sorted({*plain.ambiguous, *(f["id"] for f in found)}),
-                                        "reason": f"the document leaves open {cases}",
-                                        "question": f"After \"{record.title}\": {cases}?"})  # fmt: skip
-    settled = _code_route(record, impact, "rules+check", ambiguous_asks=False)
-    note = (f"; the check finds {', '.join(plain.ambiguous)} settled by the document"
-            if plain.ambiguous else "")  # fmt: skip
-    return settled.model_copy(update={**extra, "reason": settled.reason + note})
-
-
-def route_change(
-    record: ChangeRecord, impact: ImpactRecord, *, router: str = "rules", scenarios: Any = None,
-    client: Any | None = None, model: str = DEFAULT_SUBAGENT_MODEL, max_usd: float = MAX_USD,
-) -> RouteDecision:  # fmt: skip
+def route_change(record: ChangeRecord, impact: ImpactRecord, *, router: str = "rules") -> RouteDecision:
     if router == "rules":
         return route_by_rules(record, impact)
-    if router == "rules+check":
-        if scenarios is None:
-            raise ValueError("rules+check reads the reached scenarios: pass scenarios")
-        return route_with_check(record, impact, scenarios, client=client, model=model, max_usd=max_usd)
-    raise ValueError(f"unknown router {router!r}; use rules or rules+check (ADR 0043 removed manager)")
+    raise ValueError(f"unknown router {router!r}; use rules (ADR 0053 removed rules+check, "
+                     "ADR 0043 removed manager)")  # fmt: skip

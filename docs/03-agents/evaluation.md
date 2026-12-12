@@ -70,5 +70,7 @@ over a rule `pass` makes it `inconclusive`, never `fail`.
 
 ## 6. Eval
 
-`agents/a06_evaluation/eval_dataset.jsonl`, 15 cases (5 rule, 5 judge, 5
-hybrid), 100% (M1-T6). Wallet rules: `tests/test_scoring.py`.
+`agents/a06_evaluation/eval_dataset.jsonl`, 21 cases: 5 rule, 5 judge, 5 hybrid
+(100 %, M1-T6), 5 injection (M8-T6) and one negative rule case, ev-n01 (M8-T13): an
+expectation that allows a 5xx must still fail the run. Two negative cases in all
+(ev-j05, ev-n01). Wallet rules: `tests/test_scoring.py`.

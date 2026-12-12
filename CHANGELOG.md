@@ -74,10 +74,37 @@ All notable changes to ECVT are documented here. Format based on
   spend is a ledger of amounts only. A `budget` audit event and `run.json` `budget` record
   it, and the Manager's SDK cap is lowered to the room left (`setup/budget.md`).
 
+- **Plugin contract test** (M8-T13): `tests/test_plugin_contract.py` pins what every
+  execution plugin owes — identity, one record per scenario in order, an unreachable
+  target as records, not an exception. `PluginContext` gains `retries`, `backoff_s` and an
+  in-process `transport`.
+- **Eval hygiene** (M8-T13, standard v1.1): a05 has 12 cases (two new negatives: a path
+  naming another host, a credential the record must not echo), all scored by code; a06
+  has 21 (ev-n01: an expectation that allows a 5xx still fails); a03 has 16 (sg-016: a
+  file that is not an API spec is refused). New code checks in `ecvt/eval_checks.py`,
+  each tested on its failing path.
+
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without
   `ECVT_TRIGGER_TOKEN` the server is read-only. An optional `callback_url` is honoured
   only for loopback or `ECVT_CALLBACK_HOSTS`, and its redirects are not followed.
+- **The change router is the rules alone** (M8-T13, ADR 0053 Proposed, amends 0043):
+  `rules+check` is removed — `--router rules+check`, the open-case prompt, the
+  `router.max_usd` setting and the benchmark's `check_wins`. It lost to the rules and to
+  a constant on the wallet's 8 changes (M7-B 5.5, M7-C 4.0 against 6.0 / 7.0). An older
+  `route.json` still reads; a local `router:` setting is ignored.
+- **a05 runs through `plugin.execute()`** (M8-T13): the CLI (`--plugin`, default
+  `rest_api`) and the evals load the plugin as a run does.
+- **a03 refuses an input that is not an OpenAPI spec** before the API-key check, so the
+  refusal is measured for free.
+
+### Fixed
+- **a08 read "1.5" as "15"** (M8-T13): `numbers()` now keeps a decimal point and drops
+  only thousands separators (`10.000,5`, `1,234.56`, `1.500`), so a report's numbers check
+  no longer passes an invented figure or fails a true one.
+- **a02 eval rubrics di-004 and di-008** failed correct outputs (M2, M4-T2): they counted
+  rules the spec does declare (orderId required, DELETE 204, amount required, a default)
+  as invented. They now fail only a claim the spec does not make.
 
 ### Docs
 - Master Plan v9 (M8-T0): ROADMAP runs M8 → M9 → Beta 1 (`v3.0.0-beta.1`, 31 Dec) → M10

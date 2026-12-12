@@ -50,7 +50,6 @@ DEFAULTS: dict[str, Any] = {
         "injection": {"ecvt_runs": 10, "opus_runs": 2},
     },
     "ownership": {"map": None},  # ADR 0042: path of the ownership map, relative to the repo root
-    "router": {"max_usd": 0.01},  # ADR 0043: cap of one open-case check; above it the rules decide
     "knowledge": {"path": None},  # ADR 0051: a09's knowledge.json; set, it must be outside the repository
 }
 
@@ -59,9 +58,14 @@ class SpendDisabled(RuntimeError):
     """A paid call was asked for while its setting is off."""
 
 
+RETIRED = {"router"}  # ADR 0053: router.max_usd capped the removed open-case check; read, then ignored
+
+
 def _merge(base: dict[str, Any], over: dict[str, Any]) -> dict[str, Any]:
     out = copy.deepcopy(base)
     for key, value in (over or {}).items():
+        if key in RETIRED:
+            continue
         if key not in base:
             raise ValueError(f"unknown setting {key!r}; known: {', '.join(sorted(base))}")
         out[key] = _merge(base[key], value) if isinstance(base[key], dict) else value

@@ -57,6 +57,11 @@ class PluginContext:
     base_url: str
     timeout_s: float = 10.0
     max_parallel: int = 20
+    retries: int = 2
+    """Retries of a request that got no response; never of a received status (ADR 0006)."""
+    backoff_s: float = 0.25
+    transport: Any = None
+    """An httpx transport in place of the network: an in-process target (tests, evals)."""
     options: dict[str, str] = field(default_factory=dict)
     safety: Any = None
     """`ecvt.run_safety.RunSafety` (M8-T4): a plugin that sends requests checks each one."""

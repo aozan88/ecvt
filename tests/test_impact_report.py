@@ -114,7 +114,10 @@ def test_a_bad_answer_is_sent_back(bad, why):
 
 
 def test_numbers_are_compared_by_their_digits():
-    assert numbers("10 000, 10.000 ve %1,5; fz-05") == {"10000", "15", "05"}
+    assert numbers("10 000, 10.000 ve %1,5; fz-05") == {"10000", "1.5", "05"}
+    # M8-T13: a decimal is not its digits run together
+    assert numbers("1.5") == {"1.5"} and "15" not in numbers("fee 1.5")
+    assert numbers("10.000,5 / 1,234.56 / 1.500") == {"10000.5", "1234.56", "1500"}
     assert numbers("no figures") == set()
 
 

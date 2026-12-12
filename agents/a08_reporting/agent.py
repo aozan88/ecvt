@@ -48,9 +48,22 @@ def language_name(lang: str) -> str:
     return LANGUAGES.get(lang.split("-")[0], lang)
 
 
+def _canonical(token: str) -> str:
+    """One number, written one way. A group of exactly three digits after a separator
+    is thousands (`10 000`, `10.000`, `10,000` → `10000`); a last `.` or `,` before any
+    other count of digits, or a different separator after grouping, is the decimal mark
+    (`1.5`, `1,5` → `1.5`; `10.000,5` → `10000.5`). `1.500` stays thousands, as in Turkish."""
+    parts = re.split(r"([.,\u00a0 ])", token)
+    digits, seps = parts[0::2], parts[1::2]
+    if seps and seps[-1] in ".," and (len(digits[-1]) != 3 or (len(seps) > 1 and seps[-1] != seps[0])):
+        return "".join(digits[:-1]) + "." + digits[-1]
+    return "".join(digits)
+
+
 def numbers(text: str) -> set[str]:
-    """Every number in `text`, digits only: `10 000`, `10.000` and `10,000` are one."""
-    return {re.sub(r"\D", "", m) for m in _NUMBER.findall(text)}
+    """Every number in `text`, canonical: `10 000`, `10.000` and `10,000` are one
+    (`10000`), and `1.5` is `1.5`, never `15` (M8-T13)."""
+    return {_canonical(m) for m in _NUMBER.findall(text)}
 
 
 def build_summary_tool(elements: list[str]) -> dict[str, Any]:
