@@ -73,6 +73,11 @@ All notable changes to ECVT are documented here. Format based on
   only for loopback or `ECVT_CALLBACK_HOSTS`, and its redirects are not followed.
 
 ### Docs
+- Master Plan v9 (M8-T0): ROADMAP runs M8 → M9 → Beta 1 (`v3.0.0-beta.1`, 31 Dec) → M10
+  (`beta.2`) → M11 (`beta.3`) → RC (`v3.0.0-rc.1`, 31 Jan) → K → GA (≥ 3 independent users).
+  Positioning "Change Impact Intelligence" (Core / Trust / Expansion), decisions D-9…D-14,
+  M8 reported as 8A (connects safely) / 8B (installs and runs), M8-T8 test links carry
+  provenance (D-10) and the output lists the coverage gap (gate G8-7b), v9 cut lists.
 - Etap 3 kickoff (M8-T0): `ROADMAP.md` now runs v2.0.0 → v3.0.0-beta.1 → v3.0.0 (M8–M11, Beta, K, M12,
   cut order); Etap 2's detail moved to `docs/10-roadmap/etap2.md`. New layers around the
   unchanged pipeline: `docs/02-architecture/etap3-layers.md`. ADR index

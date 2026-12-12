@@ -1,4 +1,4 @@
-# Gate G8 — M8 Connect to a real project → v2.1.0 (ROADMAP.md, Master Plan v8 § 4)
+# Gate G8 — M8 Connect to a real project → v2.1.0 (ROADMAP.md, Master Plan v8 § 4, v9 § 5)
 # Run: python scripts/gate_check.py M8 --format plain -v      (one check: --only G8-14)
 #
 # Written at M8-T0 (#149), before the code: most checks FAIL until their task lands.

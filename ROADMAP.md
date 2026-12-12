@@ -1,16 +1,33 @@
-# ECVT Roadmap · Etap 3 (v2.0.0 → v3.0.0-beta → v3.0.0)
+# ECVT Roadmap · Etap 3 (v2.0.0 → Beta 1 → RC → v3.0.0)
 
-Son güncelleme: 11 Ara 2026 · Plan, sıra ve gerekçeler: Claude Project 00 (Master Plan v8; v7 Etap 1–2 arşivi) · **Durum: bu dosya** (çelişkide bu dosya kazanır)
+Son güncelleme: 11 Ara 2026 · Plan, sıra ve gerekçeler: Claude Project 00 (Master Plan v9, 11 Ara akşam; v8 ve v7 arşiv) · **Durum: bu dosya** (çelişkide bu dosya kazanır)
 
-Her PR ilgili kutuyu işaretler ve yanına PR linkini yazar. Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag atılmışsa kapanır. Tag atılmış bir milestone açık tutulmaz; kalan iş bir patch sürümüne ya da sonraki milestone'a taşınır. Etap 3'te milestone'larda tarih yok; hedef Aralık sonu `v3.0.0-beta.1`, biten milestone hemen tag'lenir.
+Her PR ilgili kutuyu işaretler ve yanına PR linkini yazar. Bir milestone; kapı listesi tam, `python scripts/gate_check.py Mx` PASS ve tag atılmışsa kapanır. Tag atılmış bir milestone açık tutulmaz; kalan iş bir patch sürümüne ya da sonraki milestone'a taşınır. Etap 3'te iki tarih var: **Beta 1 `v3.0.0-beta.1` · 31 Ara** ve **RC `v3.0.0-rc.1` · 31 Oca**; milestone'larda tarih yok, biten milestone hemen tag'lenir (tag'leri sahibi atar). GA'nın tarihi yok: ≥ 3 bağımsız kullanıcı geri bildirimi şart.
 
-## Ürün tezi ve Beta tanımı
+## Ürün tanımı (Master Plan v9 § 2, D-9)
 
-ECVT bir değişikliğin domain üzerindeki etkisini graph'tan çıkarır, etkilenen senaryoları seçer, gereken yeni edge case'leri üretir ve doğrular (Etap 2, ADR 0026). Etap 3 bunu başka birinin gerçek sistemine taşır.
+**ECVT — Change Impact Intelligence.** *Understand what a change affects. Know why. Verify what matters.* Kod, veri, konfigürasyon, iş kuralı ve entegrasyon değişikliklerini kanıta dayalı bir domain graph'ı üzerinden bağlar; etkiyi testler, iş kuralları ve kabul kriterleriyle doğrular. Test seçimi bir özelliktir, ürünün tanımı değil: test edilmemiş etki alanını da gösterir (coverage gap). "Multi-agent QA platform" ana mesaj olmaz.
 
-**Beta'da ECVT:** başka bir sistemin repo / doküman / DB şeması / entegrasyon / API'sine tek erişim katmanından güvenli ve denetlenebilir bağlanır; o sistemin kendi testlerinden hangilerinin kırılacağını söyler; what-if ekranı; deterministik watcher'larla dinler, birime ve diğer domain'in ECVT'sine bildirir; kabul kriterlerini doğrular.
+| Grup | İçerik |
+| --- | --- |
+| Core | Domain graph, Change Impact, test seçimi, delta senaryolar, what-if |
+| Trust | Güvenlik, audit, kanıt, güven düzeyi, insan geri bildirimi |
+| Expansion | Watcher'lar, Agent Console, Acceptance, federasyon |
 
-Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta geri bildirimiyle **K** (Karar İncelemesi) ve **M12 GA** (`v3.0.0`). Eklenen katmanlar (erişim, güvenlik / audit, watcher → change record, Agent Console, federasyon v0): [`docs/02-architecture/etap3-layers.md`](docs/02-architecture/etap3-layers.md); mevcut pipeline değişmez.
+İlk müşteri: birden fazla API, DB ve entegrasyonu olan orta ölçekli yazılım şirketi (D-12). Bayrak zincir (RC, M11 kapısı): DB kolonu → stored procedure → API → entegrasyon → iş kuralı → test / senaryo → kabul kriteri, her halkada kanıtla.
+
+| Aşama | Sürüm | Hedef | İçerik |
+| --- | --- | --- | --- |
+| M8 | `v2.1.0` | — | Gerçek projeye güvenle bağlan (8A) + kur ve çalıştır (8B) |
+| M9 | `v2.2.0` | — | What-if + güven + ilk kullanıcı deneyimi |
+| **Beta 1** | **`v3.0.0-beta.1`** | **31 Ara** | Sertleştirme, konumlandırma, bağımsız kullanıcı davet paketi |
+| M10 | `v3.0.0-beta.2` | — | Dinleme, bildirim, rol ekranları, model sağlayıcı |
+| M11 | `v3.0.0-beta.3` | — | Acceptance, risk skoru, bayrak zincir |
+| **RC** | **`v3.0.0-rc.1`** | **31 Oca** | Özellik tamam; iki gerçek repo, yalnız-LLM kıyası, ilk bağımsız kullanıcılar |
+| K | ADR'lar | — | Karar İncelemesi |
+| GA | `v3.0.0` | tarih yok | ≥ 3 bağımsız kullanıcı geri bildirimi + K kararları |
+
+Eklenen katmanlar (erişim, güvenlik / audit, watcher → change record, Agent Console, federasyon sözleşmesi): [`docs/02-architecture/etap3-layers.md`](docs/02-architecture/etap3-layers.md); mevcut pipeline değişmez.
 
 ## Etap 1 · kapandı
 
@@ -38,18 +55,24 @@ Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta 
 13. **Erişim yoksa iş durmaz:** fixture / mock ile yapılır, PR "erişim bekliyor" diye işaretlenir. Özel sistemden public'e yalnız toplu oran çıkar (ADR 0032, 0038).
 14. **Kontrol üç katmanlı** (D-8): kapı dosyası + eval; milestone sonunda işi yapmamış ayrı bir review agent'ı repoyu sıfırdan okur; Project 00'da "[Beta-review Mx · öncesi | sonrası]". Kritik bulgu tag'i bloklar. Bugfix bitmeden faz geçilmez.
 
-## Etap 3 kararları (Master Plan v8 § 3, 11 Ara)
+## Etap 3 kararları (Master Plan v8 § 3 + v9 § 4, 11 Ara)
 
 | # | Karar | Repoda |
 | --- | --- | --- |
-| D-1 | Yatay projeler (01–09) kapandı; dökümleri Project 00'da `archive/horizontal/NN-*.md`. Arşivdeki "belirsiz" işaretleri karar değildir | `docs/03-agents/archive/` (PR 1, erişim bekliyor) |
+| D-1 | Yatay projeler (01–09) kapandı ve silindi (v9); dökümleri Project 00'da `archive/horizontal/NN-*.md`. Arşivdeki "belirsiz" işaretleri karar değildir | `docs/03-agents/archive/` (PR 1, erişim bekliyor) |
 | D-2 | Dinleme deterministik watcher'larla, LLM dinlemez | M10, ilke 11 |
 | D-3 | Agent Console: agent başına ayar, eval, maliyet, son kararlar + kanıt; ayar `ecvt.yaml`'a | M9 |
-| D-4 | Federasyon hub-spoke; v0 git tabanlı registry, yeni altyapı yok | M10, ADR 0047 (Proposed) |
+| D-4 | Federasyon hub-spoke; v0 git tabanlı registry, yeni altyapı yok. v9 D-12 ile geri çekildi: RC'de yalnız surface export + ADR | M10, ADR 0047 (Proposed) |
 | D-5 | "Gerçek projede çıkanlar" tablosunun tamamı Beta kapsamında; kayarsa kesme sırası | aşağıda |
 | D-6 | Lisans MIT, K'ye kadar; dış katkı öncesi DCO; CI'da lisans taraması; BYOK | M8-T11, K |
 | D-7 | Sürekli çalışan otonom LLM agent yok | ilke 11 |
 | D-8 | Kontrol üç katmanlı | ilke 14 |
+| D-9 | Konumlandırma: Change Impact Intelligence; README, landing, case study bu dille | Beta 1 |
+| D-10 | Graph + evidence + decision provenance zorunlu: her etki kararı ve her test bağlantısı `kind` (explicit \| inferred), `mapping_method`, `evidence` (alıntı / konum), `confidence` taşır; "etkilenmedi" kararı da gerekçesini taşır | M8-T8, M9 |
+| D-11 | Knowledge varsayılan kapalı; Etap 3'te yeni geliştirme yok; "geçmişten öğrenir" iddiası yazılmaz | ADR 0041, 0044 |
+| D-12 | Önce orta ölçek; federasyon RC'de yalnız sözleşme + ADR | M10, ADR 0047 |
+| D-13 | Kullanıcı önce: onboarding, domain discovery, güven düzeyi, coverage gap Beta 1'de | M9 |
+| D-14 | Sade raporlama: her PR / iş sonunda sahibine günlük dille özet; teknik ayrıntı PR'da | — |
 
 ## Başlamadan · sahibinin açık işleri (kod yok)
 
@@ -63,9 +86,11 @@ Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta 
 
 ## M8 · Gerçek projeye bağlan · `v2.1.0`
 
-> Kaynak: Master Plan v8 § 4, § 7. Erişim gelmeden yapılan iş fixture / mock'la, PR'da "erişim bekliyor". Kapı `gates/M8.yaml`.
+> Kaynak: Master Plan v8 § 4, § 7 + v9 § 5. Erişim gelmeden yapılan iş fixture / mock'la, PR'da "erişim bekliyor". Kapı `gates/M8.yaml`. Milestone tek, rapor iki sonuçla:
+> - **8A · Güvenle bağlanır:** T1, T3, T4, T5, T6, T7, T9, T10, T12
+> - **8B · Kolayca kurulur ve çalışır:** T2, T11, fixture CI (≤ 10 dk, temiz ortam)
 
-- [ ] M8-T0 Etap 3 kickoff (kod yok): bu ROADMAP, Etap 2 detayı `docs/10-roadmap/etap2.md`'ye; mimari katmanlar; ADR indeksi `docs/11-decisions/README.md` (eski numara eşlemesi, 0004 boşluğu, standart sapmaları); STUB spec'ler dolduruldu / ertelendi; CLAUDE.md'lerde DRAFT kalktı, plan kaynağı v8; Proposed ADR taslakları 0045–0049; `gates/M8.yaml`; arşiv ve a08 tasarımı erişim bekliyor · #149 · ek (kickoff v2): ADR 0050 standart v1.1 (kanıt önce, kodla doğrulanabilen llm-judge olmaz, `python-check` resmî), ADR 0051 graph şeması 1.3, eski "0013 POST /runs" eşlemesi, arşiv klasörü `.gitignore`'da · #150
+- [x] M8-T0 Etap 3 kickoff (kod yok): bu ROADMAP, Etap 2 detayı `docs/10-roadmap/etap2.md`'ye; mimari katmanlar; ADR indeksi `docs/11-decisions/README.md` (eski numara eşlemesi, 0004 boşluğu, standart sapmaları); STUB spec'ler dolduruldu / ertelendi; CLAUDE.md'lerde DRAFT kalktı, plan kaynağı v8; Proposed ADR taslakları 0045–0049; `gates/M8.yaml`; arşiv ve a08 tasarımı erişim bekliyor · #149 · ek (kickoff v2): ADR 0050 standart v1.1 (kanıt önce, kodla doğrulanabilen llm-judge olmaz, `python-check` resmî), ADR 0051 graph şeması 1.3, eski "0013 POST /runs" eşlemesi, arşiv klasörü `.gitignore`'da · #150 · v9 güncellemesi (sıra / sürümler, D-9…D-14, 8A / 8B, G8-7b) · #153
 - [x] M8-T1 Tek erişim katmanı `ecvt.yaml` `sources:`: repo; docs (klasör / URL); db (DSN env'den; şema + SP / view / trigger; satır okuma varsayılan kapalı); integrations (dış OpenAPI, webhook kontratı); hedef kimliği (API key, OAuth2 client credentials, rol başına test kullanıcısı). Kaynak başına `type`, konum, credential env adı, `send_to_model: false | redacted | true`, `owner`. Credential config'e yazılmaz · ADR 0045 (Proposed) · `ecvt/sources.py` (Pydantic, `extra=forbid`, tip ayrımlı birleşim): sırrı andıran her değer alan yoluyla reddedilir, değer yazılmaz; `*_env` alanları yalnız env adı; credential kullanım anında okunur (`auth_headers`: API key, OAuth2 client credentials tek token isteği, rol başına Basic); hedefin `environment`'ı zorunlu (varsayılan yok); db `rows` kapalı, `rows` + `send_to_model: true` reddedilir · `ecvt sources [--json]` (env adları + set / NOT SET), `ecvt graph --sources` (bayrak yerine kaynaklar; wallet'te bayraklı graph'la byte-aynı) · örnek `examples/wallet-api/ecvt.yaml`, `setup/ecvt-yaml.md` · test: `tests/test_sources.py` (43, offline) · #151
 - [x] M8-T2 `ecvt init` + `ecvt doctor`; doctor DB'de yazma yetkisi görürse durur · `ecvt/init_config.py`: dosya adlarından ilk `ecvt.yaml` (kontrat, yanındaki config, DDL / Alembic, `docs/adr` tipi klasörler), her kaynak `send_to_model: false`, yazmadan önce loader'dan geçer, var olanı `--force`'suz ezmez · `ecvt/doctor.py`: kaynak başına PASS / WARN / SKIP / FAIL / STOP; db yetkisi katalogdan okunur (Postgres `has_table_privilege` / `has_schema_privilege` / rol, MySQL `SHOW GRANTS`, SQL Server `fn_my_permissions` + sysadmin, SQLite geri alınan aynı-değer yazımı) → yazabiliyorsa **STOP, exit 3**; sunucu DB'sine yazma denenmez; hedef: credential, erişim, OAuth2 token, `prod` uyarı; `--offline`; DSN / credential çıktıda görünmez · sürücüler extra (`ecvt[db-postgres|db-mysql|db-mssql]`) · test: `tests/test_doctor.py` (32; SQLite gerçek, sunucu DB'leri sahte katalog) · G8-1 PASS · gerçek DB erişim bekliyor (ikinci repo) · #152
 - [x] M8-T3 Egress + redaksiyon: genelleştirilmiş politika (KVKK / GDPR kişisel veri kalıpları); `egress.jsonl` (kaynak id, bayt, hash, redaksiyon sayısı); `--no-model` sıfır sağlayıcı trafiği, testli — `--knowledge` açıkken de. Auth header'ı ve credential yalnız egress'te değil `executions.jsonl`'de, audit'te ve raporlarda (md, html, `impact-report.json`) da maskelenir; test raporları da tarar · `ecvt/egress.py`: tek geçiş noktası (`structured_call` + a01 ajan döngüsü); `false` reddeder, `redacted` kimlik / e-posta / TR cep / TCKN (checksum) / IBAN (mod 97) / kart (Luhn) / IPv4 siler; `egress.jsonl` metin değil bayt + sha256 + kaynak + sayım; `--no-model` soket düzeyinde sıfır bağlantı (`--knowledge` açık) · maskeleme: `executions.jsonl`, `impact-report.json`, md / html (etki ve koşu raporları); audit T7'de aynı `mask()`'ı kullanacak · test: `tests/test_egress.py` (29) · G8-2 PASS · #154
@@ -82,6 +107,7 @@ Sıra: **M8 → M9 → M10 → M11 → Beta** (`v3.0.0-beta.1`), ardından Beta 
 
 Kapı G8 (`gates/M8.yaml`)
 
+- [ ] Test bağlantısında D-10 alanları zorunlu (test) + coverage gap listesi üretilir
 - [ ] T1–T13 kutuları + listelenen testler: doctor yazma yetkili DB'de durur; `--no-model` sıfır egress; prod'da POST reddedilir; injection vakaları geçer; audit export çalışır; adapter eval'i
 - [ ] `docs/03-agents/` altında STUB yok
 - [ ] Fixture CI ≤ 10 dk, secret yok
@@ -90,62 +116,75 @@ Kapı G8 (`gates/M8.yaml`)
 - [ ] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır)
 - [ ] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
 
-## M9 · Change Impact etkileşimli · `v2.2.0`
+## M9 · What-if + güven + ilk deneyim · `v2.2.0`
 
-- [ ] What-if editörü: graph öğesi / senaryo parametresi / config değeri / kolon / kural seç → değiştir → taslak change record → anında walk ($0) → etki listesi (invalidated / rerun / untouched / new + kanıt), önce / sonra akışı, Domain Map yolu; isteğe bağlı model (maliyet tahminiyle) ve non-prod replay; iki what-if kıyası; `change.yaml` ve PR yorumu olarak dışa aktarım
-- [ ] İnsan döngüsü: etiket düzeltme, suppress / ignore, baseline, model kararını onaylama; düzeltmeler ölçüm verisine gider, prompt'a girmez
-- [ ] Flaky ayırımı (base'de tekrar koşu) · ADR 0048 (Proposed; ADR 0006 "alınmış yanıt retry edilmez" ile ilişkisi)
-- [ ] Üretilen senaryoları pytest / xUnit / Postman olarak dışa aktarma
-- [ ] Ölçek: artımlı graph güncelleme + cache; sentetik büyük graph (≥ 2000 operasyon) için performans bütçesi
-- [ ] Agent Console + Settings ekranı (watcher ayarları dahil), audit'li
+- [ ] What-if ekranı (ana ekran), 7 panel: (1) önceki graph, (2) taslak değişiklik, (3) etkilenen domain öğeleri, (4) etkilenen mevcut testler, (5) yeni senaryolar, (6) beklenen maliyet, (7) güven ve kanıt. Walk anında ve $0; model isteğe bağlı, maliyet tahminiyle; `change.yaml` / PR yorumu olarak dışa aktarım; iki what-if kıyası
+- [ ] Her karar için "neden" paneli: kaynak, ilişki, yöntem, güven (D-10)
+- [ ] Coverage gap ekranı: değişiklikle ilişkili ama hiçbir testin kapsamadığı öğeler
+- [ ] Onboarding: `ecvt init` sonrası örnek proje üzerinde rehberli ilk analiz
+- [ ] Domain discovery raporu: graph'ın nasıl kurulduğu, hangi kaynakların eksik olduğu, neyin çıkarım olduğu
+- [ ] İnsan geri bildirimi: ilişki / etiket düzeltme, suppress, baseline, model kararını onaylama; ölçüm verisine gider, prompt'a girmez; audit'li
+- [ ] Baseline karşılaştırması: önceki graph ↔ yeni graph farkı
+- [ ] Test süresi ve tasarruf (adapter süreleri okuyabiliyorsa)
+- [ ] Flaky ayırımı · ADR 0048 (Proposed; ADR 0006 ile uzlaştırır)
+- [ ] Üretilen senaryoları pytest / xUnit / Postman'a dışa aktarma
+- [ ] Artımlı graph + cache; sentetik ≥ 2000 operasyonda performans bütçesi
+- [ ] Agent Console + Settings (watcher ayarları dahil), audit'li
 - [ ] M9 başında: a01'de "a02 düşerse a03 bloklanıyor" bağı (non-blocking ya da plandan çıkar)
 - [ ] Doğruluk revizyonu (M8 gerçek repo bulgularına göre): a06 hükümden önce gerekçe; judge maliyeti yerine tipli invariant'lar; a06 similarity / BLEU uygula ya da kaldır; a05 wallet kuralları 9 vs 7; a08 boşlukları what-if raporuna
 
-Kapı özü: what-if uçtan uca test; düzeltme → suppress kalıcı; dışa aktarılan testler hedef framework'te koşar; performans bütçesi tutar; Console ayarı `ecvt.yaml` + audit'e yazılır.
+Kapı özü: what-if uçtan uca test (7 panelin hepsi dolu); düzeltme → suppress kalıcı ve audit'te; coverage gap ekranı test edildi; onboarding temiz ortamda örnek projede ilk analizi üretir; dışa aktarılan testler hedef framework'te koşar; performans bütçesi tutar.
 
-## M10 · Dinleme, bildirim, federasyon · `v2.3.0`
-
-- [ ] Watcher'lar (sistem ayarı): git push / PR, migration, config / flag, doküman hash'i, dış OpenAPI / AsyncAPI, deploy webhook → change record. n8n akışı watcher → change record ile değişir
-- [ ] Deploy sonrası salt-okunur replay
-- [ ] Kaynak genişletme: AsyncAPI (event üretici / tüketici), GraphQL SDL, gRPC proto
-- [ ] Önce: a08 rp-009 (Türkçe Business özeti 2/10) düzelir, sonra birim bildirimi
-- [ ] Birim bildirimi: iş dilinde (TR / EN), birim bazlı yetki (temel RBAC), n8n kanalı (e-posta / Slack / Teams), sızıntı eval'i = 0
-- [ ] Federasyon v0: `ecvt surface export`, git tabanlı registry, domain'ler arası etki isteği / cevabı; iki domain demosu (wallet + ikinci örnek servis) · ADR 0047 (Proposed)
-- [ ] Model sağlayıcı ayarı (Anthropic API / Bedrock / Azure / yerel), veri yerleşimi için
-
-Kapı özü: her watcher türü bir change record üretir (test); deploy replay prod'da yalnız güvenli metot; bildirim sızıntısı 0; iki domain demosunda A'daki değişiklik B'ye ulaşır ve cevap döner.
-
-## M11 · Acceptance · `v2.4.0`
-
-- [ ] M11 başında ADR: a04 rolü (ADR 0049 Proposed: ADR 0017 "a03 modu" ↔ v8 "a04 kriteri doğrular"), AC biçimi, eval öneki `ac-`, a03 acceptance modu, kota
-- [ ] Kabul kriteri kaynağı: Gherkin, düz metin AC, Jira / Azure Boards içe aktarma
-- [ ] `criterion` graph düğümü; değişiklik → kriter → senaryo; a04 kriteri koşu sonucuna karşı doğrular (`met` / `not_met` / `unknown`, alıntılı)
-
-Kapı özü: a04 eval ≥ %80; kriter seçimi n = 10.
-
-## Beta · `v3.0.0-beta.1`
+## Beta 1 · `v3.0.0-beta.1` · 31 Ara
 
 - [ ] Bağımsız review agent'ı tüm repoyu sıfırdan okur; kritik bulgular kapanır
-- [ ] Quick start; kurulum (pip / Docker / Action / Azure DevOps / GitLab); SECURITY.md + veri akışı diyagramı + egress açıklaması; bilinen sınırlar
-- [ ] Case study v2 taslağı, video v2 (what-if), landing "Beta"
-- [ ] Geri bildirim kanalı: issue şablonları, Discussions. Telemetri yok (K kararına kadar)
+- [ ] Quick start: bağımsız bir geliştirici kurup ilk analizi ≤ 10 dk'da yapar; kurulum dokümanı (pip / Docker / Action / Azure DevOps / GitLab); SECURITY.md + veri akışı diyagramı + egress açıklaması; bilinen sınırlar
+- [ ] Konumlandırma (D-9): README, landing ve docs "Change Impact Intelligence" diliyle; Core / Trust / Expansion grupları; Knowledge varsayılan kapalı, "geçmişten öğrenir" iddiası yok (D-11)
+- [ ] Bağımsız kullanıcı davet paketi: kurulum rehberi, 30 dk'lık görev listesi, geri bildirim formu (issue şablonu / Discussions). Telemetri yok
+- [ ] Video v2 (what-if) ve case study v2 taslağı
 
-## K · Karar İncelemesi (Project 00, Beta geri bildirimiyle)
+## M10 · Dinleme, bildirim, roller, sağlayıcı · `v3.0.0-beta.2`
 
-- [ ] Lisans ve açık çekirdek sınırı (avukat görüşü); ticari eklentiler (audit export, SSO / RBAC, kurumsal konektörler, federasyon hub servisi); telemetri; destek; isim / marka; public / private ayrımı → ADR'lar. Yayımlanmış sürümler MIT kalır
+- [ ] Watcher'lar (sistem ayarı): git push / PR, migration, config / flag, doküman hash'i, dış OpenAPI / AsyncAPI, deploy webhook → change record. n8n akışı watcher → change record ile değişir. Deploy sonrası salt-okunur replay
+- [ ] Önce: a08 rp-009 (Türkçe Business özeti 2/10) düzelir, sonra birim bildirimi
+- [ ] Birim bildirimi: iş dilinde TR / EN, n8n kanalı (e-posta / Slack / Teams), sızıntı eval'i = 0
+- [ ] Rol bazlı ekranlar + temel RBAC: Developer, QA / Test, Architect, EM, PO, DevSecOps; her rol yalnız yetkili olduğu birimin verisini görür
+- [ ] Model sağlayıcı ayarı (Anthropic API / Bedrock / Azure / yerel); "istek dışarı çıkmaz" modu: kapalı ağda yalnız yerel model, testle
+- [ ] Kaynak genişletme: AsyncAPI; GraphQL SDL ve gRPC proto (kesme listesinde)
+- [ ] Federasyon v0: yalnız surface export şeması + ADR 0047; iki domain canlı demosu kesme listesinde
 
-## M12 · GA · `v3.0.0`
+Kapı özü: her watcher türü change record üretir; deploy replay prod'da yalnız güvenli metot; bildirim sızıntısı 0; rol ekranlarında yetki dışı veri görünmez (test); yerel model modunda dış ağa sıfır istek (test).
 
-- [ ] K kararlarının uygulanması; config / graph şema migration'ı; case study ve video final; retro
+## M11 · Acceptance + risk · `v3.0.0-beta.3`
 
-## Kesme sırası (Master Plan v8 § 5; kayarsa Beta'dan sonraya)
+- [ ] M11 başında ADR: a04 rolü (ADR 0049 Proposed: ADR 0017 "a03 modu" ↔ "a04 kriteri doğrular"), AC biçimi, eval öneki `ac-`, a03 acceptance modu, kota
+- [ ] Kabul kriteri kaynağı: Gherkin, düz metin AC; Jira / Azure Boards içe aktarma (kesme listesinde)
+- [ ] `criterion` graph düğümü; değişiklik → kriter → senaryo; a04 kriteri koşu sonucuna karşı doğrular (`met` / `not_met` / `unknown`, alıntılı)
+- [ ] Risk skoru: teknik kapsam + iş önemi + test eksikliği; her bileşen görünür, tek sayıya gömülmez
+- [ ] Bayrak zincir demosu tek etki haritasında, her halkada kanıt
 
-1. GraphQL ve gRPC adapter'ları
-2. GitLab şablonu (Azure DevOps kalır)
-3. Jira / Azure Boards içe aktarma (Gherkin + düz metin kalır)
-4. Federasyon iki domain demosunun canlı kısmı (surface export + ADR kalır)
-5. Postman dışa aktarımı
+Kapı özü: a04 eval ≥ %80; kriter seçimi n = 10; bayrak zincir demoda her halka kanıtlı.
+
+## RC · `v3.0.0-rc.1` · 31 Oca
+
+- [ ] İki gerçek repo (M8'deki + ikinci): her biri ≥ 5 gerçek değişiklik, n = 10, bağımsız truth
+- [ ] Yalnız-LLM baz çizgisi: aynı değişiklikler güçlü bir modele repo + doküman verilerek sorulur; doğruluk, süre, maliyet kıyası (n = 10)
+- [ ] Analiz başına süre, model maliyeti ve test tasarrufu raporu
+- [ ] Rakip karşılaştırma sayfası (resmi dokümanlardan doğrulanmış bilgiyle; rakip koşulmaz)
+- [ ] İlk bağımsız kullanıcı turu: en az 3 kişi; bulgular RC'ye girer
+- [ ] Case study ve video final taslağı, landing "RC"
+
+## K · Karar İncelemesi ve GA
+
+- [ ] K (Project 00): lisans ve açık çekirdek sınırı (avukat görüşü), ticari eklentiler, telemetri, destek, isim / marka, public / private ayrımı → ADR'lar. Yayımlanmış sürümler MIT kalır
+- [ ] GA `v3.0.0`: K kararları + config / graph şema migration'ı + ≥ 3 bağımsız kullanıcının gerçek geri bildirimi
+
+## Kesme sırası (Master Plan v9 § 6)
+
+**Beta 1 kayarsa (RC'ye kayar):** 1) Postman dışa aktarımı, 2) test süresi / tasarruf, 3) baseline karşılaştırması, 4) Agent Console'un ayar yazma kısmı (görüntüleme kalır). **Beta 1'den hiç kesilmez:** M8 güvenlik kapıları, D-10 alanları, coverage gap, onboarding, quick start.
+
+**RC kayarsa (GA öncesine kayar):** 1) GraphQL ve gRPC, 2) federasyon canlı demo, 3) Jira / Boards içe aktarma, 4) GitLab şablonu, 5) rol ekranları üç role iner (Developer, QA, EM), 6) risk skoru. **RC'den hiç kesilmez:** iki gerçek repo ölçümü, yalnız-LLM kıyası, ilk bağımsız kullanıcı turu.
 
 ## Etap 3 dışında · vizyon
 
-GA sonrası talep olursa federasyon hub servisi (HTTP API), kalıcı graph deposu, mesaj kuyruğu, instance kimliği, çok kullanıcılı UI + SSO (v8 § 8) · Jev A/B · LangGraph karşılaştırması. a07 Regression ve a09 Knowledge'a Etap 3'te yeni iş yok (ADR 0044).
+Master Plan v9 § 8 (Business Rule Drift, Test Debt, Legacy Modernization, Change Governance …) şimdi eklenmez. GA sonrası talep olursa federasyon hub servisi (HTTP API), kalıcı graph deposu, mesaj kuyruğu, instance kimliği, çok kullanıcılı UI + SSO (v8 § 8) · Jev A/B · LangGraph karşılaştırması. a07 Regression ve a09 Knowledge'a Etap 3'te yeni iş yok (ADR 0044).

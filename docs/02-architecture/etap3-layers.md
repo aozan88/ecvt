@@ -1,6 +1,7 @@
 # Etap 3 layers · around the pipeline, not inside it
 
-> v0.1 · 2026-12-11 · Plan: Master Plan v8 (§ 3, § 7, § 8). Status per layer: `ROADMAP.md`.
+> v0.2 · 2026-12-11 · Plan: Master Plan v9 (v8 § 7, § 8 unchanged). Federation is a contract
+> only until GA demand (v9 D-12); every impact decision carries provenance (D-10). Status per layer: `ROADMAP.md`.
 > Nothing here is built yet. The decisions are Proposed ADRs (0045–0049) and are
 > settled in their milestones.
 
