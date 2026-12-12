@@ -22,14 +22,17 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1.2"  # 1.1: `code` nodes, `calls` edges (ADR 0040); 1.2: `owner` / `department` (ADR 0042)
+# 1.1: `code` nodes, `calls` edges (ADR 0040); 1.2: `owner` / `department` (ADR 0042);
+# 1.3: `test`, `procedure`, `view` nodes, `tests` edges, edge `attrs` (ADR 0051)
+SCHEMA_VERSION = "1.3"
 
 NODE_TYPES = frozenset({
     "entity", "attribute", "rule", "operation", "workflow", "config_key", "decision", "scenario", "code",
+    "test", "procedure", "view",
 })  # fmt: skip
 EDGE_TYPES = frozenset({
     "has_attribute", "accepts", "returns", "reads", "writes", "constrains", "governs",
-    "decides", "step_of", "calls", "exercises", "observes", "asserts",
+    "decides", "step_of", "calls", "exercises", "observes", "asserts", "tests",
 })  # fmt: skip
 SCENARIO_EDGES = frozenset({"exercises", "observes", "asserts"})
 # Who depends on whom: for most edges the source depends on the target (a scenario on
@@ -99,6 +102,7 @@ class Edge:
     type: str
     confidence: str
     evidence: list[Evidence]
+    attrs: dict[str, Any] = field(default_factory=dict)  # 1.3: e.g. a `tests` link's mapping_method
 
     @property
     def key(self) -> tuple[str, str, str]:
@@ -129,7 +133,7 @@ class Graph:
 
     def add_edge(
         self, source: str, target: str, type_: str, evidence: Evidence | Iterable[Evidence],
-        confidence: str = "explicit",
+        confidence: str = "explicit", **attrs: Any,
     ) -> None:  # fmt: skip
         """Add an edge; the same (from, to, type) again merges evidence and keeps the
         stronger confidence. Both ends must exist and the evidence must be traceable."""
@@ -142,6 +146,8 @@ class Graph:
                 raise GraphError(f"edge {source} -{type_}-> {target}: no node {end!r}")
         if type_ in SCENARIO_EDGES and self.nodes[source].type != "scenario":
             raise GraphError(f"{type_} edges leave a scenario, not {source!r}")
+        if type_ == "tests" and self.nodes[source].type != "test":
+            raise GraphError(f"tests edges leave a test, not {source!r}")
         items = [evidence] if isinstance(evidence, Evidence) else list(evidence)
         if not items:
             raise GraphError(f"edge {source} -{type_}-> {target} has no evidence")
@@ -152,10 +158,15 @@ class Graph:
         if key in self.edges:
             edge = self.edges[key]
             edge.evidence = sorted(set(edge.evidence) | set(items))
+            given = {k: v for k, v in attrs.items() if v is not None}
             if CONFIDENCE.index(confidence) < CONFIDENCE.index(edge.confidence):
                 edge.confidence = confidence
+                edge.attrs.update(given)  # the stronger link's provenance wins
+            else:
+                edge.attrs = {**given, **edge.attrs}
         else:
-            self.edges[key] = Edge(source, target, type_, confidence, sorted(set(items)))
+            self.edges[key] = Edge(source, target, type_, confidence, sorted(set(items)),
+                                   {k: v for k, v in attrs.items() if v is not None})  # fmt: skip
 
     # ------------------------------------------------------------------ reading
 
@@ -202,7 +213,7 @@ class Graph:
             ],
             "edges": [
                 {"from": e.source, "to": e.target, "type": e.type, "confidence": e.confidence,
-                 "evidence": [ev.as_dict() for ev in e.evidence]}
+                 "evidence": [ev.as_dict() for ev in e.evidence], **({"attrs": e.attrs} if e.attrs else {})}
                 for e in sorted(self.edges.values(), key=lambda e: e.key)
             ],
         }  # fmt: skip
@@ -229,7 +240,7 @@ class Graph:
             graph.nodes[nid].attrs.update(n.get("attrs", {}))  # as written, nulls included
         for e in data["edges"]:
             graph.add_edge(e["from"], e["to"], e["type"],
-                           [Evidence(**ev) for ev in e["evidence"]], e["confidence"])  # fmt: skip
+                           [Evidence(**ev) for ev in e["evidence"]], e["confidence"], **e.get("attrs", {}))  # fmt: skip
         return graph
 
     @classmethod

@@ -640,7 +640,10 @@ def write_graph(args: argparse.Namespace) -> int:
             inputs = {"target": target_dir.name, "spec": spec, "config": config, "schema": args.schema,
                       "docs": args.docs, "integration_docs": args.integration_docs}  # fmt: skip
         target = inputs.pop("target")
-        graph = build_graph(target, **inputs, scenarios=args.scenarios, ownership=owners, root=Path.cwd())
+        tests = inputs.pop("tests", None) or args.tests
+        graph = _with_test_links(args, tests, lambda links: build_graph(
+            target, **inputs, scenarios=args.scenarios, ownership=owners, root=Path.cwd(),
+            tests=tests, test_links=links))  # fmt: skip
         out = graph.write(args.out)
     except (StageError, GraphError, OSError, ValueError) as exc:
         print(f"Could not build the graph: {exc}", file=sys.stderr)
@@ -648,6 +651,32 @@ def write_graph(args: argparse.Namespace) -> int:
     counts = ", ".join(f"{k}={v}" for k, v in graph.counts().items())
     print(f"{out}: {counts}; edges={len(graph.edges)}")
     return 0
+
+
+def _with_test_links(args: argparse.Namespace, tests: list[str] | None, build: Any) -> Any:
+    """The graph, with the project's tests (M8-T8). With --link-tests-with-model the tests
+    code could not link go to one strict a02 call, and its quoted links are added."""
+    graph = build(None)
+    if tests:
+        found = [n for n in graph.nodes.values() if n.type == "test"]
+        unlinked = [n for n in found if n.attrs.get("unlinked")]
+        print(f"tests: {len(found)} found, {len(found) - len(unlinked)} linked by code, {len(unlinked)} unlinked",
+              file=sys.stderr)  # fmt: skip
+    if not tests or not getattr(args, "link_tests_with_model", False):
+        return graph
+    from agents.a02_domain_intelligence.test_link import infer_links
+    from ecvt.adapters.tests import discover
+
+    waiting = [t for t in discover(tests, Path.cwd())[0] if graph.nodes[t.node].attrs.get("unlinked")]
+    result = infer_links(waiting, graph, model=args.model)
+    cost = result.usage.cost_usd() if result.usage else None
+    print(f"tests: a02 linked {len(result.links)} of {len(result.asked)} asked"
+          + (f", {len(result.not_sent)} over the cap" if result.not_sent else "")
+          + (f", {len(result.below)} below the confidence floor" if result.below else "")
+          + (f"; ${cost}" if cost is not None else ""), file=sys.stderr)  # fmt: skip
+    if result.error:
+        print(f"tests: {result.error}", file=sys.stderr)
+    return build(result.links) if result.links else graph
 
 
 def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
@@ -675,9 +704,11 @@ def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
             print(f"skipped source {source.id!r}: URL documents are not fetched yet", file=sys.stderr)
             continue
         docs[source.kind] += [str(p) for p in project.doc_files(source)]
+    tests = [str(project.path(repo, t)) for t in repo.tests]
     return {"target": project.name, "spec": project.path(repo, repo.contract),
             "config": configs[0] if configs else None, "schema": schema or None,
-            "docs": docs["decision"] or None, "integration_docs": docs["integration"] or None}  # fmt: skip
+            "docs": docs["decision"] or None, "integration_docs": docs["integration"] or None,
+            "tests": tests or None}  # fmt: skip
 
 
 def list_sources(args: argparse.Namespace) -> int:
@@ -773,8 +804,9 @@ def write_impact(args: argparse.Namespace) -> int:
         change_dir = Path(args.change)
         record = ingest_change(change_dir, root=Path.cwd(), read_documents=not args.no_model,
                                model=args.model)  # fmt: skip
-        graph = graph_before(record, spec=_spec_path(args.target), scenarios=args.scenarios,
-                             ownership=ownership_map(), root=Path.cwd())  # fmt: skip
+        graph = _with_test_links(args, args.tests, lambda links: graph_before(
+            record, spec=_spec_path(args.target), scenarios=args.scenarios, ownership=ownership_map(),
+            root=Path.cwd(), tests=args.tests, test_links=links))  # fmt: skip
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model, selection=args.selection)  # fmt: skip
@@ -792,6 +824,10 @@ def write_impact(args: argparse.Namespace) -> int:
         counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
         cost = (impact.usage or {}).get("cost_usd")
         print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
+        if impact.tests is not None:  # M8-T8: the project's own tests
+            t = impact.tests.counts()
+            print(f"      your tests: {t['affected']} affected, {t['unaffected']} unaffected, "
+                  f"{t['unlinked']} unlinked; coverage gap: {t['coverage_gap']} changed element(s) no test reaches")  # fmt: skip
         if into_flow:
             graph.write(flow_dir / "graph.json")  # what the walk ran on, inferred links included (M6-T6)
         if flow:
@@ -1039,6 +1075,16 @@ def audit_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _test_args(parser: argparse.ArgumentParser, model: bool = True) -> None:
+    """The project's own tests (M8-T8, ADR 0051)."""
+    parser.add_argument("--tests", nargs="+", help="Existing tests: pytest .py, xUnit .cs, Postman collections, "
+                        "or folders of them. Each becomes a test node linked to what it calls.")  # fmt: skip
+    parser.add_argument("--link-tests-with-model", action="store_true",
+                        help="Send the tests code could not link to one strict a02 call (quoted links, capped).")  # fmt: skip
+    if model:
+        parser.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For --link-tests-with-model.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -1077,6 +1123,7 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--ownership", help="Ownership map (YAML; default: ownership.map in the settings, ADR 0042).")
     graph.add_argument("--sources", help="Read the inputs from an ecvt.yaml access layer instead (ADR 0045).")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
+    _test_args(graph)
 
     srcs = sub.add_parser("sources", help="List what ecvt.yaml lets ECVT read; env names, never values (ADR 0045).")
     srcs.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")
@@ -1113,6 +1160,7 @@ def build_parser() -> argparse.ArgumentParser:
     impact.add_argument("--selection", choices=("model", "hybrid"), default="model",
                         help="hybrid: the model only filters the walk's candidates, quoting why (M7-T1b).")  # fmt: skip
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
+    _test_args(impact, model=False)
     impact.add_argument("--knowledge", help="a09's knowledge.json: past changes may raise the model's "
                         "untouched to rerun (ADR 0041); this change is left out of it.")  # fmt: skip
     flow = impact.add_argument_group(

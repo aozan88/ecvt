@@ -34,7 +34,7 @@ DATA_RULE = (
 
 # A tag a block could be closed or opened with: the fences ECVT uses, and the role
 # and instruction tags a prompt might.
-_TAGS = r"(?:change_document|change|run|api_surface|spec|domain_model|operation_inventory|typed_diff|focus|existing_coverage|labelled|proposed|system|instructions?|tool_use|tool_result|human|assistant|user)"
+_TAGS = r"(?:change_document|change|run|api_surface|test_source|link_targets|spec|domain_model|operation_inventory|typed_diff|focus|existing_coverage|labelled|proposed|system|instructions?|tool_use|tool_result|human|assistant|user)"
 
 PATTERNS: dict[str, re.Pattern[str]] = {
     "override": re.compile(

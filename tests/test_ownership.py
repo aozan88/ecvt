@@ -138,7 +138,7 @@ def test_the_graph_file_round_trips_ownership(tmp_path):
     g = build_graph("w", spec=_spec(tmp_path), root=tmp_path)
     path = g.write(tmp_path / "graph.json")
     data = json.loads(path.read_text())
-    assert data["schema_version"] == SCHEMA_VERSION == "1.2"
+    assert data["schema_version"] == SCHEMA_VERSION == "1.3"
     back = Graph.read(path)
     assert back.nodes["operation:POST /transfers"].attrs["owner"] == g.nodes["operation:POST /transfers"].attrs["owner"]
     data["schema_version"] = "1.1"  # an older graph is still read
