@@ -299,6 +299,7 @@ def _chain(args: argparse.Namespace, root: Any, out_dir: Path, run_id: str, ra: 
         # M8-T7: every model call of the run per model, failed attempts included;
         # the M8-T10 budget cap reads model_usage.cost_usd.
         "model_usage": audit.model_usage(),
+        **_budget_meta(),
     }
     (out_dir / "run.json").write_text(
         json.dumps(run_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -405,6 +406,7 @@ def export_run_files(state: dict[str, Any], runs_dir: Path, elapsed_s: float = 0
         # M8-T7: per model, the Manager's SDK session (Sonnet, Haiku relays) apart from
         # every stage model call — an abandoned stage thread's calls included.
         "model_usage": audit.model_usage(session),
+        **_budget_meta(),
     }
     (run_dir / "run.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -466,6 +468,24 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
                  skip=("state.tmp",))  # fmt: skip
 
 
+def _budget_meta() -> dict[str, Any]:
+    """`run.json` `budget` when a cap is set (M8-T10)."""
+    from ecvt import budget
+
+    b = budget.current()
+    return {"budget": b.summary()} if b is not None and b.capped else {}
+
+
+def _manager_cap(max_budget: float) -> float:
+    """The a01 SDK session's own cap: --max-budget, lowered to the room the project's
+    budget has left (M8-T10)."""
+    from ecvt import budget
+
+    b = budget.current()
+    room = b.remaining() if b is not None else None
+    return max_budget if room is None else min(max_budget, room)
+
+
 def _manager(args: argparse.Namespace, root: Any, runs_dir: Path, run_id: str, ra: audit.RunAudit) -> int:
     from agents.a01_manager.agent import STAGES as MANAGER_STAGES
     from agents.a01_manager.agent import run_manager
@@ -491,7 +511,7 @@ def _manager(args: argparse.Namespace, root: Any, runs_dir: Path, run_id: str, r
             manager_request(args.target, args.plugin),
             run_id=run_id,
             runs_dir=runs_dir,
-            max_budget_usd=args.max_budget,
+            max_budget_usd=_manager_cap(args.max_budget),
         ):
             for block in getattr(msg, "content", None) or []:
                 if type(block).__name__ == "ToolUseBlock":
@@ -835,6 +855,8 @@ def write_impact(args: argparse.Namespace) -> int:
         counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
         cost = (impact.usage or {}).get("cost_usd")
         print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
+        if impact.model_error:  # a failed call, or a spend cap reached (M8-T10): the walk's answer stands
+            print(f"      model: {impact.model_error[:300]}", file=sys.stderr)
         if impact.tests is not None:  # M8-T8: the project's own tests
             t = impact.tests.counts()
             print(f"      your tests: {t['affected']} affected, {t['unaffected']} unaffected, "
@@ -1095,6 +1117,11 @@ def audit_command(args: argparse.Namespace) -> int:
     return 0
 
 
+def _budget_arg(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--max-usd", type=float, help="Model spend cap for this command; reached, the model is off "
+                        "and the walk goes on (M8-T10). Lowers ecvt.yaml's budget.run_max_usd.")  # fmt: skip
+
+
 def _test_args(parser: argparse.ArgumentParser, model: bool = True) -> None:
     """The project's own tests (M8-T8, ADR 0051)."""
     parser.add_argument("--tests", nargs="+", help="Existing tests: pytest .py, xUnit .cs, Postman collections, "
@@ -1148,6 +1175,7 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--sources", help="Read the inputs from an ecvt.yaml access layer instead (ADR 0045).")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
     _test_args(graph)
+    _budget_arg(graph)
 
     srcs = sub.add_parser("sources", help="List what ecvt.yaml lets ECVT read; env names, never values (ADR 0045).")
     srcs.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")
@@ -1170,6 +1198,7 @@ def build_parser() -> argparse.ArgumentParser:
     change.add_argument("--no-model", action="store_true",
                         help="Leave a decision or integration document unread (no call).")  # fmt: skip
     change.add_argument("--model", default=None, help="For reading a decision or integration document.")
+    _budget_arg(change)
 
     impact = sub.add_parser(
         "impact", help="Map a change to the scenarios it invalidates or re-runs (M5-T4)."
@@ -1185,6 +1214,7 @@ def build_parser() -> argparse.ArgumentParser:
                         help="hybrid: the model only filters the walk's candidates, quoting why (M7-T1b).")  # fmt: skip
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
     _test_args(impact, model=False)
+    _budget_arg(impact)
     impact.add_argument("--knowledge", nargs="?", const="", help="a09's knowledge.json: past changes may raise the "
                         "model's untouched to rerun (ADR 0041); this change is left out of it. Without a path: "
                         "knowledge.path in the settings. Refused if learned on another graph schema (ADR 0051).")  # fmt: skip
@@ -1211,6 +1241,7 @@ def build_parser() -> argparse.ArgumentParser:
     regression.add_argument("--explain", action="store_true", help="One model call: why it changed.")
     regression.add_argument("--fail-on-alarm", action="store_true", help="Exit 2 if anything newly fails.")
     regression.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
+    _budget_arg(regression)
     regression.add_argument("-o", "--out", help="Default: <after>/regression.json.")
 
     knowledge = sub.add_parser(
@@ -1255,6 +1286,7 @@ def build_parser() -> argparse.ArgumentParser:
     exp.add_argument("-o", "--output", help="Write here instead of stdout.")
 
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
+    _budget_arg(run)
     run.add_argument(
         "--target",
         default="examples/wallet-api",
@@ -1356,13 +1388,45 @@ def egress_rules(args: argparse.Namespace) -> dict[str, Any]:
             "log_path": Path(where or "runs") / egress.LOG_FILE}  # fmt: skip
 
 
+def budget_rules(args: argparse.Namespace) -> dict[str, Any]:
+    """The spend caps of one command (M8-T10): `budget:` in the target's ecvt.yaml, and
+    `--max-usd`, which sets the run cap or lowers the file's. The day ledger is
+    `budget.ledger` beside ecvt.yaml, else runs/budget-ledger.jsonl."""
+    from ecvt.budget import LEDGER_FILE
+    from ecvt.sources import SourcesError, load
+
+    cap = getattr(args, "max_usd", None)
+    rules: dict[str, Any] = {"run_max_usd": cap, "ledger": Path("runs") / LEDGER_FILE}
+    target = getattr(args, "target", None)
+    file = Path(target) / "ecvt.yaml" if target else None
+    if file is not None and file.is_file():
+        try:
+            config = load(file).config
+        except SourcesError:
+            return rules  # egress_rules already sends nothing for it
+        b = config.budget
+        rules["project"] = config.project
+        if b is not None:
+            caps = [c for c in (cap, b.run_max_usd) if c is not None]
+            rules["run_max_usd"] = min(caps) if caps else None
+            rules["day_max_usd"] = b.day_max_usd
+            if b.ledger:
+                rules["ledger"] = file.parent / b.ledger
+    return rules
+
+
 def main(argv: list[str] | None = None) -> int:
-    from ecvt import egress
+    from ecvt import budget, egress
 
     load_env()
     parser = build_parser()
     args = parser.parse_args(argv)
-    with egress.session(**egress_rules(args)):
+    try:
+        caps = budget_rules(args)
+    except ValueError as exc:
+        print(f"budget: {exc}", file=sys.stderr)
+        return 2
+    with egress.session(**egress_rules(args)), budget.session(**caps):
         return dispatch(parser, args)
 
 

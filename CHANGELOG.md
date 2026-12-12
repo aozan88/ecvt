@@ -66,6 +66,13 @@ All notable changes to ECVT are documented here. Format based on
   `knowledge.json` records `graph_schema`; a file learned on another graph schema is
   refused with how to rebuild it. `knowledge.path` (settings) keeps a private target's
   file outside the repository (`setup/config-and-db-sources.md`).
+- **Spend caps** (M8-T10): `budget: {run_max_usd, day_max_usd}` in `ecvt.yaml` and
+  `--max-usd` on `run`, `impact`, `change`, `graph`, `regression` (the lower cap wins). A
+  call starts only while both caps have room. Once one is reached, the model is off for
+  the rest of the command: the impact walk and the deterministic checks go on, and the
+  judge is `inconclusive`. The impact's link step now survives a failed call too. The day's
+  spend is a ledger of amounts only. A `budget` audit event and `run.json` `budget` record
+  it, and the Manager's SDK cap is lowered to the room left (`setup/budget.md`).
 
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without

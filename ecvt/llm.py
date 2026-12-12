@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Any, Protocol
 
 from ecvt import audit, egress, tracing
+from ecvt import budget as spend_caps  # `budget` is a local name below (max_tokens)
 
 DEFAULT_SUBAGENT_MODEL = os.environ.get("ECVT_SUBAGENT_MODEL", "claude-haiku-5-5")
 # The planner (ADR 0020): Haiku met a01's bar at 100% over 3 runs, as Sonnet did (M4-T3).
@@ -239,6 +240,11 @@ class StructuredCallError(RuntimeError):
         if not last:
             return f"{what}: {self}"
         return f"{what}: {self}; last error: {last[:limit]}"
+
+
+class BudgetExceeded(StructuredCallError):
+    """A spend cap is reached (M8-T10): the model is off for the rest of the command and
+    the caller goes on without it, as after any failed call."""
 
 
 @dataclass
@@ -548,6 +554,7 @@ def structured_call(
     # M8-T3: refused here (--no-model, send_to_model: false) before any client exists,
     # and redacted here when a source is send_to_model: redacted.
     texts, user, redactions = egress.prepare_request(label, texts, user)
+    spend_caps.check(label)  # M8-T10: no client, no request once a cap is reached
 
     if client is None:
         import anthropic  # imported here so tests need no API key
@@ -576,6 +583,12 @@ def structured_call(
                 attempts=failures,
                 usage=usage,
             )
+        if attempt > 1:
+            try:
+                spend_caps.check(label)
+            except BudgetExceeded as exc:  # keep what the earlier attempts cost and said
+                exc.usage, exc.attempts = usage, [*failures, *exc.attempts]
+                raise
         with tracing.span(label) as call_span:
             request = {
                 "model": model,

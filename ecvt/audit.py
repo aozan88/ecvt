@@ -40,7 +40,7 @@ GENESIS = "0" * 64
 MAX_TEXT = 256
 EVENTS = frozenset({
     "trigger", "source", "egress", "decision", "output", "cost", "prune",
-    "prod_write_override", "settings", "end",
+    "prod_write_override", "settings", "budget", "end",
 })  # fmt: skip
 LABELS = frozenset({"walk", "model", "rule", "hint", "human"})
 TRIGGERS = frozenset({"cli", "pr", "ci", "watcher", "page"})

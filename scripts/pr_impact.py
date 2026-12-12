@@ -364,7 +364,14 @@ def main(argv: list[str] | None = None) -> int:
     s.add_argument("--run", required=True)
     s.add_argument("--target", default=TARGET)
     args = parser.parse_args(argv)
-    return {"prepare": prepare, "delta": delta, "finish": finish, "summary": summary}[args.cmd](args)
+    if args.cmd != "prepare":
+        return {"delta": delta, "finish": finish, "summary": summary}[args.cmd](args)
+    from ecvt import (
+        budget,  # M8-T10: reached, the model is off and the walk's comment still goes out
+    )
+
+    with budget.session(run_max_usd=args.max_usd):
+        return prepare(args)
 
 
 if __name__ == "__main__":
