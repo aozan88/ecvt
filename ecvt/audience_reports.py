@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ecvt.egress import mask_text
 from ecvt.results import ExecutionRecord, StepResult, read_executions_jsonl
 from ecvt.schema import Scenario, read_scenarios_jsonl
 from ecvt.scoring import Dimension, ScenarioScore, Verdict, read_scores_jsonl
@@ -555,6 +556,6 @@ def write_reports(run_dir: str | Path) -> list[Path]:
     for name, doc in (("business", build_business(run)), ("dev", build_dev(run))):
         for ext, render in (("md", render_markdown), ("html", render_html)):
             path = run.run_dir / f"report-{name}.{ext}"
-            path.write_text(render(doc), encoding="utf-8")
+            path.write_text(mask_text(render(doc)), encoding="utf-8")  # M8-T3
             written.append(path)
     return written

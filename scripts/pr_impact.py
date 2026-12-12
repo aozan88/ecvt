@@ -46,6 +46,8 @@ import yaml
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT))
 
+from ecvt.untrusted import md_code, md_text  # after the path is set
+
 MARKER = "<!-- ecvt-impact -->"
 TARGET = "examples/wallet-api"
 SCENARIOS = "examples/wallet-api/scenarios/frozen-v1.jsonl"
@@ -123,8 +125,12 @@ def prepare(args: argparse.Namespace) -> int:
                         selection=args.selection)  # fmt: skip
     if args.knowledge and Path(args.knowledge).is_file():
         from agents.a09_knowledge.agent import Knowledge, hint_impact
+        from ecvt.graph import (
+            SCHEMA_VERSION as GRAPH_SCHEMA,  # a file learned on another graph is refused
+        )
 
-        impact = hint_impact(impact, record, scenarios, Knowledge.read(args.knowledge), source=args.knowledge)
+        impact = hint_impact(impact, record, scenarios, Knowledge.read(args.knowledge, graph_schema=GRAPH_SCHEMA),
+                             source=args.knowledge)  # fmt: skip
     impact.write(out / "impact.json")
     record.write(out / "change.json")
     rerun = set(impact.ids("rerun"))
@@ -202,10 +208,10 @@ def unreached(elements: list[str], model: bool) -> str:
     untested = [u for u in elements if u not in unlinked]
     parts = []
     if untested:
-        parts.append(", ".join(f"`{u}`" for u in untested) + " — no existing scenario calls it; "
+        parts.append(", ".join(md_code(u) for u in untested) + " — no existing scenario calls it; "
                      "new cases (label `impact:delta`) can")
     if unlinked:
-        parts.append(", ".join(f"`{u}`" for u in unlinked)
+        parts.append(", ".join(md_code(u) for u in unlinked)
                      + ("" if model else " — a setting or rule names no operation until the model links it"))
     return " · ".join(parts)
 
@@ -214,15 +220,20 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
            classes: dict[str, str] | None = None) -> str:  # fmt: skip
     """The PR comment, in Markdown. No PR text is echoed back. With `classes` (a07's
     diff of the base and head replays) a verdict reads `before → after`, and what
-    newly fails leads."""
-    lines = [MARKER, f"### ECVT change impact — `{state.get('target', TARGET)}`", ""]
+    newly fails leads.
+
+    M8-T6 (ADR 0052): everything ECVT did not write itself — element names from the
+    PR's contract, ids, model reasons, error messages — goes through `md_code` or
+    `md_text`, so the PR's author cannot make the bot's comment carry HTML, a mention,
+    a link or a block of their own."""
+    lines = [MARKER, f"### ECVT change impact — {md_code(state.get('target', TARGET))}", ""]
     if not state.get("changed"):
         lines += ["This PR changes none of the target's contract, settings or schema; no scenario is selected.",
                   "", _footer(state)]  # fmt: skip
         return "\n".join(lines) + "\n"
     mode = "rules + model" if state.get("model") else "rules + walk, no model"
     cost = f"${state['spent_usd']:.4f} of the ${state['max_usd']} cap" if state.get("model") else "$0"
-    changed = ", ".join(state["diffed"]) or "the PR text only"
+    changed = ", ".join(md_code(d) for d in state["diffed"]) or "the PR text only"
     lines += [f"**Changed:** {changed} — {state['items']} typed item(s) · **mode:** {mode} · **cost:** {cost}", ""]
     counts = state["counts"]
     lines += ["| invalidated | rerun | ambiguous | untouched |", "|---|---|---|---|",
@@ -233,9 +244,9 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
     newly = sorted(s for s, c in classes.items() if c == "newly_failing")
     if newly:
         lines += [f"> **{len(newly)} newly failing on this PR** (they pass on the base): "
-                  + ", ".join(f"`{s}`" for s in newly), ""]  # fmt: skip
+                  + ", ".join(md_code(s) for s in newly), ""]  # fmt: skip
     if state.get("model_error"):
-        lines += [f"> The model's classification failed; the walk's answer stands ({state['model_error'][:160]}).", ""]
+        lines += [f"> The model's classification failed; the walk's answer stands ({md_text(state['model_error'], 160)}).", ""]
     by_id = {s.id: s for s in impact.scenarios} if impact is not None else {}
     after = (replays or {}).get("after", {})
     before = (replays or {}).get("before", {})
@@ -250,14 +261,14 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
         why = Counter((by_id[s].decided_by, by_id[s].reason) for s in ids).most_common(1)[0]
         common = why[0] if why[1] > 1 else None
         if common:
-            intro += f" ({why[1]} of {len(ids)}: {common[0]} — {common[1]})"
+            intro += f" ({why[1]} of {len(ids)}: {md_text(common[0], 40)} — {md_text(common[1])})"
         lines.append(intro)
         for sid in ids[:SHOWN]:
             verdict = f" — **{after[sid]}**" if sid in after else ""
             if sid in classes:
                 verdict = f" — {before.get(sid, '–')} → **{after.get(sid, '–')}**, {classes[sid].replace('_', ' ')}"
             own = (by_id[sid].decided_by, by_id[sid].reason)
-            lines.append(f"- `{sid}`{verdict}" + ("" if own == common else f" · {own[0]}: {own[1]}"))
+            lines.append(f"- {md_code(sid)}{verdict}" + ("" if own == common else f" · {md_text(own[0], 40)}: {md_text(own[1])}"))
         if len(ids) > SHOWN:
             lines.append(f"- … and {len(ids) - SHOWN} more (artifact `impact.json`)")
         lines.append("")
@@ -274,9 +285,9 @@ def render(state: dict[str, Any], impact: Any, replays: dict[str, dict[str, str]
     if d:
         new = (replays or {}).get("delta", {})
         tally = ", ".join(f"{sum(1 for x in new.values() if x == v)} {v}" for v in sorted(set(new.values())))
-        reason = f" — {d['reason']}" if d.get("reason") else ""
+        reason = f" — {md_text(d['reason'])}" if d.get("reason") else ""
         ran = f"; on the head: {tally}" if tally else ""
-        lines += [f"**New cases (a03 delta):** {d.get('count', 0)} ({d['from']}){reason}{ran}", ""]
+        lines += [f"**New cases (a03 delta):** {d.get('count', 0)} ({md_text(d['from'], 60)}){reason}{ran}", ""]
     lines.append(_footer(state))
     return "\n".join(lines) + "\n"
 
@@ -320,9 +331,9 @@ def summary(args: argparse.Namespace) -> int:
         return 1
     failing = sorted(s for s, v in verdicts.items() if v != "pass")
     tally = ", ".join(f"{sum(1 for v in verdicts.values() if v == x)} {x}" for x in sorted(set(verdicts.values())))
-    print(f"### ECVT on main — `{args.target}`\n\n{len(verdicts)} scenarios: {tally}.\n")
+    print(f"### ECVT on main — {md_code(args.target)}\n\n{len(verdicts)} scenarios: {tally}.\n")
     if failing:
-        print("Not passing: " + ", ".join(f"`{s}` ({verdicts[s]})" for s in failing) + "\n")
+        print("Not passing: " + ", ".join(f"{md_code(s)} ({md_text(verdicts[s], 20)})" for s in failing) + "\n")
     return 0
 
 

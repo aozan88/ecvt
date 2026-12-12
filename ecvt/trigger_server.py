@@ -5,7 +5,7 @@
     GET  /                  the single-page UI (ecvt/ui.html; no build step)
     GET  /health            {"status": "ok", "busy": bool, "auth": bool}
     GET  /targets           selectable targets (examples/* with openapi.json) + plugins
-    POST /runs              {"target", "plugin", "manager", "judge"} -> 202 {"run_id", ...}
+    POST /runs              {"target", "plugin", "manager", "judge", "callback_url"?} -> 202 {"run_id", ...}
     POST /runs?wait=true    the same run, answered when it is done (n8n) -> 200 | 502
     GET  /runs              past runs, newest first
     GET  /runs/<id>         status (queued/running/completed/failed), step, summary
@@ -28,6 +28,11 @@ Every run spends API budget and drives a target, so the service is narrow:
 - loopback only unless a token is configured (`ECVT_TRIGGER_TOKEN`, sent as
   `X-ECVT-Token`); it refuses to listen elsewhere without one. With a token,
   everything but `/` and `/health` needs it — the page itself holds no data;
+- `POST /runs` always needs the token, loopback too (M8-T4): without one configured
+  the server is read-only;
+- `callback_url` (optional): when the run ends, its public job is POSTed there once,
+  without following redirects. Its host must be loopback or listed in
+  `ECVT_CALLBACK_HOSTS` (comma-separated); anything else is refused at POST /runs;
 - one run at a time (409 while busy) — runs share the target's state and cost;
 - the target is a directory under `--targets-root` holding `openapi.json`, and
   the plugin must be registered; nothing else in the body is honoured;
@@ -54,6 +59,8 @@ import re
 import subprocess
 import sys
 import threading
+import urllib.error
+import urllib.request
 import uuid
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -83,6 +90,8 @@ TOKEN_HEADER = "X-ECVT-Token"
 MAX_BODY_BYTES = 10_000
 RUN_TIMEOUT_S = 1800
 LOOPBACK = {"127.0.0.1", "localhost", "::1"}
+CALLBACK_HOSTS_ENV = "ECVT_CALLBACK_HOSTS"
+CALLBACK_TIMEOUT_S = 10
 JOB_FILE = "job.json"
 STATUS_FILE = "status.json"
 HISTORY_LIMIT = 50
@@ -113,9 +122,21 @@ class TriggerConfig:
     page_runs: bool | None = None
     """May POST /runs start a paid run? None: `spend.page_runs` (ADR 0031), read on
     every request, so turning it off needs no restart."""
+    callback_hosts: frozenset[str] = frozenset(LOOPBACK)
+    """Hosts a `callback_url` may name (M8-T4): loopback, plus `ECVT_CALLBACK_HOSTS`."""
 
     def runs_allowed(self) -> bool:
+        if self.token is None:  # M8-T4: POST /runs is token-only, loopback too
+            return False
         return self.page_runs if self.page_runs is not None else spend_allowed("page_runs")
+
+    def runs_off_reason(self) -> str | None:
+        if self.token is None:
+            return f"runs need a token: start the server with {TOKEN_ENV} set"
+        if not self.runs_allowed():
+            return ("runs are off on this server: it is read-only (spend.page_runs in "
+                    "ecvt-settings.yaml). History, reports and change flows stay readable.")  # fmt: skip
+        return None
 
 
 @dataclass(frozen=True)
@@ -124,13 +145,50 @@ class RunRequest:
     plugin: str
     manager: bool
     judge: bool
+    callback_url: str | None = None
+
+
+def callback_hosts(environ: dict[str, str] | None = None) -> frozenset[str]:
+    extra = (os.environ if environ is None else environ).get(CALLBACK_HOSTS_ENV, "")
+    return frozenset(LOOPBACK | {h.strip().lower() for h in extra.split(",") if h.strip()})
+
+
+def check_callback(url: Any, config: TriggerConfig) -> str:
+    if not isinstance(url, str) or len(url) > 2000:
+        raise RequestError(HTTPStatus.BAD_REQUEST, "`callback_url` must be a URL")
+    parts = urlsplit(url)
+    host = (parts.hostname or "").lower()
+    if parts.scheme not in ("http", "https") or not host or parts.username or parts.password:
+        raise RequestError(HTTPStatus.BAD_REQUEST, "`callback_url` must be http(s)://host/... without credentials")
+    if host not in config.callback_hosts:
+        raise RequestError(HTTPStatus.BAD_REQUEST, f"`callback_url` host {host} is not allowed; "
+                           f"allowed: {', '.join(sorted(config.callback_hosts))} ({CALLBACK_HOSTS_ENV})")  # fmt: skip
+    return url
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args: Any, **kwargs: Any) -> None:
+        return None  # a redirect could lead the callback off the allowlist
+
+
+def send_callback(url: str, payload: dict[str, Any]) -> dict[str, Any]:
+    """POST the finished job once; the outcome is recorded, never raised."""
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                 headers={"Content-Type": "application/json"})  # fmt: skip
+    try:
+        with urllib.request.build_opener(_NoRedirect).open(req, timeout=CALLBACK_TIMEOUT_S) as resp:
+            return {"status": resp.status}
+    except urllib.error.HTTPError as exc:
+        return {"status": exc.code}
+    except (OSError, ValueError) as exc:
+        return {"error": f"{type(exc).__name__}: {exc}"[:200]}
 
 
 def parse_request(body: dict[str, Any], config: TriggerConfig) -> RunRequest:
     """Validate a POST /runs body. Unknown keys are refused, not ignored."""
     from plugins._base.plugin import available
 
-    allowed = {"target", "plugin", "manager", "judge"}
+    allowed = {"target", "plugin", "manager", "judge", "callback_url"}
     unknown = set(body) - allowed
     if unknown:
         raise RequestError(
@@ -157,7 +215,8 @@ def parse_request(body: dict[str, Any], config: TriggerConfig) -> RunRequest:
     for key, value in flags.items():
         if not isinstance(value, bool):
             raise RequestError(HTTPStatus.BAD_REQUEST, f"`{key}` must be true or false")
-    return RunRequest(target=_shown(resolved), plugin=plugin, **flags)
+    callback = check_callback(body["callback_url"], config) if body.get("callback_url") is not None else None
+    return RunRequest(target=_shown(resolved), plugin=plugin, **flags, callback_url=callback)
 
 
 def _shown(path: Path) -> str:
@@ -257,6 +316,7 @@ def run_ecvt(
         proc = subprocess.run(
             cmd, cwd=REPO_ROOT, capture_output=True, text=True,
             timeout=config.timeout_s, check=False,
+            env={**os.environ, "ECVT_TRIGGER": "page"},  # the run's audit says who started it (M8-T7)
         )  # fmt: skip
     except subprocess.TimeoutExpired:
         return {"status": "failed", "error": f"run exceeded {config.timeout_s}s"}
@@ -369,6 +429,9 @@ class RunStore:
             status = "completed" if result.get("status") == "completed" else "failed"
             job.update(status=status, finished_at=_now(), result=result)
             self.save(job)
+            if request.callback_url:
+                job["callback"] = send_callback(request.callback_url, public_job(job))
+                self.save(job)
             return result
         finally:
             self.active = None
@@ -475,7 +538,7 @@ def make_handler(
                 return self._send(
                     HTTPStatus.OK,
                     {"status": "ok", "busy": store.busy.locked(), "auth": config.token is not None,
-                     "runs": config.runs_allowed()},
+                     "runs": config.runs_allowed(), "runs_off": config.runs_off_reason()},
                 )
             if path not in ("/targets", "/runs", "/changes") and not (
                 RUN_PATH.match(path) or CHANGE_PATH.match(path)
@@ -510,12 +573,12 @@ def make_handler(
             parts = urlsplit(self.path)
             if parts.path != "/runs":
                 return self._send(HTTPStatus.NOT_FOUND, {"error": "not found"})
+            if config.token is None:  # M8-T4: no token configured, no run, loopback or not
+                return self._send(HTTPStatus.FORBIDDEN, {"error": config.runs_off_reason()})
             if not self._authorised():
                 return self._refuse()
             if not config.runs_allowed():
-                return self._send(HTTPStatus.FORBIDDEN, {"error": (
-                    "runs are off on this server: it is read-only (spend.page_runs in "
-                    "ecvt-settings.yaml). History, reports and change flows stay readable.")})
+                return self._send(HTTPStatus.FORBIDDEN, {"error": config.runs_off_reason()})
             wait = parse_qs(parts.query).get("wait", ["false"])[-1].lower() in ("true", "1")
             try:
                 length = int(self.headers.get("Content-Length") or 0)
@@ -581,10 +644,10 @@ def build_server(
 
 def serve(host: str, port: int, base_url: str, flows_root: Path | None = None) -> int:
     config = TriggerConfig(base_url=base_url, token=os.environ.get(TOKEN_ENV) or None,
-                           flows_root=flows_root or REPO_ROOT / "runs")  # fmt: skip
+                           flows_root=flows_root or REPO_ROOT / "runs", callback_hosts=callback_hosts())  # fmt: skip
     server = build_server(host, port, config)
     auth = f"token required ({TOKEN_HEADER})" if config.token else "no token (loopback only)"
-    auth += " · runs " + ("ON (spend.page_runs)" if config.runs_allowed() else "off: read-only")
+    auth += " · runs " + ("ON (spend.page_runs)" if config.runs_allowed() else f"off: {config.runs_off_reason()}")
     shown = f"[{host}]" if ":" in host else host
     print(f"ecvt serve on http://{shown}:{port}/ → target base URL {base_url} · {auth}", flush=True)
     try:

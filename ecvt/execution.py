@@ -50,6 +50,14 @@ class RunnerConfig:
     max_parallel: int = 20
     """Ceiling on in-flight requests, so a stress scenario cannot exhaust sockets."""
 
+    safety: Any = None
+    """`ecvt.run_safety.RunSafety` (M8-T4): environment, host allowlist, rate limit, kill
+    switch. None: no checks (tests, the in-process eval adapters)."""
+
+    test_data: Any = None
+    """`ecvt.test_data.TestDataRun` (M8-T5): name prefix, created resources, teardown and
+    the end-of-run cleanup check. None: none of it (tests, the eval adapters)."""
+
 
 class _PlaceholderError(ValueError):
     """An unbound {name} — surfaced as a StepResult, never raised to callers."""
@@ -99,9 +107,7 @@ def _extract(payload: Any, dotted: str) -> Any:
     return current
 
 
-async def _send_once(
-    client: httpx.AsyncClient, step: HttpStep, path: str, body: Any, query: Any
-) -> httpx.Response:
+def _build(client: httpx.AsyncClient, step: HttpStep, path: str, body: Any, query: Any) -> httpx.Request:
     kwargs: dict[str, Any] = {}
     if query:
         kwargs["params"] = query
@@ -109,7 +115,7 @@ async def _send_once(
         kwargs["headers"] = step.headers
     if body is not None and step.method is not HttpMethod.GET:
         kwargs["json"] = body
-    return await client.request(step.method.value, path, **kwargs)
+    return client.build_request(step.method.value, path, **kwargs)
 
 
 async def run_step(
@@ -138,10 +144,28 @@ async def run_step(
     last_error: Exception | None = None
     used_attempts = 0
 
+    try:
+        request = _build(client, step, path, body, query)
+    except Exception as exc:  # noqa: BLE001 — a URL httpx cannot build is this step's problem only
+        return base.model_copy(update={"outcome": StepOutcome.ERROR, "error_type": ErrorType.TRANSPORT,
+                                       "error": f"{type(exc).__name__}: {exc}"})  # fmt: skip
+    safety = config.safety
+    if safety is not None:
+        from ecvt.run_safety import RunRefused, RunStopped
+
+        try:
+            safety.check(request.method, str(request.url))
+        except (RunRefused, RunStopped) as exc:
+            kind = ErrorType.STOPPED if isinstance(exc, RunStopped) else ErrorType.REFUSED
+            return base.model_copy(update={"url": str(request.url), "outcome": StepOutcome.ERROR,
+                                           "error": str(exc), "error_type": kind})  # fmt: skip
+
     for attempt in range(1, config.max_transport_retries + 2):
         used_attempts = attempt
         try:
-            response = await _send_once(client, step, path, body, query)
+            if safety is not None:
+                await safety.throttle()
+            response = await client.send(request)
         except httpx.TimeoutException as exc:
             last_error, error_type = exc, ErrorType.TIMEOUT
         except httpx.ConnectError as exc:
@@ -245,6 +269,8 @@ async def _run_scenario(
                 "preconditions were not established"
             )
             break
+        if config.test_data is not None:
+            record.created += config.test_data.created_by(step, result)
         capture_error = _apply_saves(step, result, bindings)
         if capture_error:
             record.outcome = RunOutcome.SETUP_FAILED
@@ -257,6 +283,7 @@ async def _run_scenario(
     record.bindings = dict(bindings)
 
     if record.outcome is RunOutcome.SETUP_FAILED:
+        await _teardown(scenario, record, client, config)  # undo the setup steps that did succeed
         record.elapsed_ms = (time.perf_counter() - started) * 1000
         return record
 
@@ -273,6 +300,10 @@ async def _run_scenario(
         else:
             record.actions.append(await fire())
 
+    if config.test_data is not None:
+        for result in record.actions:
+            record.created += config.test_data.created_by(scenario.action, result)
+
     if record.actions and all(a.is_error for a in record.actions):
         record.outcome = RunOutcome.ACTION_ERROR
         record.note = record.actions[0].error
@@ -287,8 +318,56 @@ async def _run_scenario(
     for step in scenario.expectation.probes:
         record.probes.append(await run_step(client, step, bindings, config))
 
+    await _teardown(scenario, record, client, config)
     record.elapsed_ms = (time.perf_counter() - started) * 1000
     return record
+
+
+async def _teardown(scenario: Scenario, record: ExecutionRecord, client: httpx.AsyncClient,
+                    config: RunnerConfig) -> None:  # fmt: skip
+    """M8-T5: the scenario's own teardown, then a delete per created resource. A failed
+    teardown step is recorded and the rest still run; the run-end check reports leftovers."""
+    steps = config.test_data.teardown_steps(scenario, record.created) if config.test_data else scenario.teardown
+    bindings = dict(record.bindings)
+    for step in steps:
+        record.teardown.append(await run_step(client, step, bindings, config))
+
+
+async def _verify_cleanup(records: list[ExecutionRecord], client: httpx.AsyncClient,
+                          config: RunnerConfig) -> None:  # fmt: skip
+    """M8-T5: every resource the run created must now answer gone (404 / 410)."""
+    lifecycle = config.test_data
+    if lifecycle is None:
+        return
+    from ecvt.test_data import writes_without_contract
+
+    if lifecycle.contract is None:
+        lifecycle.report = {"contract": False, "writes": writes_without_contract(records), "leftover": [],
+                            "ok": writes_without_contract(records) == 0}  # fmt: skip
+        return
+    created = [(r.scenario_id, c) for r in records for c in r.created]
+    deleted_ok = {(r.scenario_id, s.endpoint.split(" ", 1)[1]) for r in records for s in r.teardown
+                  if s.status_code is not None and 200 <= s.status_code < 300}  # fmt: skip
+    leftover, verified, deleted = [], 0, 0
+    for scenario_id, item in created:
+        if item["id"] is None:
+            leftover.append({"scenario": scenario_id, **item, "reason": item.get("problem")})
+            continue
+        (_, check, rule), = lifecycle.verify_steps([item])
+        delete_path = rule.step("delete", item["id"], 0).path
+        deleted += (scenario_id, delete_path) in deleted_ok
+        result = await run_step(client, check, {}, config)
+        if result.status_code in rule.gone_status:
+            verified += 1
+        else:
+            seen = result.status_code if result.status_code is not None else result.error
+            leftover.append({"scenario": scenario_id, "create": item["create"], "id": item["id"],
+                             "reason": f"{check.endpoint} answered {seen}, not {rule.gone_status}"})  # fmt: skip
+    lifecycle.report = {
+        "contract": True, "prefix": lifecycle.stamp_prefix, "created": len(created), "deleted": deleted,
+        "verified": verified, "leftover": leftover, "ok": not leftover,
+        "required": lifecycle.contract.required,
+    }  # fmt: skip
 
 
 async def run_scenarios(
@@ -303,9 +382,24 @@ async def run_scenarios(
     scenario comes from its own `concurrency`.
     """
     if client is not None:
-        return [await run_scenario(s, client, config) for s in scenarios]
+        records = [await _run_or_skip(s, client, config) for s in scenarios]
+        await _verify_cleanup(records, client, config)
+        return records
 
     async with httpx.AsyncClient(
         base_url=config.base_url, timeout=config.timeout_s
     ) as owned:
-        return [await run_scenario(s, owned, config) for s in scenarios]
+        records = [await _run_or_skip(s, owned, config) for s in scenarios]
+        await _verify_cleanup(records, owned, config)
+        return records
+
+
+async def _run_or_skip(scenario: Scenario, client: httpx.AsyncClient, config: RunnerConfig) -> ExecutionRecord:
+    """With the kill switch on, a scenario is recorded as stopped and not started (M8-T4)."""
+    if config.safety is not None and config.safety.stopped():
+        return ExecutionRecord(scenario_id=scenario.id, category=scenario.category.value,
+                               base_url=config.base_url, outcome=RunOutcome.STOPPED,
+                               note=f"not run: kill switch on ({config.safety.kill_file})")  # fmt: skip
+    if config.test_data is not None:
+        scenario = config.test_data.stamp(scenario)
+    return await run_scenario(scenario, client, config)

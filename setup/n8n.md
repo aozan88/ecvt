@@ -17,7 +17,11 @@ export ECVT_TRIGGER_TOKEN=$(python -c "import secrets; print(secrets.token_hex(1
 python -m ecvt.cli serve --host 0.0.0.0 --port 8090 --base-url http://localhost:8000
 ```
 
-- A token is required on any host but loopback: every request starts a paid run.
+- `POST /runs` always needs the token, loopback too (M8-T4): without one the server is
+  read-only. Listening beyond loopback also needs it.
+- Optional `callback_url` in the body: the finished job is POSTed there once, redirects
+  not followed. Its host must be loopback or listed in `ECVT_CALLBACK_HOSTS`
+  (comma-separated); any other host is a 400.
 - `--base-url` is where the target runs. It is the server's setting; a request
   cannot change it.
 - The target (e.g. wallet-api) must be up: `uvicorn app:app --app-dir examples/wallet-api --port 8000`.
@@ -62,6 +66,7 @@ refused with 400.
 | 200 | run completed |
 | 400 | bad body — the message names the field |
 | 401 | missing or wrong token (n8n's `ECVT_TRIGGER_TOKEN` ≠ the server's) |
+| 403 | runs are off: no token configured, or `spend.page_runs` is off |
 | 409 | a run is already in progress — one at a time |
 | 502 | the run failed; `log_tail` has its last lines |
 

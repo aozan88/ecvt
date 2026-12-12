@@ -20,7 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
-from ecvt import tracing
+from ecvt import audit, egress, tracing
 
 DEFAULT_SUBAGENT_MODEL = os.environ.get("ECVT_SUBAGENT_MODEL", "claude-haiku-5-5")
 # The planner (ADR 0020): Haiku met a01's bar at 100% over 3 runs, as Sonnet did (M4-T3).
@@ -535,20 +535,31 @@ def structured_call(
     the model as a correction. Raises StructuredCallError if every attempt
     fails — the partial Usage is attached so the caller can still log spend.
     """
+    tools = [tool] if isinstance(tool, dict) else list(tool)
+    label = " or ".join(t["name"] for t in tools)
+    # M8-T6 (ADR 0052): a model tool here is an output schema, validated and never run.
+    # A server tool (web search, code execution, bash, a computer) would act on the
+    # model's word, so none is accepted.
+    acting = [t.get("name", "?") for t in tools if t.get("type") not in (None, "custom")]
+    if acting:
+        raise ValueError(f"{label}: tools that act ({', '.join(acting)}) are not allowed; "
+                         "a model tool in ECVT is an output schema (ADR 0052)")  # fmt: skip
+    texts = [system] if isinstance(system, str) else list(system)
+    # M8-T3: refused here (--no-model, send_to_model: false) before any client exists,
+    # and redacted here when a source is send_to_model: redacted.
+    texts, user, redactions = egress.prepare_request(label, texts, user)
+
     if client is None:
         import anthropic  # imported here so tests need no API key
 
         client = anthropic.Anthropic()
 
-    texts = [system] if isinstance(system, str) else list(system)
     system_blocks: list[dict[str, Any]] = [{"type": "text", "text": t} for t in texts]
     if cache_system:
         system_blocks[-1]["cache_control"] = {"type": "ephemeral"}
 
-    tools = [tool] if isinstance(tool, dict) else list(tool)
     names = {t["name"] for t in tools}
     tool_choice = tool_choice_for(model, tools)
-    label = " or ".join(t["name"] for t in tools)
     extra: dict[str, Any] = {"output_config": {"effort": effort}} if effort else {}
     validators = validate if isinstance(validate, dict) else dict.fromkeys(names, validate)
 
@@ -566,19 +577,23 @@ def structured_call(
                 usage=usage,
             )
         with tracing.span(label) as call_span:
-            response = client.messages.create(
-                model=model,
-                max_tokens=budget,
-                system=system_blocks,
-                tools=tools,
-                tool_choice=tool_choice,
-                messages=messages,
+            request = {
+                "model": model,
+                "max_tokens": budget,
+                "system": system_blocks,
+                "tools": tools,
+                "tool_choice": tool_choice,
+                "messages": messages,
                 **extra,
-            )
+            }
+            egress.record(label, model, attempt, request, redactions)
+            response = client.messages.create(**request)
             usage.add_response(response)
+            this_call = Usage(model=model)
+            this_call.add_response(response)
+            # M8-T7: every call, kept or abandoned, counts toward the run's model_usage
+            audit.LEDGER.add(label, model, attempt, this_call.as_dict())
             if tracing.enabled():
-                this_call = Usage(model=model)
-                this_call.add_response(response)
                 call_span.set_attrs(tracing.generation_attributes(
                     model=model, usage=this_call, attempt=attempt,
                     stop_reason=getattr(response, "stop_reason", None),

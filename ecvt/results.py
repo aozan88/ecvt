@@ -16,6 +16,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from ecvt.egress import mask
+
 
 class StepOutcome(str, Enum):
     OK = "ok"
@@ -34,6 +36,12 @@ class ErrorType(str, Enum):
 
     CAPTURE = "capture"
     """A `save` path was absent from the response."""
+
+    REFUSED = "refused"
+    """Run safety refused the request: a write in prod, or a host off the allowlist (M8-T4)."""
+
+    STOPPED = "stopped"
+    """The kill switch was on; the request was not sent (M8-T4)."""
 
 
 class StepResult(BaseModel):
@@ -97,6 +105,9 @@ class RunOutcome(str, Enum):
     ACTION_ERROR = "action_error"
     """Setup succeeded but no action attempt reached the target."""
 
+    STOPPED = "stopped"
+    """Not run: the kill switch was on before the scenario started (M8-T4)."""
+
 
 class ExecutionRecord(BaseModel):
     """Everything observed while running one scenario."""
@@ -109,6 +120,10 @@ class ExecutionRecord(BaseModel):
     actions: list[StepResult] = Field(default_factory=list)
     probes: list[StepResult] = Field(default_factory=list)
     bindings: dict[str, str] = Field(default_factory=dict)
+    created: list[dict[str, Any]] = Field(default_factory=list, exclude_if=lambda v: not v)
+    """Resources this scenario created, per the target's test_data contract (M8-T5)."""
+    teardown: list[StepResult] = Field(default_factory=list, exclude_if=lambda v: not v)
+    """The scenario's teardown and the contract's deletes, after the probes (M8-T5)."""
     note: str | None = None
     started_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     elapsed_ms: float = 0.0
@@ -127,7 +142,9 @@ def write_executions_jsonl(path: str | Path, records: list[ExecutionRecord]) -> 
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8") as fh:
         for record in records:
-            fh.write(record.model_dump_json(exclude_none=True) + "\n")
+            # M8-T3: credentials (auth headers, tokens, URL secrets) never reach the file.
+            data = mask(record.model_dump(mode="json", exclude_none=True))
+            fh.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")) + "\n")
     return path
 
 

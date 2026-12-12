@@ -53,7 +53,7 @@ sources:
   a token, a private key) and names the field, never the value.
 - **Unknown fields are errors**, so a typo cannot silently widen access.
 - **Paths are relative to `ecvt.yaml`'s folder.**
-- **`send_to_model` is per source.** What it means on the wire is M8-T3 (egress + redaction).
+- **`send_to_model` is per source.** On the wire: see *Egress* below (M8-T3).
 
 ## Commands
 
@@ -97,3 +97,54 @@ every source with `send_to_model: false` and a target with `base_url_env` and
 Doctor never prints a DSN or credential value. Drivers are extras: `pip install
 'ecvt[db-postgres]'`, `db-mysql` or `db-mssql`. For SQL Server, give an ODBC
 connection string.
+
+## Egress: what leaves for the model (M8-T3)
+
+Every model request goes through one function, which applies the strictest
+`send_to_model` among the target's `repo`, `docs`, `db` and `integration` sources:
+
+| Setting | The request |
+|---|---|
+| `false` | refused before a client exists; the command says to use `--no-model` |
+| `redacted` | sent after redaction: credentials, e-mail, Turkish mobile numbers, T.C. kimlik no, IBAN, card numbers, IPv4 |
+| `true` | sent as is |
+
+`--no-model` refuses every request, with `--knowledge` on too (tested at the socket
+level). Each request sent adds one line to `egress.jsonl` beside the command's output:
+call, model, attempt, bytes, sha256, source ids, policy, redaction counts — never text.
+
+Auth headers, tokens, keys and URL secrets are masked in everything ECVT writes:
+`executions.jsonl` and the reports (`.md`, `.html`, `impact-report.json`).
+
+## Run safety (M8-T4)
+
+`ecvt run` checks every request before it leaves:
+
+| Check | Source | Default |
+|---|---|---|
+| environment | target `environment`, or `--environment` (cannot loosen `prod`) | dev |
+| methods | `prod`: GET / HEAD / OPTIONS only; `--allow-prod-writes "<reason>"` lifts it and writes the reason to the run's `audit.jsonl` | any outside prod |
+| hosts | `--base-url` must be the target's host or in its `allowed_hosts`; loopback names count as one | the base URL's host |
+| rate | target `rate_limit_per_s`, or `--rate-limit` | dev none · staging 20/s · prod 5/s |
+| kill switch | `--kill-file`, `ECVT_KILL_FILE` | `<out-dir>/STOP` |
+
+While the kill file exists, nothing is sent and the remaining scenarios are recorded
+as `stopped`. A refused request is recorded with `error_type: refused`.
+
+What a run creates, how it is named and that it is gone at the end: `setup/test-data.md` (M8-T5).
+
+## Audit (M8-T7, ADR 0046)
+
+Each `ecvt run` appends to `audit.jsonl` in its run folder (`<out-dir>/`, or
+`runs/<run_id>/` with `--manager`): who started it (`cli`, `page`, `pr`, `ci`, `watcher`)
+and the `ecvt.yaml` hash, each source's hash, a pointer to each `egress.jsonl` line, each
+decision with its evidence line and label (`rule`, `model`, ...), each output's hash, one
+`cost` line per model call. Hashes, ids and pointers only; every line holds the previous
+line's hash, so an edit shows. `run.json` gets `model_usage` per model (failed attempts and
+abandoned stage threads included); M8-T10's budget cap reads its `cost_usd`.
+
+    ecvt audit show artifacts/runs/<run>              # verify the chain, list the events
+    ecvt audit export artifacts --since 2026-12-01 --format csv -o audit.csv
+
+`export` refuses a broken chain. `audit: {retention_days: 90}` in `ecvt.yaml` removes whole
+audit files older than that at the next run, and that run's audit records the removal.

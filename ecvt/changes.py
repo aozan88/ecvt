@@ -1,15 +1,16 @@
 """Change ingestion (M5-T3, ADR 0027): a change as a typed record of what it touches.
 
-A change is a folder with `change.yaml` (its document, and the contract or settings
-file before and after). This module diffs the two by code — no model, no external
+A change is a folder with `change.yaml` (its document, and the contract, settings,
+`flags` or `schedules` file before and after). This module diffs the two by code — no model, no external
 tool — and writes one item per changed graph element:
 
 | kind     | change                             | element                              |
 |----------|------------------------------------|--------------------------------------|
 | `api`    | `added` / `removed`                | operation, entity or attribute       |
 | `api`    | `type` / `required` / `enum`       | attribute (schema field or parameter)|
-| `config` | `added` / `removed` / `value`      | config key                           |
+| `config` | `added` / `removed` / `value`      | config key, feature flag or scheduled job |
 | `schema` | `added` / `removed` / `renamed`    | table (entity) or column (attribute) |
+| `schema` | `added` / `removed` / `changed`    | view or procedure (its text, M8-T9)  |
 | `schema` | `type` / `required` / `default`    | column                               |
 | `schema` | `primary_key` / `unique` / `reference` / `check` | column, or the table if the constraint spans several |
 | any      | `unsupported`                      | nearest enclosing element, if any    |
@@ -39,6 +40,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from ecvt.adapters.api import APIAdapter
 from ecvt.adapters.config import ConfigAdapter
+from ecvt.adapters.flags import CronAdapter, FlagAdapter
 from ecvt.adapters.sql import (
     CONSTRAINT_CHANGE,
     Constraint,
@@ -243,9 +245,24 @@ def diff_contract(before: str | Path, after: str | Path) -> list[ChangeItem]:
 def diff_config(before: str | Path, after: str | Path) -> list[ChangeItem]:
     """Added, removed and changed values of two YAML or JSON settings files. Comments
     are documentation, not settings, and are not compared."""
+    return _diff_keys(ConfigAdapter(before), ConfigAdapter(after))
+
+
+def diff_flags(before: str | Path, after: str | Path) -> list[ChangeItem]:
+    """Flags added, removed, or whose definition changed (state, variants, default; M8-T9)."""
+    return _diff_keys(FlagAdapter(before), FlagAdapter(after))
+
+
+def diff_schedules(before: str | Path, after: str | Path) -> list[ChangeItem]:
+    """Scheduled jobs added, removed, or whose schedule or command changed (M8-T9)."""
+    return _diff_keys(CronAdapter(before), CronAdapter(after))
+
+
+def _diff_keys(before: Any, after: Any) -> list[ChangeItem]:
+    """`config` items for two versions of a file read into `config_key` nodes."""
     old, new = Graph("before"), Graph("after")
-    ConfigAdapter(before).emit(old)
-    ConfigAdapter(after).emit(new)
+    before.emit(old)
+    after.emit(new)
     items = []
     for nid in sorted(set(old.nodes) | set(new.nodes)):
         b, a = old.nodes.get(nid), new.nodes.get(nid)
@@ -340,6 +357,8 @@ def diff_schema(before: list[Path], *, after: list[Path] | None = None,
     items: list[ChangeItem] = []
     for origin in sorted(set(old.tables) | set(new_by_origin)):
         items += _table_items(old.tables.get(origin), new_by_origin.get(origin))
+    for name in sorted(set(old.routines) | set(new.routines)):
+        items += _routine_items(name, old, new)
     seen = {u.text for u in old.unsupported}
     known = set(old.tables) | set(new.tables)
     for u in new.unsupported:
@@ -347,6 +366,27 @@ def diff_schema(before: list[Path], *, after: list[Path] | None = None,
             element = entity_id(u.table) if u.table in known else None
             items.append(_item("schema", element, "unsupported", None, u.text, pointer("statements", u.at)))
     return items
+
+
+def routine_shape(schema: Schema, name: str) -> dict[str, Any]:
+    """What the graph knows of one view or routine: its kind, a hash of its text, and
+    what it reads, writes and calls in that schema (M8-T9)."""
+    r = schema.routines[name]
+    views = {n for n, x in schema.routines.items() if x.node_type == "view"}
+    procedures = set(schema.routines) - views
+    return {"kind": r.kind, "body_sha256": r.body_sha256, **r.references(set(schema.tables), views, procedures)}
+
+
+def _routine_items(name: str, old: Schema, new: Schema) -> list[ChangeItem]:
+    """A view or routine added, removed, or changed (its text, case and spacing folded)."""
+    b = routine_shape(old, name) if name in old.routines else None
+    a = routine_shape(new, name) if name in new.routines else None
+    element = (old.routines.get(name) or new.routines[name]).node_id
+    ptr = pointer("routines", name)
+    if b is None or a is None:
+        return [_item("schema", element, "added" if b is None else "removed", b, a, ptr)]
+    same = (a["kind"], a["body_sha256"]) == (b["kind"], b["body_sha256"])
+    return [] if same else [_item("schema", element, "changed", b, a, ptr)]
 
 
 def _paths(folder: Path, value: Any) -> list[Path]:
@@ -416,7 +456,8 @@ def ingest_change(
     data = yaml.safe_load((folder / "change.yaml").read_text(encoding="utf-8")) or {}
     record = ChangeRecord(id=str(data["id"]), kind=data["kind"], title=str(data["title"]),
                           document=str(data["document"]))  # fmt: skip
-    for side, differ in (("contract", diff_contract), ("config", diff_config)):
+    for side, differ in (("contract", diff_contract), ("config", diff_config), ("flags", diff_flags),
+                         ("schedules", diff_schedules)):  # fmt: skip
         pair = data.get(side)
         if not pair:
             continue

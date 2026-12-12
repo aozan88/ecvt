@@ -25,6 +25,12 @@ becomes `rerun`, `decided_by: hint`, when its signature was seen at least
 `MIN_RATE` of them. The change being mapped is always left out (leave-one-change-out).
 A hint never lowers a label, never touches a rule's or the walk's decision, and
 keeps the model's quote.
+
+**Pinned to the graph schema** (M8-T9, ADR 0051): a signature is made of edge types,
+so a new node or edge type changes what signatures a walk gives. A knowledge file
+records `graph_schema`, the schema its flows were walked on (each flow's `graph.json`);
+reading it against another graph schema is refused with "rebuild it", never matched
+silently. A flow without a `graph.json` is listed under `unpinned`.
 """
 
 from __future__ import annotations
@@ -35,7 +41,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"  # 1.1: graph_schema, unpinned (M8-T9)
 MIN_SEEN = 3  # observations of a signature
 MIN_CHANGES = 2  # distinct past changes they come from
 MIN_RATE = 0.5  # share of them whose replay changed
@@ -86,6 +92,8 @@ class Knowledge:
 
     signatures: dict[str, dict[str, list[int]]] = field(default_factory=dict)
     sources: list[str] = field(default_factory=list)
+    graph_schema: str | None = None  # the graph schema the flows were walked on
+    unpinned: list[str] = field(default_factory=list)  # flows with no graph.json to read it from
 
     @property
     def changes(self) -> list[str]:
@@ -118,7 +126,11 @@ class Knowledge:
         return sum(n[0] for n in by_change.values()), sum(n[1] for n in by_change.values()), sorted(by_change)
 
     def to_dict(self) -> dict[str, Any]:
-        return {"schema_version": SCHEMA_VERSION, "sources": sorted(self.sources), "signatures": self.signatures}
+        out = {"schema_version": SCHEMA_VERSION, "graph_schema": self.graph_schema, "sources": sorted(self.sources),
+               "signatures": self.signatures}  # fmt: skip
+        if self.unpinned:
+            out["unpinned"] = sorted(self.unpinned)
+        return out
 
     def write(self, path: str | Path) -> Path:
         path = Path(path)
@@ -127,11 +139,19 @@ class Knowledge:
         return path
 
     @classmethod
-    def read(cls, path: str | Path) -> Knowledge:
+    def read(cls, path: str | Path, *, graph_schema: str | None = None) -> Knowledge:
+        """A knowledge file. With `graph_schema` (the graph it will hint on), a file
+        learned on another graph schema, or on an unknown one, is refused."""
         data = json.loads(Path(path).read_text(encoding="utf-8"))
         if str(data.get("schema_version", "")).split(".")[0] != SCHEMA_VERSION.split(".")[0]:
             raise ValueError(f"{path}: knowledge schema {data.get('schema_version')!r} is not {SCHEMA_VERSION}")
-        return cls(signatures=data["signatures"], sources=list(data.get("sources") or []))
+        learned = data.get("graph_schema")
+        if graph_schema is not None and learned != graph_schema:
+            on = f"graph schema {learned}" if learned else "an unrecorded graph schema"
+            raise ValueError(f"{path}: learned on {on}, but the graph is {graph_schema}; its signatures would "
+                             f"not match. Rebuild it: ecvt knowledge <change flows> -o {path}")  # fmt: skip
+        return cls(signatures=data["signatures"], sources=list(data.get("sources") or []), graph_schema=learned,
+                   unpinned=list(data.get("unpinned") or []))  # fmt: skip
 
 
 def _json(path: Path) -> Any:
@@ -145,12 +165,25 @@ def _flow_scenarios(flow: Path) -> Path | None:
     return None
 
 
-def learn(flow_dirs: Iterable[str | Path]) -> Knowledge:
+def flow_graph_schema(flow: Path) -> str | None:
+    """The schema of the graph a flow was walked on (its `graph.json`), if it kept one."""
+    path = flow / "graph.json"
+    if not path.is_file():
+        return None
+    return str(_json(path).get("schema_version") or "") or None
+
+
+def learn(flow_dirs: Iterable[str | Path], *, graph_schema: str | None = None) -> Knowledge:
     """Knowledge from change flow directories that have a replay (`regression.json`);
-    a flow without one is skipped: a prediction alone observed nothing."""
+    a flow without one is skipped: a prediction alone observed nothing. Flows walked
+    on different graph schemas are refused: their signatures do not compare. The
+    knowledge's `graph_schema` is theirs; with none recorded, `graph_schema` (the
+    current one) and the flows are listed as `unpinned`."""
+    from ecvt.graph import SCHEMA_VERSION as GRAPH_SCHEMA
     from ecvt.schema import read_scenarios_jsonl
 
     knowledge = Knowledge()
+    schemas: dict[str, list[str]] = {}
     for flow in sorted(Path(f) for f in flow_dirs):
         scen = _flow_scenarios(flow)
         if not ((flow / "regression.json").is_file() and (flow / "impact.json").is_file() and scen):
@@ -159,6 +192,15 @@ def learn(flow_dirs: Iterable[str | Path]) -> Knowledge:
         expectations = {s.id: expectation(s.expectation.expected_status) for s in read_scenarios_jsonl(scen)}
         if knowledge.observe(change, _json(flow / "impact.json"), _json(flow / "regression.json"), expectations):
             knowledge.sources.append(flow.as_posix())
+            version = flow_graph_schema(flow)
+            if version is None:
+                knowledge.unpinned.append(flow.as_posix())
+            else:
+                schemas.setdefault(version, []).append(flow.as_posix())
+    if len(schemas) > 1:
+        seen = "; ".join(f"{v}: {', '.join(f)}" for v, f in sorted(schemas.items()))
+        raise ValueError(f"the flows were walked on different graph schemas ({seen}); re-run the older ones")
+    knowledge.graph_schema = next(iter(schemas), None) or graph_schema or GRAPH_SCHEMA
     return knowledge
 
 
@@ -211,5 +253,5 @@ async def run(payload: dict) -> dict:
     return learn(payload.get("flows") or []).to_dict()
 
 
-__all__ = ["Knowledge", "apply_hints", "expectation", "hint_for", "hint_impact", "item_changes", "learn",
-           "signature"]  # fmt: skip
+__all__ = ["Knowledge", "apply_hints", "expectation", "flow_graph_schema", "hint_for", "hint_impact", "item_changes",
+           "learn", "signature"]  # fmt: skip

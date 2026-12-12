@@ -62,7 +62,7 @@ def test_knowledge_round_trips(tmp_path):
     back = Knowledge.read(k.write(tmp_path / "k.json"))
     assert back.signatures == k.signatures and back.sources == k.sources
     (tmp_path / "bad.json").write_text(json.dumps({"schema_version": "2.0", "signatures": {}}))
-    with pytest.raises(ValueError, match="not 1.0"):
+    with pytest.raises(ValueError, match="is not 1.1"):
         Knowledge.read(tmp_path / "bad.json")
 
 

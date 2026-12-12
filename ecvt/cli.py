@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from agents.a06_evaluation.agent import DEFAULT_JUDGE_PARALLEL
-from ecvt import tracing
+from ecvt import audit, tracing
 from ecvt.execution import DEFAULT_BASE_URL
 from ecvt.llm import DEFAULT_MANAGER_MODEL, DEFAULT_SUBAGENT_MODEL, Usage, load_env
 from ecvt.reporting import (
@@ -100,6 +100,58 @@ class Progress:
         os.replace(tmp, self.path)
 
 
+def _run_safety(args: argparse.Namespace, out_dir: Path, audit_path: Path | None = None) -> Any:
+    """M8-T4: environment, host allowlist, rate limit and kill switch of this run."""
+    from ecvt import run_safety
+
+    safety = run_safety.build(
+        base_url=args.base_url, target_dir=args.target, environment=args.environment,
+        rate_per_s=args.rate_limit, kill_file=args.kill_file, allow_prod_writes=args.allow_prod_writes,
+        out_dir=out_dir, audit_path=audit_path,
+    )  # fmt: skip
+    print(f"run safety — {safety.describe()}", flush=True)
+    return run_safety.activate(safety)
+
+
+def _test_data(args: argparse.Namespace) -> Any:
+    """M8-T5: the target's test_data contract (or none) for this run."""
+    from ecvt import test_data
+    from ecvt.run_safety import target_settings
+
+    lifecycle = test_data.TestDataRun(contract=target_settings(args.target).get("test_data"))
+    if lifecycle.contract is not None:
+        print(f"test data — names start with {lifecycle.stamp_prefix}; "
+              f"{len(lifecycle.contract.resources)} resource rule(s) for cleanup", flush=True)
+    return test_data.activate(lifecycle)
+
+
+def _cleanup_report(lifecycle: Any, out_dir: Path) -> bool:
+    """Write cleanup.json; False when the contract requires a clean run and data was left."""
+    from ecvt.test_data import summary, write_report
+
+    if lifecycle is None or lifecycle.report is None:
+        return True
+    write_report(out_dir, lifecycle.report)
+    print("      " + summary(lifecycle.report))
+    return lifecycle.report["ok"] or not lifecycle.report.get("required")
+
+
+def _open_audit(args: argparse.Namespace, run_dir: Path, run_id: str, via: str) -> audit.RunAudit:
+    """M8-T7 (ADR 0046): the run's audit.jsonl, opened before anything is sent; old audit
+    files past `audit.retention_days` are removed, and the removal is an event here."""
+    ra = audit.RunAudit.open(run_dir, run_id, via=via, target=args.target, plugin=args.plugin,
+                             environment=args.environment, status_file=args.status_file)  # fmt: skip
+    if days := audit.retention_days(args.target):
+        audit.prune(Path(args.out_dir), days, ra.log)
+    return ra
+
+
+def _left_behind(out_dir: Path) -> int:
+    print(f"\nStopped: test data left on the target (test_data.required); see {out_dir}/cleanup.json",
+          file=sys.stderr)  # fmt: skip
+    return 1
+
+
 def run_chain(args: argparse.Namespace) -> int:
     with tracing.span("ecvt run", {"ecvt.via": "chain", "ecvt.target": args.target,
                                    "ecvt.plugin": args.plugin}) as root:  # fmt: skip
@@ -107,12 +159,27 @@ def run_chain(args: argparse.Namespace) -> int:
 
 
 def _run_chain(args: argparse.Namespace, root: Any) -> int:
-    # Resolved before anything is spent: an unknown or unimplemented plugin
-    # must fail here, not after a paid scenario-generation call.
-    plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout))
     out_dir = Path(args.out_dir)
     if args.timestamped:
         out_dir = out_dir / "runs" / datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
+    run_id = audit.new_run_id()
+    ra = _open_audit(args, out_dir, run_id, "chain")
+    code, status = 1, "failed"
+    try:
+        code = _chain(args, root, out_dir, run_id, ra)
+        status = "completed"
+        return code
+    finally:
+        ra.close(status, code)
+
+
+def _chain(args: argparse.Namespace, root: Any, out_dir: Path, run_id: str, ra: audit.RunAudit) -> int:
+    # Resolved before anything is spent: an unknown or unimplemented plugin
+    # must fail here, not after a paid scenario-generation call.
+    safety = _run_safety(args, out_dir)
+    lifecycle = _test_data(args)
+    plugin = load_plugin(args.plugin, PluginContext(base_url=args.base_url, timeout_s=args.timeout,
+                                                    safety=safety, test_data=lifecycle))  # fmt: skip
     out_dir.mkdir(parents=True, exist_ok=True)
     root.set_attrs({"ecvt.run_dir": str(out_dir)})
 
@@ -133,6 +200,7 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         if args.scenarios:
             _stage(f"reusing scenarios from {args.scenarios}", 1, total)
             progress.at("generate", "reusing scenarios")
+            ra.source("scenarios", args.scenarios)
             scenarios = read_scenarios_jsonl(args.scenarios)
             # A run directory stands on its own: the reports read the scenarios from
             # it, so a reused set is copied in rather than referenced.
@@ -145,9 +213,11 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
 
             _stage("generating scenarios", 1, total)
             progress.at("generate", "generating scenarios")
+            spec = _spec_path(args.target)
+            ra.source("spec", spec)
             try:
                 scenario_set, result = generate_scenario_set(
-                    spec_path=_spec_path(args.target),
+                    spec_path=spec,
                     target=args.target,
                     model=args.scenario_model or args.model,
                     per_category=args.per_category,
@@ -176,6 +246,7 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         for record in records:
             outcomes[record.outcome.value] = outcomes.get(record.outcome.value, 0) + 1
         print("      " + ", ".join(f"{k}={v}" for k, v in sorted(outcomes.items())))
+        clean = _cleanup_report(lifecycle, out_dir)
 
     # --- 3. evaluate
     with tracing.span("evaluate"):
@@ -200,10 +271,12 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         _merge(usage, judge_usage)
         by_stage["evaluate"] = _stage_cost(judge_usage)
         write_scores_jsonl(scores_path, scores)
+        ra.decisions(scores_path)
 
     stats = summarize(scores)
     elapsed = time.perf_counter() - started
     run_meta: dict[str, Any] = {
+        "run_id": run_id,
         "target": args.target,
         "base_url": args.base_url,
         "plugin": plugin.name,
@@ -223,6 +296,9 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         # `usage` merges tokens under one model, which misprices a run whose
         # generator differs from its judge (M4-T5).
         "usage": {**usage.as_dict(), "cost_usd": _total_cost(by_stage), "by_stage": by_stage},
+        # M8-T7: every model call of the run per model, failed attempts included;
+        # the M8-T10 budget cap reads model_usage.cost_usd.
+        "model_usage": audit.model_usage(),
     }
     (out_dir / "run.json").write_text(
         json.dumps(run_meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -239,7 +315,7 @@ def _run_chain(args: argparse.Namespace, root: Any) -> int:
         progress.at("report", "Dev + Business reports")
         _write_report(args, out_dir)
     progress.finish()
-    return 0
+    return 0 if clean else _left_behind(out_dir)
 
 
 def manager_request(target: str, plugin: str) -> str:
@@ -326,6 +402,9 @@ def export_run_files(state: dict[str, Any], runs_dir: Path, elapsed_s: float = 0
                 for s, u in zip(state["plan"], stage_usage, strict=True)
             },
         },
+        # M8-T7: per model, the Manager's SDK session (Sonnet, Haiku relays) apart from
+        # every stage model call — an abandoned stage thread's calls included.
+        "model_usage": audit.model_usage(session),
     }
     (run_dir / "run.json").write_text(
         json.dumps(meta, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"
@@ -370,17 +449,36 @@ def run_via_manager(args: argparse.Namespace) -> int:
 
 
 def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
+    from agents.a01_manager.agent import new_run_id
+
+    runs_dir = Path(args.out_dir) / "runs"
+    run_id = new_run_id()
+    ra = _open_audit(args, runs_dir / run_id, run_id, f"manager:{args.manager_mode}")
+    code, status = 1, "failed"
+    try:
+        code = _manager(args, root, runs_dir, run_id, ra)
+        status = "completed"
+        return code
+    finally:
+        state_file = runs_dir / run_id / "state.json"
+        state = json.loads(state_file.read_text(encoding="utf-8")) if state_file.is_file() else {}
+        ra.close(state.get("status") or status, code, session=state.get("manager_session"),
+                 skip=("state.tmp",))  # fmt: skip
+
+
+def _manager(args: argparse.Namespace, root: Any, runs_dir: Path, run_id: str, ra: audit.RunAudit) -> int:
     from agents.a01_manager.agent import STAGES as MANAGER_STAGES
-    from agents.a01_manager.agent import new_run_id, run_manager
+    from agents.a01_manager.agent import run_manager
     from agents.a01_manager.planner import run_planned
 
     # Same fail-fast as run_chain: the Manager would otherwise spend a02 and a03
     # before its execution stage found the plugin unusable.
-    load_plugin(args.plugin, PluginContext(base_url=args.base_url))
+    safety = _run_safety(args, Path(args.out_dir), audit_path=ra.log.path)
+    lifecycle = _test_data(args)
+    load_plugin(args.plugin, PluginContext(base_url=args.base_url, safety=safety, test_data=lifecycle))
+    ra.source("spec", Path(args.target) if Path(args.target).is_file() else Path(args.target) / SPEC_NAME)
     os.environ["ECVT_BASE_URL"] = args.base_url
     os.environ["ECVT_SUBAGENT_MODEL"] = args.model
-    runs_dir = Path(args.out_dir) / "runs"
-    run_id = new_run_id()
     started = time.perf_counter()
     print(f"[manager:{args.manager_mode}] {run_id}", flush=True)
     stages = list(MANAGER_STAGES)
@@ -426,6 +524,8 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
         rec = state["stages"][s]
         print(f"      {s}: {rec['status']} (attempts {rec['attempts']}) {rec['summary'] or ''}")
     out_dir = export_run_files(state, runs_dir, time.perf_counter() - started)
+    clean = _cleanup_report(lifecycle, out_dir)  # M8-T5, also for a failed run
+    ra.decisions(out_dir / "scores.jsonl")
     if tracing.enabled():
         meta = json.loads((out_dir / "run.json").read_text(encoding="utf-8"))
         root.set_attrs({"ecvt.run_dir": str(out_dir), "ecvt.run_id": run_id,
@@ -439,7 +539,7 @@ def _run_via_manager(args: argparse.Namespace, root: Any) -> int:
         progress.at("report", "Dev + Business reports")
         _write_report(args, out_dir)
     progress.finish()
-    return 0
+    return 0 if clean else _left_behind(out_dir)
 
 
 def _write_report(args: argparse.Namespace, out_dir: Path) -> None:
@@ -538,9 +638,13 @@ def write_graph(args: argparse.Namespace) -> int:
             target_dir = spec.parent
             config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
             inputs = {"target": target_dir.name, "spec": spec, "config": config, "schema": args.schema,
-                      "docs": args.docs, "integration_docs": args.integration_docs}  # fmt: skip
+                      "docs": args.docs, "integration_docs": args.integration_docs,
+                      "flags": getattr(args, "flags", None), "schedules": getattr(args, "schedules", None)}  # fmt: skip
         target = inputs.pop("target")
-        graph = build_graph(target, **inputs, scenarios=args.scenarios, ownership=owners, root=Path.cwd())
+        tests = inputs.pop("tests", None) or args.tests
+        graph = _with_test_links(args, tests, lambda links: build_graph(
+            target, **inputs, scenarios=args.scenarios, ownership=owners, root=Path.cwd(),
+            tests=tests, test_links=links))  # fmt: skip
         out = graph.write(args.out)
     except (StageError, GraphError, OSError, ValueError) as exc:
         print(f"Could not build the graph: {exc}", file=sys.stderr)
@@ -550,14 +654,42 @@ def write_graph(args: argparse.Namespace) -> int:
     return 0
 
 
+def _with_test_links(args: argparse.Namespace, tests: list[str] | None, build: Any) -> Any:
+    """The graph, with the project's tests (M8-T8). With --link-tests-with-model the tests
+    code could not link go to one strict a02 call, and its quoted links are added."""
+    graph = build(None)
+    if tests:
+        found = [n for n in graph.nodes.values() if n.type == "test"]
+        unlinked = [n for n in found if n.attrs.get("unlinked")]
+        print(f"tests: {len(found)} found, {len(found) - len(unlinked)} linked by code, {len(unlinked)} unlinked",
+              file=sys.stderr)  # fmt: skip
+    if not tests or not getattr(args, "link_tests_with_model", False):
+        return graph
+    from agents.a02_domain_intelligence.test_link import infer_links
+    from ecvt.adapters.tests import discover
+
+    waiting = [t for t in discover(tests, Path.cwd())[0] if graph.nodes[t.node].attrs.get("unlinked")]
+    result = infer_links(waiting, graph, model=args.model)
+    cost = result.usage.cost_usd() if result.usage else None
+    print(f"tests: a02 linked {len(result.links)} of {len(result.asked)} asked"
+          + (f", {len(result.not_sent)} over the cap" if result.not_sent else "")
+          + (f", {len(result.below)} below the confidence floor" if result.below else "")
+          + (f"; ${cost}" if cost is not None else ""), file=sys.stderr)  # fmt: skip
+    if result.error:
+        print(f"tests: {result.error}", file=sys.stderr)
+    return build(result.links) if result.links else graph
+
+
 def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
     """`ecvt graph --sources ecvt.yaml`: the graph's inputs are read from the access layer
     (ADR 0045), not from flags. One repo source with a contract; db sources' schema files;
     docs sources by kind. URL sources are not fetched here (they are listed and skipped)."""
     from ecvt import sources
 
-    if args.target != "examples/wallet-api" or args.config or args.schema or args.docs or args.integration_docs:
-        raise ValueError("--sources replaces --target, --config, --schema, --docs and --integration-docs")
+    if (args.target != "examples/wallet-api" or args.config or args.schema or args.docs or args.integration_docs
+            or getattr(args, "flags", None) or getattr(args, "schedules", None)):  # fmt: skip
+        raise ValueError("--sources replaces --target, --config, --schema, --docs, --integration-docs, --flags "
+                         "and --schedules")
     project = sources.load(args.sources)
     repos = [s for s in project.of_type("repo") if s.contract]
     if len(repos) != 1:
@@ -575,9 +707,14 @@ def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
             print(f"skipped source {source.id!r}: URL documents are not fetched yet", file=sys.stderr)
             continue
         docs[source.kind] += [str(p) for p in project.doc_files(source)]
+    tests = [str(project.path(repo, t)) for t in repo.tests]
+    objects = sorted({o for s in project.of_type("db") for o in s.objects})
     return {"target": project.name, "spec": project.path(repo, repo.contract),
             "config": configs[0] if configs else None, "schema": schema or None,
-            "docs": docs["decision"] or None, "integration_docs": docs["integration"] or None}  # fmt: skip
+            "docs": docs["decision"] or None, "integration_docs": docs["integration"] or None,
+            "tests": tests or None, "flags": [str(project.path(repo, f)) for f in repo.flags] or None,
+            "schedules": [str(project.path(repo, f)) for f in repo.schedules] or None,
+            "db_objects": objects if schema else None}  # fmt: skip
 
 
 def list_sources(args: argparse.Namespace) -> int:
@@ -673,16 +810,22 @@ def write_impact(args: argparse.Namespace) -> int:
         change_dir = Path(args.change)
         record = ingest_change(change_dir, root=Path.cwd(), read_documents=not args.no_model,
                                model=args.model)  # fmt: skip
-        graph = graph_before(record, spec=_spec_path(args.target), scenarios=args.scenarios,
-                             ownership=ownership_map(), root=Path.cwd())  # fmt: skip
+        graph = _with_test_links(args, args.tests, lambda links: graph_before(
+            record, spec=_spec_path(args.target), scenarios=args.scenarios, ownership=ownership_map(),
+            root=Path.cwd(), tests=args.tests, test_links=links))  # fmt: skip
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model, selection=args.selection)  # fmt: skip
-        if args.knowledge:  # after the model, by code: only ever raises untouched to rerun
+        if args.knowledge is not None:  # after the model, by code: only ever raises untouched to rerun
             from agents.a09_knowledge.agent import Knowledge, hint_impact
+            from ecvt.graph import SCHEMA_VERSION as GRAPH_SCHEMA
+            from ecvt.settings import knowledge_path
 
+            known = args.knowledge or knowledge_path()
+            if not known:
+                raise ValueError("--knowledge without a path needs knowledge.path in the settings")
             impact = hint_impact(impact, record, read_scenarios_jsonl(args.scenarios),
-                                 Knowledge.read(args.knowledge), source=str(args.knowledge))  # fmt: skip
+                                 Knowledge.read(known, graph_schema=GRAPH_SCHEMA), source=str(known))  # fmt: skip
         flow = bool(args.before_url or args.after_url)
         if flow and not (args.before_url and args.after_url):
             raise ValueError("--before-url and --after-url go together")
@@ -692,6 +835,10 @@ def write_impact(args: argparse.Namespace) -> int:
         counts = ", ".join(f"{k}={v}" for k, v in impact.counts().items())
         cost = (impact.usage or {}).get("cost_usd")
         print(f"{out}: {record.id} ({impact.mode}): {counts}" + (f"; ${cost}" if cost is not None else ""))
+        if impact.tests is not None:  # M8-T8: the project's own tests
+            t = impact.tests.counts()
+            print(f"      your tests: {t['affected']} affected, {t['unaffected']} unaffected, "
+                  f"{t['unlinked']} unlinked; coverage gap: {t['coverage_gap']} changed element(s) no test reaches")  # fmt: skip
         if into_flow:
             graph.write(flow_dir / "graph.json")  # what the walk ran on, inferred links included (M6-T6)
         if flow:
@@ -710,17 +857,26 @@ def write_impact(args: argparse.Namespace) -> int:
 def write_knowledge(args: argparse.Namespace) -> int:
     """`ecvt knowledge`: a09's signature statistics from past change flows ($0)."""
     from agents.a09_knowledge.agent import learn
+    from ecvt.settings import knowledge_path
 
     flows: list[Path] = []
     for given in map(Path, args.flows):
         flows += [given] if (given / "impact.json").is_file() else sorted(p.parent for p in given.glob("*/regression.json"))
-    knowledge = learn(flows)
+    try:
+        knowledge = learn(flows)
+        target = args.out or knowledge_path() or "runs/knowledge.json"
+    except ValueError as exc:
+        print(f"Could not learn: {exc}", file=sys.stderr)
+        return 1
     if not knowledge.sources:
         print("No change flow with a replay (impact.json + regression.json) among the folders given.", file=sys.stderr)
         return 1
-    out = knowledge.write(args.out)
+    out = knowledge.write(target)
     print(f"{out}: {len(knowledge.signatures)} signatures from {len(knowledge.changes)} changes "
-          f"({len(knowledge.sources)} flows)")  # fmt: skip
+          f"({len(knowledge.sources)} flows), graph schema {knowledge.graph_schema}")  # fmt: skip
+    if knowledge.unpinned:
+        print(f"      {len(knowledge.unpinned)} flow(s) kept no graph.json; taken as graph schema "
+              f"{knowledge.graph_schema} (listed under `unpinned`)", file=sys.stderr)  # fmt: skip
     return 0
 
 
@@ -909,6 +1065,46 @@ def write_impact_report(args: argparse.Namespace) -> int:
     return 0
 
 
+def audit_command(args: argparse.Namespace) -> int:
+    """`ecvt audit show <run>` and `ecvt audit export` (M8-T7, ADR 0046)."""
+    if args.audit_command == "show":
+        path = Path(args.run)
+        path = path / audit.AUDIT_FILE if path.is_dir() else path
+        if not path.is_file():
+            print(f"No audit file at {path}", file=sys.stderr)
+            return 1
+        rows = audit.show(path)
+        print("\n".join(rows))
+        return 0 if audit.verify(path).ok else 1
+    if not audit.find(Path(args.root)):
+        print(f"No audit.jsonl under {args.root}", file=sys.stderr)
+        return 1
+    try:
+        text = audit.export(Path(args.root), since=args.since, fmt=args.format)
+    except audit.AuditBroken as exc:
+        print(f"Refused: {exc}", file=sys.stderr)
+        return 1
+    except ValueError as exc:
+        print(f"--since: {exc}", file=sys.stderr)
+        return 2
+    if args.output:
+        Path(args.output).write_text(text, encoding="utf-8")
+        print(f"{text.count(chr(10)) - (args.format == 'csv')} event(s) → {args.output}")
+    else:
+        sys.stdout.write(text)
+    return 0
+
+
+def _test_args(parser: argparse.ArgumentParser, model: bool = True) -> None:
+    """The project's own tests (M8-T8, ADR 0051)."""
+    parser.add_argument("--tests", nargs="+", help="Existing tests: pytest .py, xUnit .cs, Postman collections, "
+                        "or folders of them. Each becomes a test node linked to what it calls.")  # fmt: skip
+    parser.add_argument("--link-tests-with-model", action="store_true",
+                        help="Send the tests code could not link to one strict a02 call (quoted links, capped).")  # fmt: skip
+    if model:
+        parser.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL, help="For --link-tests-with-model.")
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="ecvt", description="ECVT — AI Quality Engineering.")
     sub = parser.add_subparsers(dest="command")
@@ -941,12 +1137,17 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--target", default="examples/wallet-api", help="Folder with openapi.json.")
     graph.add_argument("--config", help="Settings file (default: <target>/config.yaml if present).")
     graph.add_argument("--scenarios", help="A scenarios.jsonl whose dependencies to add.")
-    graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order.")
+    graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order; "
+                       "views, procedures, functions and triggers in them become nodes (M8-T9).")
+    graph.add_argument("--flags", nargs="+", help="Feature-flag files (flagd, or a top-level `flags:`).")
+    graph.add_argument("--schedules", nargs="+", help="Scheduled jobs: a crontab, Kubernetes CronJob YAML, "
+                       "or a top-level `schedules:` file.")
     graph.add_argument("--docs", nargs="+", help="Decision records (Markdown): sections and what they name.")
     graph.add_argument("--integration-docs", nargs="+", help="Integration documents, read the same way.")
     graph.add_argument("--ownership", help="Ownership map (YAML; default: ownership.map in the settings, ADR 0042).")
     graph.add_argument("--sources", help="Read the inputs from an ecvt.yaml access layer instead (ADR 0045).")
     graph.add_argument("-o", "--out", default="runs/graph.json", help="Where to write the graph.")
+    _test_args(graph)
 
     srcs = sub.add_parser("sources", help="List what ecvt.yaml lets ECVT read; env names, never values (ADR 0045).")
     srcs.add_argument("path", nargs="?", default="ecvt.yaml", help="ecvt.yaml, or its folder.")
@@ -983,8 +1184,10 @@ def build_parser() -> argparse.ArgumentParser:
     impact.add_argument("--selection", choices=("model", "hybrid"), default="model",
                         help="hybrid: the model only filters the walk's candidates, quoting why (M7-T1b).")  # fmt: skip
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
-    impact.add_argument("--knowledge", help="a09's knowledge.json: past changes may raise the model's "
-                        "untouched to rerun (ADR 0041); this change is left out of it.")  # fmt: skip
+    _test_args(impact, model=False)
+    impact.add_argument("--knowledge", nargs="?", const="", help="a09's knowledge.json: past changes may raise the "
+                        "model's untouched to rerun (ADR 0041); this change is left out of it. Without a path: "
+                        "knowledge.path in the settings. Refused if learned on another graph schema (ADR 0051).")  # fmt: skip
     flow = impact.add_argument_group(
         "whole flow (M5-T6)", "with both URLs: route, replay the set on both versions, a07's diff"
     )
@@ -1015,7 +1218,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     knowledge.add_argument("flows", nargs="+", help="Change flow folders (with regression.json), or "
                            "folders holding them (runs/).")  # fmt: skip
-    knowledge.add_argument("-o", "--out", default="runs/knowledge.json", help="Where to write it.")
+    knowledge.add_argument("-o", "--out", help="Where to write it (default: knowledge.path in the settings, "
+                           "else runs/knowledge.json).")  # fmt: skip
 
     route = sub.add_parser(
         "route", help="Route a change: rerun_only, generate_delta or ask_human (M5-T4a)."
@@ -1040,6 +1244,16 @@ def build_parser() -> argparse.ArgumentParser:
     delta.add_argument("--model", default=DEFAULT_SUBAGENT_MODEL)
     delta.add_argument("-o", "--out", help="Where to write it (default: runs/delta-<id>.jsonl).")
 
+    aud = sub.add_parser("audit", help="Read a run's audit.jsonl, or export them all (M8-T7, ADR 0046).")
+    aud_sub = aud.add_subparsers(dest="audit_command", required=True)
+    show = aud_sub.add_parser("show", help="Check one run's hash chain and list its events.")
+    show.add_argument("run", help="A run directory, or its audit.jsonl.")
+    exp = aud_sub.add_parser("export", help="Every audit line under a folder; refuses if a chain is broken.")
+    exp.add_argument("root", nargs="?", default="artifacts", help="Folder searched for audit.jsonl files.")
+    exp.add_argument("--since", help="Only events at or after this ISO date or time (UTC if no zone).")
+    exp.add_argument("--format", choices=("jsonl", "csv"), default="jsonl")
+    exp.add_argument("-o", "--output", help="Write here instead of stdout.")
+
     run = sub.add_parser("run", help="Generate, execute and score against a target.")
     run.add_argument(
         "--target",
@@ -1048,6 +1262,15 @@ def build_parser() -> argparse.ArgumentParser:
     )
     run.add_argument("--base-url", default=DEFAULT_BASE_URL, help="Where the target is running.")
     run.add_argument("--out-dir", default="artifacts", help="Where to write the three files.")
+    run.add_argument("--environment", choices=("dev", "staging", "prod"),
+                     help="Default: the target source's environment in <target>/ecvt.yaml, else dev. "
+                     "prod sends only GET / HEAD / OPTIONS (M8-T4).")  # fmt: skip
+    run.add_argument("--allow-prod-writes", metavar="REASON",
+                     help="Let a prod run write; the reason goes to the run's audit.jsonl.")  # fmt: skip
+    run.add_argument("--rate-limit", type=float, metavar="PER_S",
+                     help="Requests per second (default: ecvt.yaml, else dev none, staging 20, prod 5).")  # fmt: skip
+    run.add_argument("--kill-file", help="While this file exists nothing is sent "
+                     "(default: $ECVT_KILL_FILE, else <out-dir>/STOP).")  # fmt: skip
     run.add_argument(
         "--timestamped",
         action="store_true",
@@ -1112,11 +1335,38 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def egress_rules(args: argparse.Namespace) -> dict[str, Any]:
+    """The egress session of one command (M8-T3): no model at all under --no-model; the
+    strictest `send_to_model` of the target's ecvt.yaml sources; egress.jsonl beside the
+    command's output."""
+    from ecvt import egress
+    from ecvt.sources import SourcesError, load
+
+    policy, ids = "true", []
+    target = getattr(args, "target", None)
+    if target and (Path(target) / "ecvt.yaml").is_file():
+        try:
+            policy, ids = egress.policy_of(load(Path(target) / "ecvt.yaml"))
+        except SourcesError:
+            policy = "false"  # an ecvt.yaml that does not parse sends nothing
+    where = next((getattr(args, k) for k in ("flow_dir", "out_dir", "run_dir") if getattr(args, k, None)), None)
+    if where is None and getattr(args, "out", None):
+        where = Path(args.out).parent
+    return {"allow_model": not getattr(args, "no_model", False), "policy": policy, "sources": ids,
+            "log_path": Path(where or "runs") / egress.LOG_FILE}  # fmt: skip
+
+
 def main(argv: list[str] | None = None) -> int:
+    from ecvt import egress
+
     load_env()
     parser = build_parser()
     args = parser.parse_args(argv)
+    with egress.session(**egress_rules(args)):
+        return dispatch(parser, args)
 
+
+def dispatch(parser: argparse.ArgumentParser, args: argparse.Namespace) -> int:
     if args.command == "report":
         if (Path(args.run_dir) / "impact.json").is_file():
             return write_impact_report(args)
@@ -1146,6 +1396,9 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "graph":
         return write_graph(args)
+
+    if args.command == "audit":
+        return audit_command(args)
 
     if args.command == "sources":
         return list_sources(args)

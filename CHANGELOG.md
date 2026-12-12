@@ -17,6 +17,60 @@ All notable changes to ECVT are documented here. Format based on
   **stops (exit 3) when a database user can write**, reading privileges from the catalog
   (Postgres, MySQL, SQL Server, SQLite); targets get credential, reachability and OAuth2
   token checks. Database drivers are extras: `ecvt[db-postgres|db-mysql|db-mssql]`.
+- **Egress + redaction** (M8-T3): every model request passes `ecvt/egress.py`. `--no-model`
+  sends nothing (socket-level test, `--knowledge` on too); `send_to_model: false` refuses,
+  `redacted` removes credentials and KVKK / GDPR personal data (e-mail, TR mobile, T.C.
+  kimlik no, IBAN, card, IPv4) first. `egress.jsonl` logs bytes, sha256, sources and
+  redaction counts, never text. Credentials are masked in `executions.jsonl` and every
+  report.
+- **Run safety** (M8-T4): every request `ecvt run` sends is checked first. `prod`
+  (from the target in `ecvt.yaml`) sends only GET / HEAD / OPTIONS; `--allow-prod-writes
+  "<reason>"` lifts it and is written to `audit.jsonl`. `--base-url` must be the target's
+  host or in its `allowed_hosts`; a rate limit (dev none, staging 20/s, prod 5/s) and a
+  kill file (`<out-dir>/STOP`) stop a run without losing what it observed.
+- **Test-data lifecycle** (M8-T5): a target's `test_data` contract in `ecvt.yaml` stamps
+  names with `<prefix><run tag>-`, records every resource a run creates, deletes it right
+  after its scenario (also after a failed setup) and verifies at the end that it is gone:
+  `cleanup.json` lists what is left and why. `required: true` fails a run that leaves
+  data. Without a contract the run's writes are still counted (`setup/test-data.md`).
+
+- **Injection hardening** (M8-T6, ADR 0052 Proposed): a02's spec, a03's API surface and
+  domain model are fenced as outside text; `fence` neutralises every prompt tag; the
+  scanner also sees a mid-line role marker and a tool call written as JSON.
+  `structured_call` refuses any tool that acts (server tools). The PR comment escapes all
+  text ECVT did not write (`untrusted.md_text` / `md_code`: no HTML, mention, link or
+  block). a02, a03 and a06 evals gain five `injection-*` cases each, judged by code
+  (`resists_injection`) on `examples/injection/`.
+- **Audit** (M8-T7, ADR 0046 Proposed): every `ecvt run` appends a hash-chained
+  `audit.jsonl` (trigger and `ecvt.yaml` hash, source hashes, `egress.jsonl` pointers,
+  decisions with evidence and label, output hashes, one cost line per model call); hashes
+  and pointers only. `ecvt audit show <run>` and `ecvt audit export [--since] [--format
+  jsonl|csv]` verify the chain first. `audit.retention_days` removes whole old files, and
+  the removal is an event. `run.json` gains `model_usage` per model, failed attempts and
+  abandoned stage threads included.
+- **Your existing tests** (M8-T8, ADR 0051 Proposed): `ecvt graph --tests` / `ecvt impact
+  --tests` (or `tests:` on the repo source in `ecvt.yaml`) read pytest, xUnit and Postman
+  tests as `test` nodes, linked to the operations they call by code. Every link carries
+  kind, mapping_method, evidence and confidence, or it is not written. `impact.json` and
+  the Dev / QA reports list affected tests (with evidence), unaffected ones (with a reason),
+  unlinked ones and the coverage gap. `--link-tests-with-model`: one strict, quoted,
+  capped a02 call for the tests code could not link. Graph schema 1.3 (`test`,
+  `procedure`, `view` nodes; `tests` edges; edge `attrs`); 1.2 graphs stay readable.
+- **Flags, scheduled jobs, views and procedures** (M8-T9, ADR 0051 Proposed): `ecvt graph
+  --flags / --schedules` (or `flags:` / `schedules:` on the repo source) read flagd or plain
+  flag files, crontabs, Kubernetes CronJobs and `schedules:` files as `config_key` nodes
+  with `kind: flag | cron`; `change.yaml` diffs them. Schema files now give `view` and
+  `procedure` nodes (PostgreSQL, SQL Server, MySQL, Oracle) with `reads` / `writes` /
+  `calls` edges read from the body by code; a db source's `objects` limits them. A
+  changed procedure also starts the walk at the tables it writes.
+  `knowledge.json` records `graph_schema`; a file learned on another graph schema is
+  refused with how to rebuild it. `knowledge.path` (settings) keeps a private target's
+  file outside the repository (`setup/config-and-db-sources.md`).
+
+### Changed
+- **`POST /runs` always needs a token** (M8-T4), loopback too: without
+  `ECVT_TRIGGER_TOKEN` the server is read-only. An optional `callback_url` is honoured
+  only for loopback or `ECVT_CALLBACK_HOSTS`, and its redirects are not followed.
 
 ### Docs
 - Master Plan v9 (M8-T0): ROADMAP runs M8 → M9 → Beta 1 (`v3.0.0-beta.1`, 31 Dec) → M10

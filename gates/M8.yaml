@@ -81,8 +81,9 @@ checks:
       [ "$n" -ge 10 ] && echo "ADAPTER EVAL $n"
     expect_stdout: ADAPTER EVAL
 
+  # --- T8 (Master Plan v9 D-10): link provenance and the three lists
   - id: G8-7b
-    desc: "D-10: a test link missing kind, mapping_method, evidence or confidence is not written (test); the output lists affected tests, unaffected tests with their reason, and the coverage gap"
+    desc: "every test link carries kind, mapping_method, evidence and confidence or is not written; impact lists affected (with evidence), unaffected (with reason) and the coverage gap"
     timeout: 300
     cmd: python -m pytest -q tests/test_test_adapter.py -k "provenance or coverage_gap" 2>&1 | tail -1
     expect_stdout: passed

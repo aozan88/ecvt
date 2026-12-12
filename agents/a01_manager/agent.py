@@ -35,7 +35,7 @@ from claude_agent_sdk import (
     tool,
 )
 
-from ecvt import tracing
+from ecvt import egress, tracing
 from ecvt.llm import STOP
 
 AGENT_DIR = Path(__file__).parent
@@ -593,6 +593,7 @@ async def run_manager(
     """Yields SDK messages. The final outcome is in runs/<run_id>/state.json.
 
     Pass run_id to know where the state lands; pass runners/plugins to inject stubs (eval)."""
+    session = egress.check_allowed("a01 manager agent loop")  # before any state is written
     run_id = run_id or new_run_id()
     store = StateStore(runs_dir)
     plugins = list_plugins() if plugins is None else plugins
@@ -601,10 +602,17 @@ async def run_manager(
 
     server = build_server(store, runners, plugins)
     options = build_options(server, max_budget_usd=max_budget_usd)
+    # M8-T3: the agent loop is the one model path outside structured_call, so it asks the
+    # same egress session (raises under --no-model or send_to_model: false) and logs.
+    prompt = render_request(run_id, user_input, plugins)
+    if session.policy == "redacted":
+        prompt, redactions = egress.redact(prompt)
+    else:
+        redactions = {}
+    egress.record("a01 manager agent loop", str(getattr(options, "model", "") or ""), 1,
+                  {"prompt": prompt}, redactions)  # fmt: skip
     try:
-        async for message in query(
-            prompt=render_request(run_id, user_input, plugins), options=options
-        ):
+        async for message in query(prompt=prompt, options=options):
             if isinstance(message, ResultMessage):
                 state = store.load(run_id)
                 state["manager_session"] = {

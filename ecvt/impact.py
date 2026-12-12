@@ -168,6 +168,23 @@ class ScenarioImpact(BaseModel):
     )
 
 
+class TestImpact(BaseModel):
+    """The project's own tests against a change (M8-T8, Master Plan v9 D-10): affected ones
+    with the path and its evidence, unaffected ones with the reason, unlinked ones (ECVT
+    cannot tell), and the coverage gap — changed elements no linked test reaches."""
+
+    model_config = ConfigDict(extra="forbid")
+    __test__ = False
+
+    affected: list[dict[str, Any]] = Field(default_factory=list)
+    unaffected: list[dict[str, Any]] = Field(default_factory=list)
+    unlinked: list[dict[str, Any]] = Field(default_factory=list)
+    coverage_gap: list[str] = Field(default_factory=list)
+
+    def counts(self) -> dict[str, int]:
+        return {k: len(getattr(self, k)) for k in ("affected", "unaffected", "unlinked", "coverage_gap")}
+
+
 class ImpactRecord(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -191,6 +208,10 @@ class ImpactRecord(BaseModel):
     model_error: str | None = Field(
         default=None, description="The classification call failed: its candidates keep the walk's `rerun`."
     )
+    tests: TestImpact | None = Field(
+        default=None, exclude_if=lambda v: v is None,
+        description="The project's own tests, when the graph holds them (M8-T8).",
+    )  # fmt: skip
 
     def counts(self) -> dict[str, int]:
         out = dict.fromkeys(_RANK, 0)
@@ -214,7 +235,38 @@ class ImpactRecord(BaseModel):
 
 def _edge(e: Edge) -> dict[str, Any]:
     return {"from": e.source, "to": e.target, "type": e.type, "confidence": e.confidence,
-            "evidence": [ev.as_dict() for ev in e.evidence]}  # fmt: skip
+            "evidence": [ev.as_dict() for ev in e.evidence], **({"attrs": e.attrs} if e.attrs else {})}  # fmt: skip
+
+
+def tests_against(graph: Graph, reached: dict[str, tuple[list[Edge], set[str]]], changed: set[str]) -> TestImpact | None:
+    """Sort the graph's tests by what the walk reached (M8-T8). A test whose link is the
+    first edge of its path is affected with that link's provenance as evidence."""
+    tests = sorted(n for n, node in graph.nodes.items() if node.type == "test")
+    if not tests:
+        return None
+    out = TestImpact()
+    covered: set[str] = set()
+    missing = sorted(e for e in changed if e not in graph.nodes)
+    for nid in tests:
+        node = graph.nodes[nid]
+        where = {"location": node.attrs.get("location"), "framework": node.attrs.get("framework")}
+        if nid in reached:
+            path, elements = reached[nid]
+            covered |= elements
+            link = path[0]
+            out.affected.append({"id": nid, **where, "elements": sorted(elements), "path": [_edge(e) for e in path],
+                                 "link": {"kind": link.confidence, "evidence": [ev.as_dict() for ev in link.evidence],
+                                          **link.attrs}})  # fmt: skip
+        elif node.attrs.get("unlinked"):
+            out.unlinked.append({"id": nid, **where, "reason": "no link to the contract was found or proven; "
+                                 "ECVT cannot say whether this change touches it"})  # fmt: skip
+        else:
+            out.unaffected.append({"id": nid, **where, "reason": "nothing it calls reaches a changed element"
+                                   + (f"; {len(missing)} changed element(s) are not in the graph (coverage_gap)"
+                                      if missing else "")})  # fmt: skip
+    linked_any = any(not graph.nodes[n].attrs.get("unlinked") for n in tests)
+    out.coverage_gap = sorted(changed - covered) if linked_any else sorted(changed)
+    return out
 
 
 def _norm(text: str) -> str:
@@ -421,6 +473,10 @@ def _starts(item: ChangeItem, graph: Graph) -> list[str]:
     element = item.element
     if element is None:
         return []
+    if element.startswith("procedure:"):  # also where its writes land: who reads those tables (M8-T9)
+        written = {w for side in (item.before, item.after) if isinstance(side, dict) for w in side.get("writes", [])}
+        tables = sorted(f"entity:db.{w}" for w in written if f"entity:db.{w}" in graph.nodes)
+        return ([element] if element in graph.nodes else []) + tables
     if element in graph.nodes:
         return [element]
     if item.change == "added" and element.startswith("attribute:"):
@@ -576,8 +632,13 @@ def map_impact(
     starts = unique
     starts.sort(key=lambda x: (_START_ORDER.get(x[1].split(":", 1)[0], 9), x[1]))  # operations first
     reached: set[str] = set()
+    tests_reached: dict[str, tuple[list[Edge], set[str]]] = {}
     for item, start, element in starts:
         for nid, path in graph.dependents([start]).items():
+            if nid.startswith("test:"):  # M8-T8: the project's own tests; the shortest path is kept
+                kept = tests_reached.setdefault(nid, (path, set()))
+                kept[1].add(element)
+                continue
             sid = nid.split(":", 1)[1]
             if not nid.startswith("scenario:") or sid not in by_id:
                 continue
@@ -586,6 +647,7 @@ def map_impact(
             reached.add(element)
     changed = {i.element for i in record.items if i.element and i.change != "unsupported"} | set(froms)
     impact.unreached = sorted(changed - reached)
+    impact.tests = tests_against(graph, tests_reached, changed)
 
     candidates = {sid: d for sid, d in decisions.items() if d.label is None}
     answers: dict[str, dict[str, Any]] = {}

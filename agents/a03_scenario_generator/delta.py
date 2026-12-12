@@ -135,7 +135,7 @@ def build_delta_prompt(
         "The system has just changed. Below is its API surface after the change, the "
         "change as it was communicated, and what the existing test set already covers. "
         "There is no bug list. " + DOC_RULE + "\n\n"
-        f"<api_surface>\n{digest.render()}\n</api_surface>\n\n"
+        + fence("api_surface", digest.render()) + "\n\n"  # M8-T6
         + fence("change_document", record.document, title=record.title, kind=record.kind) + "\n\n"
         f"<typed_diff>\n{diff}\n</typed_diff>\n\n"
         f"<focus>\n{_render_focus(focus, record, impact, contract)}\n</focus>\n\n"

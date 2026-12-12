@@ -34,6 +34,7 @@ from typing import Any
 
 import yaml
 
+from ecvt.egress import mask_text
 from ecvt.results import read_executions_jsonl
 from ecvt.scoring import Dimension, ScenarioScore, Verdict, read_scores_jsonl
 
@@ -381,7 +382,7 @@ def record_latest(report: str, commit: str, doc: Path | None = None) -> Path:
         "     the per-run copies stay in artifacts/. Do not edit by hand. -->\n"
         f"<!-- commit {commit} -->\n\n"
     )
-    doc.write_text(header + report.rstrip("\n") + "\n", encoding="utf-8")
+    doc.write_text(header + mask_text(report).rstrip("\n") + "\n", encoding="utf-8")
     return doc
 
 
@@ -468,7 +469,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     out_path = Path(args.out) if args.out else run_dir / "report.md"
-    out_path.write_text(report + "\n", encoding="utf-8")
+    out_path.write_text(mask_text(report) + "\n", encoding="utf-8")
 
     print(f"catch rate: {stats['catch_rate']} known defects")
     print(f"unattributed failures: {stats['unattributed_failures']}")

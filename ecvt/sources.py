@@ -37,6 +37,8 @@ from typing import Annotated, Any, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, field_validator, model_validator
 
+from ecvt.test_data import TestDataContract
+
 CONFIG_FILE = "ecvt.yaml"
 CONFIG_VERSION = 1
 
@@ -142,6 +144,9 @@ class RepoSource(_Located):
     type: Literal["repo"]
     contract: str | None = None  # OpenAPI file, relative to the repo
     config: list[str] = Field(default_factory=list)  # config files the service reads
+    tests: list[str] = Field(default_factory=list)  # existing tests (files or folders), M8-T8
+    flags: list[str] = Field(default_factory=list)  # feature-flag files (flagd / `flags:`), M8-T9
+    schedules: list[str] = Field(default_factory=list)  # crontab, Kubernetes CronJob or `schedules:`, M8-T9
 
 
 class DocsSource(_Located):
@@ -225,6 +230,9 @@ class TargetSource(_Source):
     base_url_env: str | None = None
     environment: Literal["dev", "staging", "prod"]  # no default: prod must be said (M8-T4)
     auth: Auth = Field(default_factory=lambda: NoAuth(type="none"))
+    allowed_hosts: list[str] = Field(default_factory=list)  # besides the base URL's own host (M8-T4)
+    rate_limit_per_s: float | None = Field(default=None, gt=0)  # default by environment (M8-T4)
+    test_data: TestDataContract | None = None  # prefix, created resources, cleanup (M8-T5)
 
     check_env = field_validator("base_url_env")(lambda cls, v: _env_name(v))
 
@@ -242,10 +250,17 @@ Source = Annotated[
 ]
 
 
+class AuditSettings(_Model):
+    """`audit:` in ecvt.yaml (M8-T7, ADR 0046): how long a run's audit.jsonl is kept."""
+
+    retention_days: int | None = Field(default=None, ge=1)  # None: keep every file
+
+
 class ProjectConfig(_Model):
     version: Literal[1]
     project: str
     sources: list[Source]
+    audit: AuditSettings | None = None
 
     @field_validator("sources")
     @classmethod
