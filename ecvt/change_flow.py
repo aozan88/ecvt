@@ -200,7 +200,8 @@ def build_flow(flow_dir: Path) -> dict[str, Any]:
             "diffed": change.get("diffed", []), "items": len(change.get("items", [])),
         },
         "impact": {"mode": impact.get("mode"), "model": impact.get("model"),
-                   "cost_usd": (impact.get("usage") or {}).get("cost_usd"), "suspect": impact.get("suspect", [])},
+                   "cost_usd": (impact.get("usage") or {}).get("cost_usd"), "suspect": impact.get("suspect", []),
+                   **({"tests": impact["tests"]} if impact.get("tests") else {})},  # M8-T8, only when given
         "route": None if route is None else {k: route.get(k) for k in ("route", "router", "reason", "question", "delta_focus")},
         "regression": None if regression is None else {
             "alarm": regression.get("alarm"), "counts": regression.get("counts"),

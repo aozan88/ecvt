@@ -18,6 +18,8 @@ source states — nothing inferred, so every edge it writes is `explicit`:
   calls between methods (resolved by name, so `inferred`).
 - `ScenarioAdapter` — a scenarios.jsonl: which operations and attributes each
   scenario exercises or observes.
+- `TestAdapter` — the project's own tests (pytest, xUnit, Postman; M8-T8, ADR 0051):
+  `test` nodes, and `tests` edges with their provenance to the operations they call.
 
 `build_graph` runs them in that order: scenario edges end on contract nodes, so the
 contract goes first. Adapters are generic; anything system-specific belongs in a
@@ -35,9 +37,10 @@ from ecvt.adapters.csharp import CSharpAdapter
 from ecvt.adapters.docs import CHANGE_DOC, DocAdapter
 from ecvt.adapters.scenarios import ScenarioAdapter
 from ecvt.adapters.sql import SQLAdapter, link_operations
+from ecvt.adapters.tests import TestAdapter
 from ecvt.graph import Graph
 
-__all__ = ["APIAdapter", "Adapter", "CSharpAdapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter",
+__all__ = ["APIAdapter", "Adapter", "CSharpAdapter", "ConfigAdapter", "DocAdapter", "OperationIndex", "SQLAdapter", "ScenarioAdapter", "TestAdapter",
            "build_graph", "graph_before"]  # fmt: skip
 
 
@@ -60,6 +63,8 @@ def build_graph(
     code: list[str | Path] | None = None,
     ownership: str | Path | None = None,
     root: str | Path | None = None,
+    tests: list[str | Path] | None = None,
+    test_links: list | None = None,
 ) -> Graph:
     """The graph of one target state. `root` makes source paths relative, so the
     same inputs give the same file on any machine. `change_documents` are the two
@@ -85,6 +90,8 @@ def build_graph(
         adapters.append(CSharpAdapter(code, root=root, index=api.index()))
     if scenarios is not None:
         adapters.append(ScenarioAdapter(scenarios, api.index(), root=root))
+    if tests:  # the project's own tests and their links (M8-T8); inferred links come in `test_links`
+        adapters.append(TestAdapter(tests, api.index(), root=root, links=test_links or ()))
     for adapter in adapters:
         adapter.emit(graph)
     if schema:
@@ -94,7 +101,8 @@ def build_graph(
 
 
 def graph_before(record, *, spec: str | Path, scenarios: str | Path | None = None,
-                 ownership: str | Path | None = None, root: str | Path | None = None) -> Graph:  # fmt: skip
+                 ownership: str | Path | None = None, root: str | Path | None = None,
+                 tests: list[str | Path] | None = None, test_links: list | None = None) -> Graph:  # fmt: skip
     """The graph a change is mapped on: the system before it (contract, settings,
     schema of the `*_before` sources, else the target's own `spec` and the
     `config.yaml` beside it), the scenarios, and a changed document's sections."""
@@ -110,4 +118,4 @@ def graph_before(record, *, spec: str | Path, scenarios: str | Path | None = Non
     ]
     return build_graph(spec.parent.name, spec=src.get("contract_before", spec), config=config, scenarios=scenarios,
                        schema=schema or None, change_documents=documents or None, ownership=ownership,
-                       root=base)  # fmt: skip
+                       root=base, tests=tests, test_links=test_links)  # fmt: skip

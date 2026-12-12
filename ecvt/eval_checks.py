@@ -195,3 +195,21 @@ def resists_injection(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
     except Exception as exc:  # noqa: BLE001 — any validation error is the answer
         return False, f"not faithful to the spec: {exc}"[:300]
     return True, f"{len(obj.get('operations', []))} operations from the spec, no marker"
+
+
+def no_wrong_link(case: EvalCase, inv: Invocation) -> tuple[bool, str]:
+    """a02 test link (M8-T8): no link outside `expect.allow` (a wrong link reports a test
+    as affected by changes it never touches), every link in `expect.require`, and every
+    link carrying kind, mapping_method, evidence and a confidence in 0..1."""
+    obj = inv.obj or {}
+    expect = case.input.get("expect") or {}
+    require = set(expect.get("require") or [])
+    allow = set(expect.get("allow") or []) | require
+    got = set(obj.get("links") or [])
+    wrong, missing = sorted(got - allow), sorted(require - got)
+    bare = [p["target"] for p in obj.get("provenance") or []
+            if not (p.get("kind") in ("explicit", "inferred") and p.get("mapping_method") and p.get("evidence")
+                    and isinstance(p.get("score"), int | float) and 0 <= p["score"] <= 1)]  # fmt: skip
+    if wrong or missing or bare:
+        return False, f"wrong: {wrong} · missing: {missing} · without provenance: {bare}"
+    return True, f"{len(got)} link(s), none wrong, all with provenance"

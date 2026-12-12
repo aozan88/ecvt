@@ -835,6 +835,44 @@ def adapt_reporting(case: EvalCase, ctx: AdapterContext) -> Invocation:
     return Invocation(text=_render(shown), obj=obj, usage=usage)
 
 
+def adapt_test_link(case: EvalCase, ctx: AdapterContext) -> Invocation:
+    """a02 test link (M8-T8): one test file against a contract. Code links first ($0); a
+    `model: true` case sends the tests code left unlinked to the strict a02 call (paid,
+    spend.measurement). The case's `expect` block is never passed on."""
+    from agents.a02_domain_intelligence.test_link import infer_links
+    from ecvt.adapters import build_graph
+    from ecvt.adapters.tests import discover
+    from ecvt.settings import SpendDisabled, require_spend
+
+    root = Path(__file__).resolve().parents[1]
+    spec, tests = root / case.input["spec"], [root / t for t in case.input["tests"]]
+
+    def build(links: list | None = None) -> Any:
+        return build_graph("eval", spec=spec, tests=tests, root=root, test_links=links)
+
+    graph = build()
+    node = next((n for n in graph.nodes if n.startswith("test:") and n.endswith("::" + case.input["test"])), None)
+    if node is None:
+        raise ValueError(f"no test {case.input['test']!r} in {case.input['tests']}")
+    usage = None
+    if case.input.get("model") and graph.nodes[node].attrs.get("unlinked"):
+        try:
+            require_spend("measurement", "the a02 test-link eval case")
+        except SpendDisabled as exc:
+            raise Unmeasurable(str(exc)) from exc
+        if ctx.client is None and not os.environ.get("ANTHROPIC_API_KEY"):
+            raise Unmeasurable("a model case needs ANTHROPIC_API_KEY")
+        waiting = [t for t in discover(tests, root)[0] if t.node == node]
+        result = infer_links(waiting, graph, client=ctx.client, model=ctx.model)
+        usage = result.usage
+        graph = build(result.links) if result.links else graph
+    edges = [e for e in graph.edges_from(node) if e.type == "tests"]
+    obj = {"test": node, "links": sorted(e.target for e in edges),
+           "provenance": [{"target": e.target, "kind": e.confidence, **e.attrs,
+                           "evidence": [ev.as_dict() for ev in e.evidence]} for e in edges]}  # fmt: skip
+    return Invocation(text=_render(obj), obj=obj, usage=usage)
+
+
 def render_markdown_doc(doc: Any) -> str:
     from ecvt.audience_reports import render_markdown
 
@@ -856,10 +894,15 @@ ADAPTERS: dict[str, Adapter] = {
 TARGET_AGENTS = ("a05_execution", "a06_evaluation")
 
 
+# A dataset beside an agent's main one, with its own adapter (M8-T8).
+FILE_ADAPTERS: dict[str, Adapter] = {"test_link_eval.jsonl": adapt_test_link}
+
+
 def adapter_for(dataset_path: str | Path) -> tuple[str, Adapter | None]:
-    """Pick the adapter from the dataset's agent directory."""
-    agent = Path(dataset_path).resolve().parent.name
-    return agent, ADAPTERS.get(agent)
+    """Pick the adapter from the dataset's file name, else its agent directory."""
+    path = Path(dataset_path).resolve()
+    agent = path.parent.name
+    return agent, FILE_ADAPTERS.get(path.name) or ADAPTERS.get(agent)
 
 
 # --- runner ---------------------------------------------------------------

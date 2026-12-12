@@ -48,6 +48,14 @@ All notable changes to ECVT are documented here. Format based on
   jsonl|csv]` verify the chain first. `audit.retention_days` removes whole old files, and
   the removal is an event. `run.json` gains `model_usage` per model, failed attempts and
   abandoned stage threads included.
+- **Your existing tests** (M8-T8, ADR 0051 Proposed): `ecvt graph --tests` / `ecvt impact
+  --tests` (or `tests:` on the repo source in `ecvt.yaml`) read pytest, xUnit and Postman
+  tests as `test` nodes, linked to the operations they call by code. Every link carries
+  kind, mapping_method, evidence and confidence, or it is not written. `impact.json` and
+  the Dev / QA reports list affected tests (with evidence), unaffected ones (with a reason),
+  unlinked ones and the coverage gap. `--link-tests-with-model`: one strict, quoted,
+  capped a02 call for the tests code could not link. Graph schema 1.3 (`test`,
+  `procedure`, `view` nodes; `tests` edges; edge `attrs`); 1.2 graphs stay readable.
 
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without

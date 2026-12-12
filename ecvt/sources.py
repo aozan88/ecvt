@@ -144,6 +144,7 @@ class RepoSource(_Located):
     type: Literal["repo"]
     contract: str | None = None  # OpenAPI file, relative to the repo
     config: list[str] = Field(default_factory=list)  # config files the service reads
+    tests: list[str] = Field(default_factory=list)  # existing tests (files or folders), M8-T8
 
 
 class DocsSource(_Located):

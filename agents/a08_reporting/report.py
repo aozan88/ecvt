@@ -56,6 +56,9 @@ LABELS: dict[str, dict[str, str]] = {
         "prose_code": "written by code (no model call)", "counts": "Counts",
         "invalidated": "update", "rerun_c": "re-run", "ambiguous": "ask", "new_c": "new",
         "verdict": "Verdict",
+        "your_tests": "Your tests", "test": "Test", "link": "Link (kind · method · evidence)",
+        "affected_t": "Affected: run these", "unaffected_t": "unaffected (nothing they call reaches the change)",
+        "unlinked_t": "Not linked: ECVT cannot tell", "gap": "Coverage gap: changed, no test of yours reaches it",
     },
     "tr": {
         "dev": "Etki raporu — Geliştirici", "qa": "Etki raporu — QA", "business": "Etki raporu — İş birimi",
@@ -77,6 +80,9 @@ LABELS: dict[str, dict[str, str]] = {
         "prose_code": "kodla yazıldı (model çağrısı yok)", "counts": "Sayılar",
         "invalidated": "güncelle", "rerun_c": "yeniden koş", "ambiguous": "sor", "new_c": "yeni",
         "verdict": "Karar",
+        "your_tests": "Sizin testleriniz", "test": "Test", "link": "Bağ (tür · yöntem · kanıt)",
+        "affected_t": "Etkilenen: bunları koşun", "unaffected_t": "etkilenmeyen (çağırdıkları değişikliğe ulaşmıyor)",
+        "unlinked_t": "Bağlanamayan: ECVT bir şey söyleyemez", "gap": "Kapsama boşluğu: değişti, hiçbir testiniz ulaşmıyor",
     },
 }  # fmt: skip
 CLASS_KEY = {"invalidated": "invalidated", "rerun": "rerun_c", "ambiguous": "ambiguous", "new": "new_c"}
@@ -119,7 +125,7 @@ def facts_from_flow(flow: dict[str, Any]) -> dict[str, Any]:
                  "scenarios": sorted(set(e["scenarios"]))}
                 for e in flow["elements"]]  # fmt: skip
     regression = flow.get("regression")
-    return {
+    facts = {
         "schema_version": SCHEMA_VERSION,
         "change": {k: flow["change"].get(k) for k in ("id", "title", "kind")},
         "route": flow.get("route"),
@@ -138,6 +144,17 @@ def facts_from_flow(flow: dict[str, Any]) -> dict[str, Any]:
                    "ask": len(by_label["ambiguous"]), "new": len(by_label["new"]),
                    "missed": len(missed), "untouched": len(flow["quiet"])},
     }  # fmt: skip
+    if tests := flow["impact"].get("tests"):  # M8-T8: the project's own tests, only when given
+        facts["tests"] = {
+            "affected": [{"id": t["id"], "location": t.get("location"), "elements": t["elements"],
+                          "link": {k: t["link"].get(k) for k in ("kind", "mapping_method", "score")}
+                          | {"evidence": [e["pointer"] for e in t["link"].get("evidence", [])]}}
+                         for t in tests["affected"]],
+            "unaffected": len(tests["unaffected"]),
+            "unlinked": [t["id"] for t in tests["unlinked"]],
+            "coverage_gap": tests["coverage_gap"],
+        }  # fmt: skip
+    return facts
 
 
 def code_prose(facts: dict[str, Any], lang: str) -> dict[str, Any]:
@@ -220,8 +237,37 @@ def build_dev(report: dict[str, Any]) -> Doc:
     if facts["missed"]:
         doc.h(2, L["missed"])
         doc.ul(_rows(facts["missed"]))
+    _your_tests(doc, facts, L)
     _prose_line(doc, report, L)
     return doc
+
+
+def _test_name(test_id: str) -> str:
+    return test_id.removeprefix("test:")
+
+
+def _your_tests(doc: Doc, facts: dict[str, Any], L: dict[str, str], checklist: bool = False) -> None:
+    """M8-T8: which of the project's own tests this change affects, with the evidence."""
+    tests = facts.get("tests")
+    if not tests:
+        return
+    doc.h(1, f"{L['your_tests']}: {L['affected_t']} ({len(tests['affected'])})")
+    if checklist:
+        doc.ul([f"[ ] `{_test_name(t['id'])}`" for t in tests["affected"]] or [L["none"]])
+    else:
+        doc.table([L["test"], L["element"], L["link"]],
+                  [[f"`{_test_name(t['id'])}`", ", ".join(f"`{x}`" for x in t["elements"]),
+                    f"{t['link']['kind']} · {t['link']['mapping_method']} · {', '.join(t['link']['evidence'])}"]
+                   for t in tests["affected"]])  # fmt: skip
+        if not tests["affected"]:
+            doc.p(L["none"])
+    doc.p(f"{tests['unaffected']} {L['unaffected_t']}.")
+    if tests["unlinked"]:
+        doc.h(2, f"{L['unlinked_t']} ({len(tests['unlinked'])})")
+        doc.ul([f"`{_test_name(t)}`" for t in tests["unlinked"]])
+    if tests["coverage_gap"]:
+        doc.h(2, L["gap"])
+        doc.ul([f"`{g}`" for g in tests["coverage_gap"]])
 
 
 def build_qa(report: dict[str, Any]) -> Doc:
@@ -234,6 +280,7 @@ def build_qa(report: dict[str, Any]) -> Doc:
         doc.ul([f"[ ] {r}" for r in _rows(facts[key], with_reason=key != "rerun")] or [L["none"]])
         if key == "ask" and (q := (facts["route"] or {}).get("question")):
             doc.p(f"**{L['question']}:** {q}")
+    _your_tests(doc, facts, L, checklist=True)
     doc.h(1, L["replay"])
     replay = facts["replay"]
     if replay is None:

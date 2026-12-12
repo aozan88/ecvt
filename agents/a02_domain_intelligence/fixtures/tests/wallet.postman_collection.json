@@ -1,0 +1,15 @@
+{
+ "info": {"name": "wallet", "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"},
+ "item": [
+  {"name": "Accounts", "item": [
+   {"name": "Create account", "request": {"method": "POST", "url": "{{baseUrl}}/accounts",
+    "body": {"mode": "raw", "raw": "{\"owner\": \"carol\", \"initial_balance\": 10}"}}},
+   {"name": "Balance", "request": {"method": "GET", "url": {"raw": "{{baseUrl}}/accounts/:account_id/balance",
+    "path": ["accounts", ":account_id", "balance"]}}},
+   {"name": "Delete account", "request": {"method": "DELETE", "url": "{{baseUrl}}/accounts/:account_id"}}
+  ]},
+  {"name": "Transfers", "item": [
+   {"name": "Send", "request": {"method": "POST", "url": {"raw": "{{baseUrl}}/transfers?dry_run=1"}}}
+  ]}
+ ]
+}
