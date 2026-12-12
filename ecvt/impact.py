@@ -610,9 +610,13 @@ def map_impact(
             graph.add_source(Source.of_file(CHANGE_SOURCE, "change", change_file))
         else:
             graph.add_source(Source(CHANGE_SOURCE, "change", f"{record.id}/change.yaml", ""))
-        links, result = _link(record, graph, froms, client, model, suspects)
-        calls.append(result)
-        impact.inferred_edges = _add_links(record, graph, links)
+        try:
+            links, result = _link(record, graph, froms, client, model, suspects)
+            calls.append(result)
+            impact.inferred_edges = _add_links(record, graph, links)
+        except StructuredCallError as exc:  # no link inferred: the walk goes on from what it has (M8-T10)
+            impact.model_error = exc.explain(LINK_TOOL)
+            calls.append(exc)
 
     decisions: dict[str, _Decision] = {}
     # A rule change is the model's to interpret: no contract rule applies to it.
@@ -656,7 +660,7 @@ def map_impact(
             answers, result = _classify(record, candidates, by_id, client, model, suspects, hybrid)
             calls.append(result)
         except StructuredCallError as exc:  # recall first: the walk's answer stands, the failure is kept
-            impact.model_error = exc.explain(FILTER_TOOL if hybrid else CLASSIFY_TOOL)
+            impact.model_error = impact.model_error or exc.explain(FILTER_TOOL if hybrid else CLASSIFY_TOOL)
             calls.append(exc)  # its usage is still spent
 
     for s in scenarios:

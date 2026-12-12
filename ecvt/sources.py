@@ -256,11 +256,21 @@ class AuditSettings(_Model):
     retention_days: int | None = Field(default=None, ge=1)  # None: keep every file
 
 
+class BudgetSettings(_Model):
+    """`budget:` in ecvt.yaml (M8-T10): spend caps; reached, the model is off and the
+    walk goes on (`ecvt/budget.py`)."""
+
+    run_max_usd: float | None = Field(default=None, ge=0)  # one command
+    day_max_usd: float | None = Field(default=None, ge=0)  # every command of the project on one UTC day
+    ledger: str | None = None  # the day ledger, relative to ecvt.yaml (default runs/budget-ledger.jsonl)
+
+
 class ProjectConfig(_Model):
     version: Literal[1]
     project: str
     sources: list[Source]
     audit: AuditSettings | None = None
+    budget: BudgetSettings | None = None
 
     @field_validator("sources")
     @classmethod
