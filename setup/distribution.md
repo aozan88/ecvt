@@ -19,6 +19,21 @@ driver is an extra: `pip install "ecvt[db-postgres]"` (or `db-mysql`, `db-mssql`
 The image runs as a non-root user (uid 10001). It holds `ecvt`, its agents and its
 plugins, plus `git`, and nothing else.
 
+## Your first ten minutes
+
+`examples/fixture-library` is a small public project (a library's loans: contract,
+settings, schema, six scenarios and one pending change). `scripts/fixture_walk.sh` does
+what a new user does, with no secret and no model:
+
+```bash
+pip install .            # or the PyPI / git line above
+scripts/fixture_walk.sh examples/fixture-library /tmp/library
+# ecvt init → ecvt doctor --offline → ecvt graph → commit the change → ecvt pr prepare (walk, $0)
+```
+
+`.github/workflows/fixture.yml` runs it on every PR and push, inside 10 minutes (gate
+G8-12a).
+
 ## The pull-request check, in any CI or none
 
 Four steps, the same in every template and in the action:

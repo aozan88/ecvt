@@ -1,0 +1,4 @@
+# Settings the library service reads (public fixture).
+loans:
+  max_active: 5
+  days: 14

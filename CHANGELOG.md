@@ -6,6 +6,11 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Public fixture CI** (M8-T12, gate G8-12a): `examples/fixture-library` (library
+  loans: its own domain, six scenarios, one pending change to the contract and a
+  setting) and `scripts/fixture_walk.sh`. Run by `fixture.yml` after a plain
+  `pip install .`: `ecvt init` → `doctor --offline` → `graph` → `pr prepare` (walk, $0,
+  no secret), within 10 minutes.
 - **Distribution** (M8-T11, `setup/distribution.md`):
   - `action.yml`, a composite GitHub Action: `command` (prepare · delta · finish ·
     summary), `config` (ecvt.yaml) or `target`, `scenarios`, `mode` (walk · model),
