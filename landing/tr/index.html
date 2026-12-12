@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ECVT — Uç Durum Doğrulama Araç Seti</title>
-<meta name="description" content="ECVT bir değişikliğin hangi testleri bozduğunu söyler, gerektirdiği testleri yazar ve ne sıklıkla haklı çıktığını ölçer. Claude Agent SDK üzerinde.">
+<meta name="description" content="ECVT bir değişikliğin hangi testleri bozduğunu söyler (sizin pytest, xUnit ve Postman testleriniz de dahil), gerektirdiği testleri yazar ve ne sıklıkla haklı çıktığını ölçer. Claude Agent SDK üzerinde.">
 <link rel="alternate" hreflang="en" href="https://aozan88.github.io/ecvt/">
 <link rel="alternate" hreflang="tr" href="https://aozan88.github.io/ecvt/tr/">
 <style>
@@ -74,13 +74,14 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
 <div class="wrap">
   <header class="top">
     <div class="brand">ECVT <span>· Uç Durum Doğrulama Araç Seti</span></div>
-    <nav><a href="#how">Nasıl çalışır</a><a href="#start">Hızlı başlangıç</a><a href="https://github.com/aozan88/ecvt">GitHub</a><span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>TR</b></span></nav>
+    <nav><a href="#repo">Kendi reponuzda</a><a href="#how">Nasıl çalışır</a><a href="#start">Hızlı başlangıç</a><a href="https://github.com/aozan88/ecvt">GitHub</a><span class="lang"><a href="../" hreflang="en" lang="en">EN</a> · <b>TR</b></span></nav>
   </header>
 
   <div class="hero">
     <span class="pill">v2.0 · Claude Agent SDK üzerinde</span>
     <h1>Bir değişikliğin neyi bozduğunu yayından önce bilin.</h1>
-    <p class="lead">ECVT bir değişikliğin hangi testleri bozduğunu söyler, gerektirdiği testleri
+    <p class="lead">ECVT bir değişikliğin hangi testleri bozduğunu söyler (sizin pytest, xUnit ve
+      Postman testleriniz de dahil, her birini bağlayan yolla birlikte), gerektirdiği testleri
       yazar ve ne sıklıkla haklı çıktığını ölçer. Çalışan bir API'de uç durumları da bulur (yarış
       durumları, tekrarlanan istekler, hatalı girdi, erişim kontrolü) ve neyin bozulduğunu
       kanıtıyla raporlar.</p>
@@ -89,11 +90,35 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
       <a class="btn ghost" href="../map/" hreflang="en">Domain Map'i incele</a>
       <a class="btn ghost" href="../explorer/?lang=tr">Kayıtlı koşuları incele</a>
       <a class="btn ghost" href="../sample/report-business.html" hreflang="en">Raporları gör (İngilizce)</a>
-      <a class="btn ghost" href="#start">Yerelde çalıştır</a>
+      <a class="btn ghost" href="#repo">Kendi reponuzda çalıştırın</a>
     </div>
-    <p class="note">PR'larda etki yorumu bugün yalnız <code>examples/wallet-api/**</code> altındaki
-      değişikliklerde çalışır (demo hedef).</p>
+    <p class="note">PR'larda: bir GitHub Action ya da GitLab ve Azure DevOps şablonları. Walk 0 $
+      tutar ve secret gerektirmez.</p>
   </div>
+
+  <section id="repo">
+    <h2>Kendi reponuzda</h2>
+    <p class="sub">ECVT'yi kontratınıza, ayarlarınıza, şemanıza ve testlerinize yöneltin. Okur, yazmaz.
+      Ayar dosyası projenin dışında durabilir; yazma yetkisi olan bir veritabanı kullanıcısı onu durdurur.</p>
+    <div class="flow">
+      <div class="step"><small lang="en">01 · init</small><b>Kaynakları bulur</b><p>Dosya adlarından kontrat, ayarlar, şema, karar kayıtları ve test klasörleri. Her biri modele kapalı başlar.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small lang="en">02 · doctor</small><b>Erişimi denetler</b><p>Her kaynak, her kimlik bilgisinin ortam değişkeni adı ve hedef. Değerin kendisi asla.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small lang="en">03 · graph</small><b>Sistemi haritalar</b><p>Operasyonlar, ayarlar, tablolar, view'lar, prosedürler, feature flag'ler, zamanlanmış işler, C# metotları ve testleriniz.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small lang="en">04 · pr</small><b>PR'a yorum yazar</b><p>Bir değişikliğin hangi senaryoları ve testlerinizden hangilerini etkilediği, hiçbir testin ulaşmadığı yerler.</p></div>
+    </div>
+    <div class="grid" style="margin-top: 14px">
+      <div class="card"><h3>Testleriniz, kanıtıyla</h3><p>Bir testten çıkan her bağlantı türünü, yöntemini, kanıt satırını ve güvenini taşır. ECVT'nin bağlayamadığı test tahmin edilmez, bağlanamadı diye listelenir.</p></div>
+      <div class="card"><h3>Siz açmadıkça hiçbir şey çıkmaz</h3><p><code>send_to_model</code> kaynak kaynak ayarlanır. <code>redacted</code> önce kimlik bilgilerini ve kişisel veriyi (KVKK / GDPR) maskeler. Her istek metniyle değil, boyutu ve hash'iyle kaydedilir. <code>--no-model</code> sağlayıcıya sıfır trafik demektir.</p></div>
+      <div class="card"><h3>Canlı sistemde güvenli</h3><p><code>prod</code>'da yalnız GET, HEAD ve OPTIONS çıkar. Host allowlist'i, hız sınırı ve durdurma anahtarı geçerlidir. Test verisi bir önek taşır ve koşu sonunda temizlenir.</p></div>
+      <div class="card"><h3>Audit ve bütçe</h3><p>Her koşu <code>audit.jsonl</code>'e ekler: ayar ve kaynak hash'leri, kanıtıyla kararlar, maliyet. Koşu ya da gün <code>max_usd</code>'si aşılınca model durur, walk devam eder.</p></div>
+      <div class="card"><h3>Her yere kurulur</h3><p>pip, root olmayan bir container imajı, bir GitHub Action, GitLab ve Azure DevOps şablonları. Action'lar SHA ile sabitlenir. Her PR'da SBOM, bağımlılık taraması ve lisans taraması.</p></div>
+      <div class="card"><h3>Her PR'da sınanır</h3><p>Temiz bir kurulum küçük bir public projede init, doctor, graph ve PR kontrolünü bir dakikadan kısa sürede çalıştırır; secret ve model yok.</p></div>
+    </div>
+    <p class="note"><a href="https://github.com/aozan88/ecvt/blob/main/setup/distribution.md">Kurulum ve CI ayarı (İngilizce) →</a></p>
+  </section>
 
   <section id="results">
     <h2>İddia değil, ölçüm</h2>
@@ -122,15 +147,15 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
     <p class="sub">Her biri tek bir iş yapan beş agent. Sırayı ve durumu kod tutar; model yalnız
       yargı gereken yerde karar verir.</p>
     <div class="flow">
-      <div class="step"><small>01 · Manager</small><b>Koşuyu planlar</b><p>İsteği sınıflar, aşamaları seçer, yeniden dener ya da durdurur.</p></div>
+      <div class="step"><small lang="en">01 · Manager</small><b>Koşuyu planlar</b><p>İsteği sınıflar, aşamaları seçer, yeniden dener ya da durdurur.</p></div>
       <div class="arrow">→</div>
-      <div class="step"><small>02 · Domain intel</small><b>Domain'i modeller</b><p>Varlıklar, kurallar ve spec'in açık bıraktığı boşluklar.</p></div>
+      <div class="step"><small lang="en">02 · Domain intel</small><b>Domain'i modeller</b><p>Varlıklar, kurallar ve spec'in açık bıraktığı boşluklar.</p></div>
       <div class="arrow">→</div>
       <div class="step"><small>03 · Senaryolar</small><b>Testleri yazar</b><p>Yedi kategori; her biri yazıldığı gibi çalıştırılabilir.</p></div>
       <div class="arrow">→</div>
-      <div class="step"><small>05 · Execution</small><b>Çalıştırır</b><p>Bir plugin üzerinden; yarışlar ve tekrarlar gerçekten tetiklenir.</p></div>
+      <div class="step"><small lang="en">05 · Execution</small><b>Çalıştırır</b><p>Bir plugin üzerinden; yarışlar ve tekrarlar gerçekten tetiklenir.</p></div>
       <div class="arrow">→</div>
-      <div class="step"><small>06 · Evaluation</small><b>Puanlar</b><p>Önce deterministik kurallar; yapay zekâ judge'ı yalnız kuralların karar veremediği yerde.</p></div>
+      <div class="step"><small lang="en">06 · Evaluation</small><b>Puanlar</b><p>Önce deterministik kurallar; yapay zekâ judge'ı yalnız kuralların karar veremediği yerde.</p></div>
     </div>
   </section>
 
@@ -150,7 +175,12 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
 
   <section id="start">
     <h2>Hızlı başlangıç</h2>
-    <p class="sub">Python 3.11+ ve <code>.env</code> içinde bir Anthropic API anahtarı.</p>
+    <p class="sub">Kendi reponuzda: Python 3.11+. Walk için API anahtarı gerekmez.</p>
+<pre><code>pip install "git+https://github.com/aozan88/ecvt"
+ecvt init                                     # ./ecvt.yaml yazar (ya da --out DOSYA, projenin dışına)
+ecvt doctor --offline                         # her kaynak denetlenir; hedef URL'yi siz doldurursunuz
+ecvt graph --sources ecvt.yaml -o graph.json  # harita: bulunan, bağlanan ve bağlanamayan testleriniz</code></pre>
+    <p class="sub" style="margin: 22px 0 14px">Demo: bu reponun bir klonu ve <code>.env</code> içinde bir Anthropic API anahtarı.</p>
 <pre><code>pip install -r requirements.txt
 uvicorn app:app --app-dir examples/wallet-api --port 8000 &amp;   # demo hedef
 
