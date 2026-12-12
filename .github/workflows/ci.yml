@@ -46,11 +46,11 @@ jobs:
         run: |
           "$RUNNER_TEMP/rt/bin/pip" freeze --exclude-editable | grep -v '^ecvt' > "$RUNNER_TEMP/frozen.txt"
           pip-audit -r "$RUNNER_TEMP/frozen.txt" --no-deps --disable-pip --progress-spinner off
-      - name: Licences (permissive only; anything else fails until someone decides)
+      - name: Licences (permissive only; anything else fails until someone decides; the venv's own installers are not ours)
         run: |
-          pip-licenses --python "$RUNNER_TEMP/rt/bin/python" --ignore-packages ecvt --partial-match \
+          pip-licenses --python "$RUNNER_TEMP/rt/bin/python" --ignore-packages ecvt pip setuptools wheel --partial-match \
             --allow-only "MIT;BSD;Apache;MPL-2.0;PSF;Python Software Foundation;ISC;Unlicense"
-          pip-licenses --python "$RUNNER_TEMP/rt/bin/python" --ignore-packages ecvt --format=csv > licenses.csv
+          pip-licenses --python "$RUNNER_TEMP/rt/bin/python" --ignore-packages ecvt pip setuptools wheel --format=csv > licenses.csv
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
         with:
           name: sbom-${{ github.sha }}
