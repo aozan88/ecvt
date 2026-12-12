@@ -1,6 +1,6 @@
 # ADR 0053 — The change router's open-case check (`rules+check`) is removed (amends ADR 0043)
 
-**Status:** Proposed (decided in M8, with M8-T13)
+**Status:** Accepted (2026-12-12, by the owner after #162)
 **Date:** 2026-12-12
 **Context:** ADR 0043 kept one model call beside the rules: the open-case check. It
 asked "does the change document leave a reached scenario's case open?" and was capped
