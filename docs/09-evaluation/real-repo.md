@@ -1,0 +1,64 @@
+# Second real repository — aggregate rates (M8-T12, ADR 0054)
+
+> **Status: pending.** This page is a skeleton until the owner's measurement session
+> fills it, and gate G8-12b fails while this line is here. Only aggregate rates enter
+> this repository (`real-repo-rates.json`, ADR 0032, 0038). The commit list, labels,
+> `ecvt.yaml` and outputs stay in the session's working folder, outside both
+> repositories.
+
+## Method
+
+- **Repository.** <one line: stack, number of services, test framework; no names>.
+  The checkout is read; nothing is written to it. `ecvt.yaml` lives in the working
+  folder and points at the checkout.
+- **Setup, as a new user.**
+  - `ecvt init` gives: <sources found>.
+  - `ecvt doctor`: <PASS / WARN / FAIL counts>; a database user that can write stops it.
+  - Time from install to first graph: <minutes>.
+- **Changes.** <n ≥ 5> real commits, chosen by ADR 0054's rule before any run: the
+  newest that touch a contract, code, settings or schema of a service with tests.
+  Merges and pure renames are skipped, and no change is dropped after a run.
+  - By kind: <api / code / config / schema / decision>.
+- **Truth** (ADR 0054). The unit is the repository's existing tests.
+  - Method A, co-changed tests: <k> changes.
+  - Method B, blind owner labels: <m> changes, with label hashes written before the
+    first run.
+- **Turkish document source.** <used: which kind, sanitised per ADR 0038 / not used>.
+- **Arms.**
+  - walk: 1 run, $0;
+  - ECVT (impact + model): n = 10;
+  - hybrid: <n = 10 / not run>.
+
+  Prediction: the impact's `tests.affected`.
+
+## Result
+
+<!-- the reproduce line comes with the measurement runner (M8-T12) -->
+
+Pooled over the changes, test level. The model rows are min / median / max over n = 10.
+
+| arm | n changes | runs | precision (min / median / max) | recall (min / median / max) | coverage gap | cost |
+|---|---|---|---|---|---|---|
+| walk | — | 1 | — | — | — | $0 |
+| ECVT (impact + model) | — | 10 | — / — / — | — / — / — | — | — |
+| hybrid | — | 10 | — / — / — | — / — / — | — | — |
+
+By truth method (median over runs):
+
+| arm | A: precision | A: recall | B: precision | B: recall |
+|---|---|---|---|---|
+| walk | — | — | — | — |
+| ECVT (impact + model) | — | — | — | — |
+
+## Findings
+
+- <what the walk's precision says, now that recall is not 1.0 by construction>
+- <where the model loses recall, by change kind, without naming the change>
+- <coverage gap: changed code no test links>
+- Method A undercounts what a change breaks (ADR 0054), so precision is a lower bound.
+
+## Limits
+
+- <n> changes from one repository: the rates describe these changes, not the tool in
+  general.
+- Tests are not run, so no catch rate (ADR 0048 is the route to it in M9).

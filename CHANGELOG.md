@@ -131,6 +131,11 @@ All notable changes to ECVT are documented here. Format based on
   as invented. They now fail only a claim the spec does not make.
 
 ### Docs
+- **ADR 0054** (Proposed, M8-T12): the second real repository's truth is fixed before
+  ECVT runs. The unit is the existing tests. Method A is the tests the change (and its
+  fixes) modify; method B is the owner's blind labels, hashed before the first run.
+  Changes are chosen by rule and none is dropped after a run. `real-repo.md` is its
+  report's skeleton; G8-12b fails until it is filled.
 - Master Plan v9 (M8-T0): ROADMAP runs M8 → M9 → Beta 1 (`v3.0.0-beta.1`, 31 Dec) → M10
   (`beta.2`) → M11 (`beta.3`) → RC (`v3.0.0-rc.1`, 31 Jan) → K → GA (≥ 3 independent users).
   Positioning "Change Impact Intelligence" (Core / Trust / Expansion), decisions D-9…D-14,
