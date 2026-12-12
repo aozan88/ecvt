@@ -121,6 +121,12 @@ All notable changes to ECVT are documented here. Format based on
   each tested on its failing path.
 
 ### Changed
+- **Landing page (EN + TR)** for M8: a new "On your repository" section (init → doctor →
+  graph → PR check; your tests with link evidence; `send_to_model` and redaction; prod
+  safety; audit and budget; install options; the public fixture CI). The quick start
+  now starts on the reader's repository ($0, no key), and the demo follows it. The PR
+  note no longer limits the check to the wallet example. On the TR page, English step
+  labels keep their letters when upper-cased (`init`, `Domain intel`).
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without
   `ECVT_TRIGGER_TOKEN` the server is read-only. An optional `callback_url` is honoured
   only for loopback or `ECVT_CALLBACK_HOSTS`, and its redirects are not followed.

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ECVT — Edge Case Validation Toolkit</title>
-<meta name="description" content="ECVT tells you which tests a change breaks, writes the ones it calls for, and measures how often it is right. Built on the Claude Agent SDK.">
+<meta name="description" content="ECVT tells you which tests a change breaks — your own pytest, xUnit and Postman tests included — writes the ones it calls for, and measures how often it is right. Built on the Claude Agent SDK.">
 <link rel="alternate" hreflang="en" href="https://aozan88.github.io/ecvt/">
 <link rel="alternate" hreflang="tr" href="https://aozan88.github.io/ecvt/tr/">
 <style>
@@ -74,13 +74,14 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
 <div class="wrap">
   <header class="top">
     <div class="brand">ECVT <span>· Edge Case Validation Toolkit</span></div>
-    <nav><a href="#how">How it works</a><a href="#start">Quick start</a><a href="https://github.com/aozan88/ecvt">GitHub</a><span class="lang"><b>EN</b> · <a href="tr/" hreflang="tr" lang="tr">TR</a></span></nav>
+    <nav><a href="#repo">Your repository</a><a href="#how">How it works</a><a href="#start">Quick start</a><a href="https://github.com/aozan88/ecvt">GitHub</a><span class="lang"><b>EN</b> · <a href="tr/" hreflang="tr" lang="tr">TR</a></span></nav>
   </header>
 
   <div class="hero">
     <span class="pill">v2.0 · built on the Claude Agent SDK</span>
     <h1>Know what a change breaks before it ships.</h1>
-    <p class="lead">ECVT tells you which tests a change breaks, writes the ones it calls for, and
+    <p class="lead">ECVT tells you which tests a change breaks — your own pytest, xUnit and Postman
+      tests included, each with the path that links it — writes the ones it calls for, and
       measures how often it is right. It also finds edge cases in a running API — races, replays,
       bad input, access control — and reports what broke, with the evidence.</p>
     <div class="cta">
@@ -88,11 +89,35 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
       <a class="btn ghost" href="map/">Explore the Domain Map</a>
       <a class="btn ghost" href="explorer/">Explore recorded runs</a>
       <a class="btn ghost" href="sample/report-business.html">View reports</a>
-      <a class="btn ghost" href="#start">Run locally</a>
+      <a class="btn ghost" href="#repo">Run it on your repository</a>
     </div>
-    <p class="note">On pull requests, the impact comment runs today for changes under
-      <code>examples/wallet-api/**</code>, the demo target.</p>
+    <p class="note">On a pull request: a GitHub Action, or the GitLab and Azure DevOps templates.
+      The walk costs $0 and needs no secret.</p>
   </div>
+
+  <section id="repo">
+    <h2>On your repository</h2>
+    <p class="sub">Point ECVT at your contract, settings, schema and tests. It reads; it does not
+      write. The config can live outside the project, and a database user that can write stops it.</p>
+    <div class="flow">
+      <div class="step"><small>01 · init</small><b>Finds your sources</b><p>Contract, settings, schema, decision records and test folders, from file names. Each starts closed to the model.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>02 · doctor</small><b>Checks access</b><p>Every source, every credential's env var name and the target. Never a value.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>03 · graph</small><b>Maps the system</b><p>Operations, settings, tables, views, procedures, feature flags, schedules, C# methods and your tests.</p></div>
+      <div class="arrow">→</div>
+      <div class="step"><small>04 · pr</small><b>Comments on the PR</b><p>Which scenarios and which of your tests a change affects, and what no test reaches.</p></div>
+    </div>
+    <div class="grid" style="margin-top: 14px">
+      <div class="card"><h3>Your tests, with evidence</h3><p>Every link from a test carries its kind, method, evidence line and confidence. A test ECVT cannot link is listed as unlinked, never guessed.</p></div>
+      <div class="card"><h3>Nothing leaves unless you open it</h3><p><code>send_to_model</code> is set per source. <code>redacted</code> masks credentials and personal data (KVKK / GDPR) first. Each request is logged by size and hash, never its text. <code>--no-model</code> means no provider traffic.</p></div>
+      <div class="card"><h3>Safe on a live system</h3><p>In <code>prod</code> only GET, HEAD and OPTIONS go out. A host allowlist, a rate limit and a stop switch apply. Test data carries a prefix and is cleaned up after the run.</p></div>
+      <div class="card"><h3>Audit and budget</h3><p>Each run appends to <code>audit.jsonl</code>: config and source hashes, decisions with evidence, cost. Past the run or day <code>max_usd</code>, the model stops and the walk goes on.</p></div>
+      <div class="card"><h3>Install anywhere</h3><p>pip, a non-root container image, a GitHub Action, GitLab and Azure DevOps templates. Actions are pinned by SHA. Every PR gets an SBOM, a dependency scan and a license scan.</p></div>
+      <div class="card"><h3>Checked on every PR</h3><p>A clean install runs init, doctor, graph and the PR check on a small public project in under a minute, with no secret and no model.</p></div>
+    </div>
+    <p class="note"><a href="https://github.com/aozan88/ecvt/blob/main/setup/distribution.md">Install and CI setup →</a></p>
+  </section>
 
   <section id="results">
     <h2>Measured, not claimed</h2>
@@ -149,7 +174,12 @@ footer { padding: 30px 0 50px; border-top: 1px solid var(--line); color: var(--m
 
   <section id="start">
     <h2>Quick start</h2>
-    <p class="sub">Python 3.11+ and an Anthropic API key in <code>.env</code>.</p>
+    <p class="sub">On your repository: Python 3.11+. The walk needs no API key.</p>
+<pre><code>pip install "git+https://github.com/aozan88/ecvt"
+ecvt init                                     # writes ./ecvt.yaml (or --out FILE, outside the project)
+ecvt doctor --offline                         # every source checked; the target URL is yours to fill
+ecvt graph --sources ecvt.yaml -o graph.json  # the map: your tests found, linked and unlinked</code></pre>
+    <p class="sub" style="margin: 22px 0 14px">The demo: a clone of this repository and an Anthropic API key in <code>.env</code>.</p>
 <pre><code>pip install -r requirements.txt
 uvicorn app:app --app-dir examples/wallet-api --port 8000 &amp;   # demo target
 
