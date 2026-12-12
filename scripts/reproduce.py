@@ -190,7 +190,9 @@ BESIDE = {"RATES": "replay/rates.json", "RATES_HYBRID": "replay/rates-hybrid.jso
           "REPLAY_MODEL": "replay-model", "REPLAY_HYBRID": "replay-hybrid", "KNOWLEDGE": "knowledge.json"}  # fmt: skip
 PLACEHOLDERS = {"MANIFEST", *BESIDE}
 # Docs that only cite figures published elsewhere (each linked to its source doc).
-NOT_FIGURES = {"README.md", "case-study.md"}
+# real-repo.md is a skeleton until the owner's session measures it (M8-T12, ADR 0054); the
+# runner's PR registers its figure and takes it out of this set. G8-12b fails meanwhile.
+NOT_FIGURES = {"README.md", "case-study.md", "real-repo.md"}
 
 
 def resolve(step: list[str], manifest: Path | None) -> list[str]:
