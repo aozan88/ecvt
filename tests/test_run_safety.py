@@ -112,7 +112,11 @@ def test_ecvt_run_refuses_a_loosened_prod_before_anything_runs(tmp_path, capsys)
     (target / "openapi.json").write_text("{}")
     out = tmp_path / "out"
     assert main(["run", "--target", str(target), "--environment", "dev", "--out-dir", str(out)]) == 1
-    assert "cannot loosen" in capsys.readouterr().err and not out.exists()
+    assert "cannot loosen" in capsys.readouterr().err
+    # Nothing ran: the only file is the audit, which records the refused run (M8-T7)
+    assert [p.name for p in out.iterdir()] == ["audit.jsonl"]
+    events = [json.loads(ln)["event"] for ln in (out / "audit.jsonl").read_text().splitlines()]
+    assert events[0] == "trigger" and events[-1] == "end" and "output" not in events
 
 
 # ------------------------------------------------------------------ hosts

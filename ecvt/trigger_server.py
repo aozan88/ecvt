@@ -316,6 +316,7 @@ def run_ecvt(
         proc = subprocess.run(
             cmd, cwd=REPO_ROOT, capture_output=True, text=True,
             timeout=config.timeout_s, check=False,
+            env={**os.environ, "ECVT_TRIGGER": "page"},  # the run's audit says who started it (M8-T7)
         )  # fmt: skip
     except subprocess.TimeoutExpired:
         return {"status": "failed", "error": f"run exceeded {config.timeout_s}s"}

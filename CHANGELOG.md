@@ -41,6 +41,13 @@ All notable changes to ECVT are documented here. Format based on
   text ECVT did not write (`untrusted.md_text` / `md_code`: no HTML, mention, link or
   block). a02, a03 and a06 evals gain five `injection-*` cases each, judged by code
   (`resists_injection`) on `examples/injection/`.
+- **Audit** (M8-T7, ADR 0046 Proposed): every `ecvt run` appends a hash-chained
+  `audit.jsonl` (trigger and `ecvt.yaml` hash, source hashes, `egress.jsonl` pointers,
+  decisions with evidence and label, output hashes, one cost line per model call); hashes
+  and pointers only. `ecvt audit show <run>` and `ecvt audit export [--since] [--format
+  jsonl|csv]` verify the chain first. `audit.retention_days` removes whole old files, and
+  the removal is an event. `run.json` gains `model_usage` per model, failed attempts and
+  abandoned stage threads included.
 
 ### Changed
 - **`POST /runs` always needs a token** (M8-T4), loopback too: without

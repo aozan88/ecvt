@@ -22,11 +22,9 @@ never an exception (ADR 0006), so the run still writes what it observed.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import time
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -126,11 +124,13 @@ def activate(safety: RunSafety | None) -> RunSafety | None:
 
 
 def audit(path: Path, event: str, **details: Any) -> None:
-    """One line in the run's audit.jsonl (the hash chain comes with M8-T7, ADR 0046)."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    line = {"ts": datetime.now(UTC).isoformat(timespec="seconds"), "event": event, **details}
-    with path.open("a", encoding="utf-8") as fh:
-        fh.write(json.dumps(line, sort_keys=True, ensure_ascii=False) + "\n")
+    """One line in the run's hash-chained audit.jsonl (M8-T7, ADR 0046)."""
+    from ecvt import audit as audit_log
+
+    log = audit_log.ACTIVE
+    if log is None or log.path.resolve() != Path(path).resolve():
+        log = audit_log.AuditLog(Path(path), run_id="-")
+    log.append(event, **details)
 
 
 LOOPBACK = frozenset({"127.0.0.1", "localhost", "::1"})
