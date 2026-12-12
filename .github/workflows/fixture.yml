@@ -1,0 +1,31 @@
+# Public fixture CI (M8-T12, gate G8-12a): a new user's first ten minutes, with no secret.
+# Install ECVT as `pip install` would (no dev extras), then on a fresh copy of
+# examples/fixture-library: `ecvt init`, `ecvt doctor --offline`, `ecvt graph`, and a
+# committed change walked by `ecvt pr prepare` ($0, no model). scripts/fixture_walk.sh.
+name: fixture
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  install-init-walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Install ECVT (runtime dependencies only)
+        run: pip install --quiet .
+      - name: init → doctor → graph → walk
+        run: scripts/fixture_walk.sh examples/fixture-library "$RUNNER_TEMP/library"
+      - name: The comment a PR would get
+        if: always()
+        run: cat "$RUNNER_TEMP/library/runs/pr/comment.md" >> "$GITHUB_STEP_SUMMARY" || true

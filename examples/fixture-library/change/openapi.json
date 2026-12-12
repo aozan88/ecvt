@@ -1,0 +1,273 @@
+{
+ "openapi": "3.1.0",
+ "info": {
+  "title": "Library loans (ECVT public fixture)",
+  "version": "1.0.0",
+  "description": "A small public target for ECVT's fixture CI (M8-T12): install, init and walk with no secret. Nothing serves it."
+ },
+ "paths": {
+  "/members": {
+   "post": {
+    "operationId": "create_member",
+    "summary": "Register a member",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/MemberIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Member"
+        }
+       }
+      }
+     },
+     "422": {
+      "description": "Invalid"
+     }
+    }
+   }
+  },
+  "/books/{book_id}": {
+   "get": {
+    "operationId": "get_book",
+    "summary": "Read a book",
+    "parameters": [
+     {
+      "name": "book_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Book"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such book"
+     }
+    }
+   }
+  },
+  "/loans": {
+   "post": {
+    "operationId": "create_loan",
+    "summary": "Lend a book to a member (at most loans.max_active at once)",
+    "requestBody": {
+     "required": true,
+     "content": {
+      "application/json": {
+       "schema": {
+        "$ref": "#/components/schemas/LoanIn"
+       }
+      }
+     }
+    },
+    "responses": {
+     "201": {
+      "description": "Created",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Loan"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such book or member"
+     },
+     "409": {
+      "description": "The book is out, or the member is at the limit"
+     },
+     "422": {
+      "description": "Invalid"
+     }
+    }
+   }
+  },
+  "/loans/{loan_id}": {
+   "get": {
+    "operationId": "get_loan",
+    "summary": "Read a loan",
+    "parameters": [
+     {
+      "name": "loan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "OK",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Loan"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such loan"
+     }
+    }
+   }
+  },
+  "/loans/{loan_id}/return": {
+   "post": {
+    "operationId": "return_loan",
+    "summary": "Return a lent book",
+    "parameters": [
+     {
+      "name": "loan_id",
+      "in": "path",
+      "required": true,
+      "schema": {
+       "type": "string"
+      }
+     }
+    ],
+    "responses": {
+     "200": {
+      "description": "Returned",
+      "content": {
+       "application/json": {
+        "schema": {
+         "$ref": "#/components/schemas/Loan"
+        }
+       }
+      }
+     },
+     "404": {
+      "description": "No such loan"
+     },
+     "409": {
+      "description": "Already returned"
+     }
+    }
+   }
+  }
+ },
+ "components": {
+  "schemas": {
+   "MemberIn": {
+    "type": "object",
+    "required": [
+     "name"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+     }
+    }
+   },
+   "Member": {
+    "type": "object",
+    "required": [
+     "id",
+     "name"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     }
+    }
+   },
+   "Book": {
+    "type": "object",
+    "required": [
+     "id",
+     "title"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     }
+    }
+   },
+   "LoanIn": {
+    "type": "object",
+    "required": [
+     "book_id",
+     "member_id",
+     "branch_id"
+    ],
+    "properties": {
+     "book_id": {
+      "type": "string"
+     },
+     "member_id": {
+      "type": "string"
+     },
+     "branch_id": {
+      "type": "string",
+      "description": "The lending branch."
+     }
+    }
+   },
+   "Loan": {
+    "type": "object",
+    "required": [
+     "id",
+     "book_id",
+     "member_id",
+     "status",
+     "due_date"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "book_id": {
+      "type": "string"
+     },
+     "member_id": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "enum": [
+       "active",
+       "returned"
+      ]
+     },
+     "due_date": {
+      "type": "string",
+      "format": "date"
+     }
+    }
+   }
+  }
+ }
+}
