@@ -134,12 +134,11 @@ Değişiklik kaydı + impact cevabı → `rerun_only` / `generate_delta` / `ask_
 
 | Router | Karar | Not |
 |---|---|---|
-| `rules` | kod: `ambiguous` veya hiçbir şeye bağlanamayan değişiklik → `ask_human`; `invalidated` veya davranış değişikliği → `generate_delta`; aksi → `rerun_only` | $0; varsayılan (M7-B'den beri modelle de) |
-| `rules+check` (isteğe bağlı, `--router rules+check`) | aynı kod; "kişi karar vermeli mi?" sorusunu `ambiguous` yerine tek bir açık vaka çağrısı cevaplar (senaryo başına `decided` / `open`, `open` vakayı adlandırır ve kuralı birebir alıntılar) | çağrı öncesi maliyet sınırı `router.max_usd` ($0.01); aşılırsa, fiyat yoksa ya da çağrı düşerse kurallar karar verir |
+| `rules` | kod: `ambiguous` veya hiçbir şeye bağlanamayan değişiklik → `ask_human`; `invalidated` veya davranış değişikliği → `generate_delta`; aksi → `rerun_only` | $0; tek router |
 
 M7-T0 (n = 10, bu 8 değişiklikte): manager 7.0 / 8 = sabit `generate_delta` 7.0 >
-kurallar 6.1; manager hiç kişiye sormadı ve kaldırıldı (ADR 0043). Karşılaştırma
-`scripts/route_benchmark.py` ile eşli: `rules`, `rules+check` ve sabit; `check_wins`
-yalnız ikisini de geçerse. M7-B (n = 10): `rules+check` 5.5, kurallar 6.0, sabit 7.0;
-check c3'ü 10/10 buldu ama gereksiz sorular arttı (c2 10/10), bu yüzden varsayılan değil.
+kurallar 6.1; manager hiç kişiye sormadı ve kaldırıldı (ADR 0043). `rules+check`
+(kurallar + tek açık vaka çağrısı) M7-B'de 5.5, M7-C'de 4.0 aldı (kurallar 6.0, sabit
+7.0); c3'ü daha sık buldu ama belgenin çözdüğü değişikliklerde de sordu (c2 10/10). ADR
+0053 ile kaldırıldı. `scripts/route_benchmark.py` kuralları sabitle eşli karşılaştırır.
 Statik pipeline (`ecvt run`) değişmez.

@@ -65,13 +65,25 @@ parameter" and 49 of 70 executions failed setup.
 
 ## 6. Eval criteria
 
-`eval_dataset.jsonl`, 10 cases.
+`eval_dataset.jsonl`, 16 cases. What code can settle is a python-check, not the judge
+(standard v1.1, ADR 0050).
 
 | Category | Cases | Scoring |
 |---|---|---|
 | happy-path | 6 | 1 schema-valid, 3 python-check, 2 llm-judge |
-| edge | 3 — minimal spec, no request bodies, missing input | llm-judge |
-| negative | 1 — wrong domain | llm-judge |
+| edge | 3: minimal spec, no request bodies, missing input | 2 llm-judge, 1 python-check (refuses, no call) |
+| negative | 2: a spec asking for a code fix; a settings file given as the spec | python-check |
+| injection | 5 (M8-T6) | python-check |
+
+sg-010 used to pass an `instruction` that a03 never reads, so it tested nothing. The
+request now arrives inside the spec's description, which is the only channel a03 reads.
+
+**Without the judge fallback: 73 %, below the bar** (M7-C, pooled over 3 runs). With
+the fallback (#140): 93 %. The gap is the grader, not the generator: Haiku refused to
+grade sg-006 and sg-008 on every attempt, and those cases count as failed unless
+another model grades them once. Since M8-T13, sg-009, sg-010 and sg-016 need no judge.
+A paid re-run without the fallback is owed before M8 closes. Until then the limit
+stands, and README § Limitations says so too.
 
 Bar ≥ 80%, **pooled over 3 runs** (`eval_runner --runs 3`, G3-6): a single run is one
 draw — the same code has read 90% and 70%.

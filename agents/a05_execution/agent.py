@@ -5,14 +5,15 @@ the Scenario Generator, runs every scenario against the target over HTTP, and
 writes `executions.jsonl` for Evaluation.
 
 Makes no model calls (ADR 0009, 0018): scoring is Evaluation's job, and running
-HTTP needs no reasoning. In a run this is `plugin.execute()` (ADR 0013); this
-module is the developer tool over the Core runner. `system_prompt.md` and
-`tools.json` are N/A notes.
+HTTP needs no reasoning. A run, this CLI and the a05 eval all execute through
+`plugin.execute()` (ADR 0013, M8-T13): what a plugin owes is pinned by
+`tests/test_plugin_contract.py`. `system_prompt.md` and `tools.json` are N/A notes.
 
 CLI:
     python -m agents.a05_execution.agent \
         --scenarios artifacts/scenarios.jsonl \
         --base-url http://localhost:8000 \
+        --plugin rest_api \
         --out artifacts/executions.jsonl
 """
 
@@ -23,13 +24,21 @@ import asyncio
 import sys
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
-from ecvt.execution import DEFAULT_BASE_URL, RunnerConfig, run_scenarios
+from ecvt.execution import DEFAULT_BASE_URL
 from ecvt.results import ExecutionRecord, RunOutcome, write_executions_jsonl
 from ecvt.schema import read_scenarios_jsonl
+from plugins._base.plugin import Plugin, PluginContext, PluginError
+from plugins._base.plugin import load as load_plugin
 
 AGENT_DIR = Path(__file__).resolve().parent
 AGENT_NAME = "execution"
+
+
+def execute_with(plugin: str, base_url: str, **context: Any) -> Plugin:
+    """The plugin a05 executes through: the same `plugin.execute()` a run uses."""
+    return load_plugin(plugin, PluginContext(base_url=base_url, **context))
 
 
 def summarize(records: list[ExecutionRecord]) -> str:
@@ -61,6 +70,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--retries", type=int, default=2, help="Retries for no-response failures only."
     )
     parser.add_argument("--only", help="Run a single scenario by id.")
+    parser.add_argument("--plugin", default="rest_api", help="The plugin that reaches the target (plugins/).")
     return parser.parse_args(argv)
 
 
@@ -79,10 +89,12 @@ def main(argv: list[str] | None = None) -> int:
             print(f"No scenario with id {args.only!r}", file=sys.stderr)
             return 1
 
-    config = RunnerConfig(
-        base_url=args.base_url, timeout_s=args.timeout, max_transport_retries=args.retries
-    )
-    records = asyncio.run(run_scenarios(scenarios, config))
+    try:
+        plugin = execute_with(args.plugin, args.base_url, timeout_s=args.timeout, retries=args.retries)
+    except PluginError as exc:
+        print(f"Could not load the plugin: {exc}", file=sys.stderr)
+        return 1
+    records = asyncio.run(plugin.execute(scenarios))
 
     out_path = write_executions_jsonl(args.out, records)
     print(summarize(records))

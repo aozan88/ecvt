@@ -150,8 +150,7 @@ def test_a_flagged_change_goes_to_a_person_without_a_model_call():
     impact = map_impact(record, _graph(), SCENARIOS, use_model=False)
     rules = route_by_rules(record, impact)
     assert rules.route == "ask_human" and "line" in rules.reason and rules.invalidated
-    checked = route_change(record, impact, router="rules+check", scenarios=SCENARIOS, client=FakeClient([]))
-    assert checked.route == "ask_human" and checked.usage is None  # no model reads it to route
+    assert route_change(record, impact).usage is None  # no model reads it to route
 
 
 def test_clean_changes_route_as_before():

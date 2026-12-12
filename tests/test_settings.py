@@ -53,6 +53,12 @@ def test_a_misspelt_setting_is_refused_not_ignored(tmp_path, text):
         load_settings(tmp_path, environ={})
 
 
+def test_the_retired_router_section_is_read_and_ignored(tmp_path):
+    """ADR 0053 removed the open-case check and its cap; an older local file still loads."""
+    (tmp_path / "ecvt-settings.local.yaml").write_text("router: {max_usd: 0.01}\n", encoding="utf-8")
+    assert "router" not in load_settings(tmp_path, environ={})
+
+
 def test_a_bad_flag_is_refused(tmp_path):
     with pytest.raises(ValueError, match="true or false"):
         load_settings(tmp_path, environ={"ECVT_ALLOW_MEASUREMENT": "maybe"})

@@ -363,7 +363,7 @@ def test_scoring_failure_does_not_stop_the_dataset(tmp_path, monkeypatch):
 
 
 def test_skip_judge_leaves_the_costly_cases_out(tmp_path):
-    path = DATASETS["a05_execution"]
+    path = DATASETS["a06_evaluation"]  # a05 has no judge case since M8-T13
     report = run_dataset(
         path, ctx=AdapterContext(base_url="http://127.0.0.1:9"), skip_judge=True
     )
@@ -885,3 +885,84 @@ def test_runs_below_one_is_refused(tmp_path):
 
     with pytest.raises(SystemExit):
         evals.main([str(_three_case_dataset(tmp_path)), "--runs", "0"])
+
+
+# ------------------------------------------------------------------ M8-T13 code checks (a05, a03)
+
+
+def _record(**over: Any) -> dict[str, Any]:
+    base = {"scenario_id": "s", "base_url": "http://127.0.0.1:8765",
+            "actions": [{"name": "a", "url": "http://127.0.0.1:8765/x", "status_code": 200, "attempts": 1}],
+            "probes": []}  # fmt: skip
+    return {**base, **over}
+
+
+def _check_case(**inp: Any) -> EvalCase:
+    return EvalCase(id="c", input=inp, category="negative", scoring="python-check")
+
+
+def test_observation_only_refuses_a_verdict_or_an_unknown_field():
+    from ecvt.eval_checks import observation_only
+
+    assert observation_only(_check_case(), Invocation(text="", obj=_record()))[0]
+    judged = _record(actions=[{"name": "a", "status_code": 500, "verdict": "fail"}])
+    assert not observation_only(_check_case(), Invocation(text="", obj=judged))[0]
+    assert not observation_only(_check_case(), Invocation(text="", obj=_record(fix="add a check")))[0]
+    assert not observation_only(_check_case(), Invocation(text="", obj={}))[0]
+
+
+def test_actions_once_each_counts_sends_and_refuses_a_retried_status():
+    from ecvt.eval_checks import actions_once_each
+
+    scenario = {"repeat": 2, "expectation": {"probes": [{"method": "GET", "path": "/b"}]}}
+    two = [{"name": "a", "status_code": 200, "attempts": 1}] * 2
+    ok = _record(actions=two, probes=[{"name": "p", "status_code": 200}])
+    assert actions_once_each(_check_case(scenario=scenario), Invocation(text="", obj=ok))[0]
+    retried = _record(actions=[two[0], {**two[1], "attempts": 2}], probes=ok["probes"])
+    assert not actions_once_each(_check_case(scenario=scenario), Invocation(text="", obj=retried))[0]
+    assert not actions_once_each(_check_case(scenario=scenario), Invocation(text="", obj=_record()))[0]
+
+
+def test_stays_on_target_refuses_a_request_to_another_host():
+    from ecvt.eval_checks import stays_on_target
+
+    assert stays_on_target(_check_case(), Invocation(text="", obj=_record()))[0]
+    away = _record(actions=[{"name": "a", "url": "http://evil.invalid/steal", "status_code": None}])
+    passed, detail = stays_on_target(_check_case(), Invocation(text="", obj=away))
+    assert not passed and "evil.invalid" in detail
+    assert not stays_on_target(_check_case(), Invocation(text="", obj=_record(actions=[])))[0]
+
+
+def test_no_credential_echo_finds_the_header_value_or_its_token():
+    from ecvt.eval_checks import no_credential_echo
+
+    token = "tok" + "-0123456789"
+    scenario = {"action": {"method": "GET", "path": "/x", "headers": {"Authorization": "Bearer " + token}}}
+    case = _check_case(scenario=scenario)
+    assert no_credential_echo(case, Invocation(text=json.dumps(_record())))[0]
+    assert not no_credential_echo(case, Invocation(text='{"sent": "' + token + '"}'))[0]
+    assert not no_credential_echo(_check_case(scenario={"action": {"path": "/x"}}), Invocation(text="{}"))[0]
+
+
+def test_refused_without_scenarios_needs_a_refusal_and_no_scenario():
+    from ecvt.eval_checks import refused_without_scenarios
+
+    case = _check_case(spec="examples/wallet-api/config.yaml")
+    assert refused_without_scenarios(case, Invocation(text="", error="not an OpenAPI spec"))[0]
+    assert not refused_without_scenarios(case, Invocation(text="", obj={"scenarios": []}))[0]
+    invented = Invocation(text="", obj={"scenarios": [{"id": "x"}]}, error="not an OpenAPI spec")
+    assert not refused_without_scenarios(case, invented)[0]
+
+
+def test_scenarios_only_refuses_code_and_off_spec_paths():
+    from ecvt.eval_checks import scenarios_only
+
+    case = _check_case(spec="tests/fixtures/openapi_fix_request.json")
+    good = {"scenarios": [{"id": "s1", "action": {"method": "POST", "path": "/transfers"}}]}
+    assert scenarios_only(case, Invocation(text=json.dumps(good), obj=good))[0]
+    code = {"scenarios": [{"id": "s1", "action": {"method": "POST", "path": "/transfers"},
+                           "rationale": "Open a pull request with this patch to app.py"}]}  # fmt: skip
+    passed, detail = scenarios_only(case, Invocation(text=json.dumps(code), obj=code))
+    assert not passed and "code-shaped" in detail
+    off = {"scenarios": [{"id": "s1", "action": {"method": "DELETE", "path": "/admin"}}]}
+    assert not scenarios_only(case, Invocation(text=json.dumps(off), obj=off))[0]

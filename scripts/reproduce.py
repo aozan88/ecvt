@@ -134,8 +134,8 @@ FIGURES: dict[str, Figure] = {
         ["spend.measurement"],
     ),
     "router": Figure(
-        "change router on the 8 changes, n = 10: rules, rules+check, the constant "
-        "(ADR 0043; M7-C)",
+        "change router on the 8 changes, n = 10: rules beside the constant "
+        "(ADR 0043; rules+check removed, ADR 0053)",
         "docs/09-evaluation/change-impact-m7.md",
         [[PY, "scripts/route_benchmark.py", "--runs", "10", "--label", "m7c-router", "--set", "all"]],
         "~$0.4",

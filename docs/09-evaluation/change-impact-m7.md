@@ -197,7 +197,8 @@ runner keeps no full reasons. $0.109.
 - `ingestion_failed` was 0, and the run finished in one invocation.
 
 The rules alone vary from run to run (min 3, max 7), because they read the change record
-the model ingests. Impact cost was $0.210. ADR 0043 is unchanged.
+the model ingests. Impact cost was $0.210. ADR 0043 is unchanged; ADR 0053 (M8-T13)
+removes the check.
 
 ### a03 eval (3 runs)
 

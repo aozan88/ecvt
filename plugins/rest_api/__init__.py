@@ -25,14 +25,22 @@ class RestApiPlugin(Plugin):
     async def execute(self, scenarios: list[Scenario]) -> list[ExecutionRecord]:
         from ecvt.execution import RunnerConfig, run_scenarios
 
+        ctx = self.context
         config = RunnerConfig(
-            base_url=self.context.base_url,
-            timeout_s=self.context.timeout_s,
-            max_parallel=self.context.max_parallel,
-            safety=self.context.safety,
-            test_data=self.context.test_data,
+            base_url=ctx.base_url,
+            timeout_s=ctx.timeout_s,
+            max_parallel=ctx.max_parallel,
+            max_transport_retries=ctx.retries,
+            backoff_s=ctx.backoff_s,
+            safety=ctx.safety,
+            test_data=ctx.test_data,
         )
-        return await run_scenarios(scenarios, config)
+        if ctx.transport is None:
+            return await run_scenarios(scenarios, config)
+        import httpx
+
+        async with httpx.AsyncClient(transport=ctx.transport, base_url=ctx.base_url, timeout=ctx.timeout_s) as client:
+            return await run_scenarios(scenarios, config, client=client)
 
 
 PLUGIN = RestApiPlugin

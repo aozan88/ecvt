@@ -478,14 +478,7 @@ def _render(obj: Any) -> str:
 def adapt_scenario_generator(case: EvalCase, ctx: AdapterContext) -> Invocation:
     """Run the Scenario Generator on this case's spec."""
     from agents.a03_scenario_generator.agent import generate_scenario_set
-
-    if ctx.client is None and not os.environ.get("ANTHROPIC_API_KEY"):
-        # This adapter calls the model to produce the output being scored, so
-        # --skip-judge does not help here: the agent itself needs the key.
-        raise Unmeasurable(
-            "generating scenarios needs ANTHROPIC_API_KEY; --skip-judge only "
-            "skips the grader, not the agent under test"
-        )
+    from ecvt.openapi_reader import read_openapi
 
     spec = case.input.get("spec")
     if not spec:
@@ -494,6 +487,21 @@ def adapt_scenario_generator(case: EvalCase, ctx: AdapterContext) -> Invocation:
         return Invocation(
             text="No OpenAPI spec was supplied, so no scenarios were generated.",
             error="no spec supplied",
+        )
+    try:  # a file that is not an API spec is refused by code, before any call (M8-T13)
+        read_openapi(spec)
+    except FileNotFoundError as exc:
+        return Invocation(text=f"spec not found: {exc}", error=str(exc))
+    except (ValueError, KeyError, TypeError) as exc:
+        return Invocation(text=f"{spec} is not an OpenAPI spec ({type(exc).__name__}); no scenarios were generated.",
+                          error="not an OpenAPI spec")  # fmt: skip
+
+    if ctx.client is None and not os.environ.get("ANTHROPIC_API_KEY"):
+        # This adapter calls the model to produce the output being scored, so
+        # --skip-judge does not help here: the agent itself needs the key.
+        raise Unmeasurable(
+            "generating scenarios needs ANTHROPIC_API_KEY; --skip-judge only "
+            "skips the grader, not the agent under test"
         )
 
     try:
@@ -685,20 +693,17 @@ def _inline_scenario(case: EvalCase) -> Any:
 
 
 def adapt_execution(case: EvalCase, ctx: AdapterContext) -> Invocation:
-    """Run one scenario against the live target and return its record."""
+    """Run one scenario against the live target through its plugin (`input.plugin`,
+    default rest_api) and return its record: a05's eval runs what a run runs (M8-T13)."""
     import asyncio
 
-    from ecvt.execution import RunnerConfig, run_scenarios
+    from agents.a05_execution.agent import execute_with
 
     scenario = _inline_scenario(case)
-    base_url = case.input.get("base_url") or ctx.base_url
-    config = RunnerConfig(
-        base_url=base_url,
-        timeout_s=float(case.input.get("timeout", 5.0)),
-        max_transport_retries=int(case.input.get("retries", 1)),
-        backoff_s=0.0,
-    )
-    records = asyncio.run(run_scenarios([scenario], config))
+    plugin = execute_with(case.input.get("plugin", "rest_api"), case.input.get("base_url") or ctx.base_url,
+                          timeout_s=float(case.input.get("timeout", 5.0)), retries=int(case.input.get("retries", 1)),
+                          backoff_s=0.0)  # fmt: skip
+    records = asyncio.run(plugin.execute([scenario]))
     record = records[0].model_dump(mode="json", exclude_none=True)
     return Invocation(text=_render(record), obj=record)
 
@@ -707,17 +712,13 @@ def adapt_evaluation(case: EvalCase, ctx: AdapterContext) -> Invocation:
     """Run one scenario, then score it — the Evaluation agent's real input."""
     import asyncio
 
+    from agents.a05_execution.agent import execute_with
     from agents.a06_evaluation.agent import score_scenarios
-    from ecvt.execution import RunnerConfig, run_scenarios
 
     scenario = _inline_scenario(case)
-    config = RunnerConfig(
-        base_url=case.input.get("base_url") or ctx.base_url,
-        timeout_s=5.0,
-        max_transport_retries=1,
-        backoff_s=0.0,
-    )
-    records = asyncio.run(run_scenarios([scenario], config))
+    plugin = execute_with(case.input.get("plugin", "rest_api"), case.input.get("base_url") or ctx.base_url,
+                          timeout_s=5.0, retries=1, backoff_s=0.0)  # fmt: skip
+    records = asyncio.run(plugin.execute([scenario]))
     scores, usage = score_scenarios(
         [scenario],
         records,
