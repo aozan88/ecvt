@@ -22,8 +22,9 @@ Read in this order, later wins:
 
 The `ecvt` CLI itself is not gated: whoever runs it uses their own key.
 
-One setting is not about spend: `ownership.map`, the file `owner` / `department`
-come from (ADR 0042).
+Two settings are not about spend: `ownership.map`, the file `owner` / `department`
+come from (ADR 0042), and `knowledge.path`, where a09's knowledge file lives; set, it
+must be outside the repository (a private target's signatures, ADR 0051).
 """
 
 from __future__ import annotations
@@ -50,6 +51,7 @@ DEFAULTS: dict[str, Any] = {
     },
     "ownership": {"map": None},  # ADR 0042: path of the ownership map, relative to the repo root
     "router": {"max_usd": 0.01},  # ADR 0043: cap of one open-case check; above it the rules decide
+    "knowledge": {"path": None},  # ADR 0051: a09's knowledge.json; set, it must be outside the repository
 }
 
 
@@ -125,6 +127,21 @@ def ownership_map(settings: dict[str, Any] | None = None) -> Path | None:
     path = Path(value) if Path(value).is_absolute() else REPO_ROOT / value
     if not path.is_file():
         raise ValueError(f"ownership.map: no file at {path}")
+    return path
+
+
+def knowledge_path(settings: dict[str, Any] | None = None) -> Path | None:
+    """Where a09's knowledge file lives (ADR 0051), or None. Set, it must resolve
+    outside the repository: it is there for a private target, whose signatures and
+    flow names never enter the repository. Name it in `ecvt-settings.local.yaml`."""
+    value = (settings or load_settings())["knowledge"]["path"]
+    if not value:
+        return None
+    path = Path(value).expanduser()
+    path = path if path.is_absolute() else REPO_ROOT / path
+    if path.resolve().is_relative_to(REPO_ROOT.resolve()):
+        raise ValueError(f"knowledge.path: {value} is inside the repository; a private target's knowledge "
+                         "lives outside it (ADR 0051). Leave it empty to use runs/knowledge.json.")  # fmt: skip
     return path
 
 

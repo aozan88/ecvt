@@ -638,7 +638,8 @@ def write_graph(args: argparse.Namespace) -> int:
             target_dir = spec.parent
             config = args.config or (target_dir / "config.yaml" if (target_dir / "config.yaml").exists() else None)
             inputs = {"target": target_dir.name, "spec": spec, "config": config, "schema": args.schema,
-                      "docs": args.docs, "integration_docs": args.integration_docs}  # fmt: skip
+                      "docs": args.docs, "integration_docs": args.integration_docs,
+                      "flags": getattr(args, "flags", None), "schedules": getattr(args, "schedules", None)}  # fmt: skip
         target = inputs.pop("target")
         tests = inputs.pop("tests", None) or args.tests
         graph = _with_test_links(args, tests, lambda links: build_graph(
@@ -685,8 +686,10 @@ def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
     docs sources by kind. URL sources are not fetched here (they are listed and skipped)."""
     from ecvt import sources
 
-    if args.target != "examples/wallet-api" or args.config or args.schema or args.docs or args.integration_docs:
-        raise ValueError("--sources replaces --target, --config, --schema, --docs and --integration-docs")
+    if (args.target != "examples/wallet-api" or args.config or args.schema or args.docs or args.integration_docs
+            or getattr(args, "flags", None) or getattr(args, "schedules", None)):  # fmt: skip
+        raise ValueError("--sources replaces --target, --config, --schema, --docs, --integration-docs, --flags "
+                         "and --schedules")
     project = sources.load(args.sources)
     repos = [s for s in project.of_type("repo") if s.contract]
     if len(repos) != 1:
@@ -705,10 +708,13 @@ def _graph_inputs_from_sources(args: argparse.Namespace) -> dict[str, Any]:
             continue
         docs[source.kind] += [str(p) for p in project.doc_files(source)]
     tests = [str(project.path(repo, t)) for t in repo.tests]
+    objects = sorted({o for s in project.of_type("db") for o in s.objects})
     return {"target": project.name, "spec": project.path(repo, repo.contract),
             "config": configs[0] if configs else None, "schema": schema or None,
             "docs": docs["decision"] or None, "integration_docs": docs["integration"] or None,
-            "tests": tests or None}  # fmt: skip
+            "tests": tests or None, "flags": [str(project.path(repo, f)) for f in repo.flags] or None,
+            "schedules": [str(project.path(repo, f)) for f in repo.schedules] or None,
+            "db_objects": objects if schema else None}  # fmt: skip
 
 
 def list_sources(args: argparse.Namespace) -> int:
@@ -810,11 +816,16 @@ def write_impact(args: argparse.Namespace) -> int:
         impact = map_impact(record, graph, read_scenarios_jsonl(args.scenarios),
                             change_file=change_dir / "change.yaml", use_model=not args.no_model,
                             model=args.model, selection=args.selection)  # fmt: skip
-        if args.knowledge:  # after the model, by code: only ever raises untouched to rerun
+        if args.knowledge is not None:  # after the model, by code: only ever raises untouched to rerun
             from agents.a09_knowledge.agent import Knowledge, hint_impact
+            from ecvt.graph import SCHEMA_VERSION as GRAPH_SCHEMA
+            from ecvt.settings import knowledge_path
 
+            known = args.knowledge or knowledge_path()
+            if not known:
+                raise ValueError("--knowledge without a path needs knowledge.path in the settings")
             impact = hint_impact(impact, record, read_scenarios_jsonl(args.scenarios),
-                                 Knowledge.read(args.knowledge), source=str(args.knowledge))  # fmt: skip
+                                 Knowledge.read(known, graph_schema=GRAPH_SCHEMA), source=str(known))  # fmt: skip
         flow = bool(args.before_url or args.after_url)
         if flow and not (args.before_url and args.after_url):
             raise ValueError("--before-url and --after-url go together")
@@ -846,17 +857,26 @@ def write_impact(args: argparse.Namespace) -> int:
 def write_knowledge(args: argparse.Namespace) -> int:
     """`ecvt knowledge`: a09's signature statistics from past change flows ($0)."""
     from agents.a09_knowledge.agent import learn
+    from ecvt.settings import knowledge_path
 
     flows: list[Path] = []
     for given in map(Path, args.flows):
         flows += [given] if (given / "impact.json").is_file() else sorted(p.parent for p in given.glob("*/regression.json"))
-    knowledge = learn(flows)
+    try:
+        knowledge = learn(flows)
+        target = args.out or knowledge_path() or "runs/knowledge.json"
+    except ValueError as exc:
+        print(f"Could not learn: {exc}", file=sys.stderr)
+        return 1
     if not knowledge.sources:
         print("No change flow with a replay (impact.json + regression.json) among the folders given.", file=sys.stderr)
         return 1
-    out = knowledge.write(args.out)
+    out = knowledge.write(target)
     print(f"{out}: {len(knowledge.signatures)} signatures from {len(knowledge.changes)} changes "
-          f"({len(knowledge.sources)} flows)")  # fmt: skip
+          f"({len(knowledge.sources)} flows), graph schema {knowledge.graph_schema}")  # fmt: skip
+    if knowledge.unpinned:
+        print(f"      {len(knowledge.unpinned)} flow(s) kept no graph.json; taken as graph schema "
+              f"{knowledge.graph_schema} (listed under `unpinned`)", file=sys.stderr)  # fmt: skip
     return 0
 
 
@@ -1117,7 +1137,11 @@ def build_parser() -> argparse.ArgumentParser:
     graph.add_argument("--target", default="examples/wallet-api", help="Folder with openapi.json.")
     graph.add_argument("--config", help="Settings file (default: <target>/config.yaml if present).")
     graph.add_argument("--scenarios", help="A scenarios.jsonl whose dependencies to add.")
-    graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order.")
+    graph.add_argument("--schema", nargs="+", help="DDL (.sql) or Alembic (.py) files, applied in order; "
+                       "views, procedures, functions and triggers in them become nodes (M8-T9).")
+    graph.add_argument("--flags", nargs="+", help="Feature-flag files (flagd, or a top-level `flags:`).")
+    graph.add_argument("--schedules", nargs="+", help="Scheduled jobs: a crontab, Kubernetes CronJob YAML, "
+                       "or a top-level `schedules:` file.")
     graph.add_argument("--docs", nargs="+", help="Decision records (Markdown): sections and what they name.")
     graph.add_argument("--integration-docs", nargs="+", help="Integration documents, read the same way.")
     graph.add_argument("--ownership", help="Ownership map (YAML; default: ownership.map in the settings, ADR 0042).")
@@ -1161,8 +1185,9 @@ def build_parser() -> argparse.ArgumentParser:
                         help="hybrid: the model only filters the walk's candidates, quoting why (M7-T1b).")  # fmt: skip
     impact.add_argument("-o", "--out", help="Where to write it (default: runs/impact-<id>.json).")
     _test_args(impact, model=False)
-    impact.add_argument("--knowledge", help="a09's knowledge.json: past changes may raise the model's "
-                        "untouched to rerun (ADR 0041); this change is left out of it.")  # fmt: skip
+    impact.add_argument("--knowledge", nargs="?", const="", help="a09's knowledge.json: past changes may raise the "
+                        "model's untouched to rerun (ADR 0041); this change is left out of it. Without a path: "
+                        "knowledge.path in the settings. Refused if learned on another graph schema (ADR 0051).")  # fmt: skip
     flow = impact.add_argument_group(
         "whole flow (M5-T6)", "with both URLs: route, replay the set on both versions, a07's diff"
     )
@@ -1193,7 +1218,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     knowledge.add_argument("flows", nargs="+", help="Change flow folders (with regression.json), or "
                            "folders holding them (runs/).")  # fmt: skip
-    knowledge.add_argument("-o", "--out", default="runs/knowledge.json", help="Where to write it.")
+    knowledge.add_argument("-o", "--out", help="Where to write it (default: knowledge.path in the settings, "
+                           "else runs/knowledge.json).")  # fmt: skip
 
     route = sub.add_parser(
         "route", help="Route a change: rerun_only, generate_delta or ask_human (M5-T4a)."

@@ -33,3 +33,10 @@ router:
   # The call is priced before it is made and skipped above this cap; the rules then
   # decide alone.
   max_usd: 0.01
+
+knowledge:
+  # ADR 0051: where `ecvt knowledge` writes a09's knowledge file and where
+  # `ecvt impact --knowledge` (no path) reads it. Set, it must be outside the
+  # repository: name it in ecvt-settings.local.yaml for a private target.
+  # Empty: runs/knowledge.json, and --knowledge needs a path.
+  path: null

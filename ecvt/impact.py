@@ -473,6 +473,10 @@ def _starts(item: ChangeItem, graph: Graph) -> list[str]:
     element = item.element
     if element is None:
         return []
+    if element.startswith("procedure:"):  # also where its writes land: who reads those tables (M8-T9)
+        written = {w for side in (item.before, item.after) if isinstance(side, dict) for w in side.get("writes", [])}
+        tables = sorted(f"entity:db.{w}" for w in written if f"entity:db.{w}" in graph.nodes)
+        return ([element] if element in graph.nodes else []) + tables
     if element in graph.nodes:
         return [element]
     if item.change == "added" and element.startswith("attribute:"):
