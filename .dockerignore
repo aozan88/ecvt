@@ -1,0 +1,12 @@
+# Only pyproject.toml, README.md, LICENSE, ecvt/, agents/ and plugins/ go into the image.
+*
+!pyproject.toml
+!README.md
+!LICENSE
+!ecvt/
+!agents/
+!plugins/
+**/__pycache__
+**/*.py[cod]
+**/.env
+**/.env.*

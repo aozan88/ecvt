@@ -14,8 +14,8 @@ budget:
 ```
 
 `--max-usd` on `ecvt run`, `impact`, `change`, `graph` and `regression` sets the run cap.
-When `ecvt.yaml` sets one too, the lower cap applies. `scripts/pr_impact.py prepare
---max-usd` (default $0.25) caps a PR comment the same way.
+When `ecvt.yaml` sets one too, the lower cap applies. `ecvt pr prepare --max-usd`
+(the action's `max-usd`, default $0.25) caps a PR comment the same way.
 
 ## What counts
 

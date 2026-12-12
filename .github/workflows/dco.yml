@@ -1,0 +1,28 @@
+# DCO check (M8-T11, Master Plan v9 D-6): an outside contribution is signed off, commit by
+# commit (`git commit -s`; CONTRIBUTING.md). The owner's and members' PRs are skipped.
+# `pull_request`, never `pull_request_target`: a fork's code gets no write token here,
+# and this job runs none of it: scripts/dco_check.py comes from the base commit and reads
+# the commit list the API returns.
+name: dco
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  dco:
+    if: ${{ !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.pull_request.author_association) }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}  # the base's checker, not the PR's
+      - name: Every commit signed off by its author
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/commits" --paginate | python3 scripts/dco_check.py

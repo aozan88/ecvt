@@ -5,12 +5,16 @@ on:
     branches: [main, dev]
   pull_request:
 
+# Read only (M8-T11): no job here writes to the repository, its PRs or its packages.
+permissions:
+  contents: read
+
 jobs:
   lint-test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
         with:
           python-version: "3.11"
       - run: pip install -r requirements.txt
@@ -20,3 +24,36 @@ jobs:
         run: python scripts/privacy_check.py
         env:
           ECVT_PRIVATE_TERMS: ${{ secrets.ECVT_PRIVATE_TERMS }}
+
+  # Supply chain (M8-T11, Master Plan v9 D-6): what `pip install ecvt` brings in, as a
+  # CycloneDX SBOM; known vulnerabilities in it; and licences an MIT project can ship
+  # with. The runtime set only: dev tools and the demo target's server are not shipped.
+  supply-chain:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065  # v5.6.0
+        with:
+          python-version: "3.11"
+      - name: Install ECVT alone (runtime dependencies) and the scanners beside it
+        run: |
+          python -m venv "$RUNNER_TEMP/rt"
+          "$RUNNER_TEMP/rt/bin/pip" install --quiet .
+          pip install --quiet "cyclonedx-bom==9.*" "pip-audit==2.*" "pip-licenses==6.*"
+      - name: SBOM (CycloneDX JSON)
+        run: cyclonedx-py environment "$RUNNER_TEMP/rt/bin/python" --of JSON -o sbom.cdx.json
+      - name: Known vulnerabilities (pip-audit, PyPI advisory data)
+        run: |
+          "$RUNNER_TEMP/rt/bin/pip" freeze --exclude-editable | grep -v '^ecvt' > "$RUNNER_TEMP/frozen.txt"
+          pip-audit -r "$RUNNER_TEMP/frozen.txt" --no-deps --disable-pip --progress-spinner off
+      - name: Licences (permissive only; anything else fails until someone decides; the venv's own installers are not ours)
+        run: |
+          pip-licenses --python "$RUNNER_TEMP/rt/bin/python" --ignore-packages ecvt pip setuptools wheel --partial-match \
+            --allow-only "MIT;BSD;Apache;MPL-2.0;PSF;Python Software Foundation;ISC;Unlicense"
+          pip-licenses --python "$RUNNER_TEMP/rt/bin/python" --ignore-packages ecvt pip setuptools wheel --format=csv > licenses.csv
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02  # v4.6.2
+        with:
+          name: sbom-${{ github.sha }}
+          path: |
+            sbom.cdx.json
+            licenses.csv

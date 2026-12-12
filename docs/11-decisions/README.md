@@ -58,7 +58,7 @@ Long titles are shortened; the file holds the full one.
 | 0050 | [Agent standard v1.1: recorded deviations and three new rules](0050-agent-standard-deviations.md) | Proposed (M8) |
 | 0051 | [Graph schema 1.3: `test`, `procedure` and `view` nodes; knowledge.json pinned to the graph schema](0051-graph-schema-1-3.md) | Proposed (M8) |
 | 0052 | [Injection hardening: the spec is data, no model tool acts, the bot's Markdown is escaped (extends 0030)](0052-injection-hardening.md) | Proposed (M8) |
-| 0053 | [The change router's open-case check (`rules+check`) is removed (amends 0043)](0053-remove-rules-check.md) | Proposed (M8) |
+| 0053 | [The change router's open-case check (`rules+check`) is removed (amends 0043)](0053-remove-rules-check.md) | Accepted |
 
 **0004 gap.** No 0004 file exists in any commit; 0005 and 0006 were first added in
 `e0d59f6` (2026-10-23) next to 0001–0003. The gap was noted as a roadmap TODO in
