@@ -158,3 +158,36 @@ def test_same_class_name_in_two_namespaces_stays_two_classes(tmp_path):
     CSharpAdapter([tmp_path], root=tmp_path).emit(g)
     assert ("code:A.Calc.Run", "code:A.Calc.Base", "calls") in g.edges
     assert ("code:A.Calc.Run", "code:B.Calc.Base", "calls") not in g.edges
+
+
+PRIMARY = """namespace N;
+internal sealed class Svc(IDb db)
+{
+    public async Task<int> GetAsync(int x) { return await db.Get(x); }
+    public void Save() => db.Save();
+}
+public sealed class Child(IDb db) : Base(db) { public void C() { Save(); } }
+public record Row<TK>(int X) where TK : class { public int D() => X; }
+public readonly record struct Pair(int A, int B) { public int Sum() => A + B; }
+public record Plain(int X);
+"""
+
+
+def test_a_type_with_a_primary_constructor_is_not_read_as_a_method():
+    """C# 12: `class Svc(IDb db) { … }` declares a type, not a method. Read as one,
+    its body swallowed every method inside it."""
+    assert [(m.cls, m.name) for m in methods(PRIMARY)] == [
+        ("Svc", "GetAsync"),
+        ("Svc", "Save"),
+        ("Child", "C"),
+        ("Row", "D"),
+        ("Pair", "Sum"),
+    ]
+
+
+def test_a_call_into_a_primary_constructor_type_is_linked(tmp_path):
+    (tmp_path / "svc.cs").write_text(PRIMARY)
+    g = Graph(target="t")
+    CSharpAdapter([tmp_path], root=tmp_path).emit(g)
+    assert ("code:N.Child.C", "code:N.Svc.Save", "calls") in g.edges
+    assert "code:N.Svc" not in g.nodes

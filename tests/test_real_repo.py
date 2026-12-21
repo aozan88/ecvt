@@ -148,11 +148,12 @@ def test_walk_then_score_with_the_lock(work, capsys):
     assert lock["truth"]["c02"]["a"] == ["tests/Api.Tests/LoansTests.cs"] and lock["labels_sha256"]
     got = json.loads((work / "real-repo" / "walk" / "run-1" / "c02" / "prediction.json").read_text())
     assert got["predicted"] == ["tests/Api.Tests/LoansTests.cs"] and got["error"] is None
+    assert got["test_link"] is None  # a02 runs in the model arm only
     rates_path = work / "rates.json"
     assert rr.main([manifest, "--score", "--rates", str(rates_path)]) == 0
     rates = json.loads(rates_path.read_text())
     assert set(rates) == set(rr.RATE_KEYS) and set(rates["arms"]["walk"]) == set(rr.ARM_KEYS)
-    assert rates["contract"] == "versioned"
+    assert rates["contract"] == "versioned" and rates["round"] is None
     assert (rates["n_changes"], rates["n_method_a"], rates["n_method_b"], rates["n_unscored"]) == (3, 1, 1, 1)
     walk = rates["arms"]["walk"]
     assert walk["precision_a"]["median"] == 1.0 and walk["recall_a"]["median"] == 1.0
@@ -224,6 +225,9 @@ def test_the_model_arm_runs_n_times_under_the_egress_rules(work, monkeypatch):
     assert rr.run(rr.load(work / "real-repo.yaml"), "model", 2, client=client) == 0
     got = json.loads((work / "real-repo" / "model" / "run-2" / "c02" / "prediction.json").read_text())
     assert got["predicted"] == ["tests/Api.Tests/LoansTests.cs"] and got["error"] is None
+    step = got["test_link"]  # what a02 did, as counts
+    assert set(step) == {"waiting", "asked", "not_sent", "linked", "below", "error"}
+    assert step["asked"] + step["not_sent"] == step["waiting"] and step["linked"] == 0 and step["error"] is None
     model = rr.score(rr.load(work / "real-repo.yaml"))["arms"]["model"]
     assert model["runs"] == 2 and model["recall_a"]["median"] == 1.0
     assert client.calls, "the link step asks the model about the setting the walk cannot place"
@@ -255,3 +259,28 @@ def test_outputs_stay_out_of_both_repositories(work, tmp_path):
         rr._outside(tmp_path / "checkout" / "out", (tmp_path / "checkout").resolve())
     with pytest.raises(SystemExit, match="inside the ECVT repository"):
         rr._outside(ROOT / "runs" / "x")
+
+
+def test_a_round_re_runs_the_locked_changes_and_keeps_the_first(work):
+    """After a fix found by looking at the first result: same changes, same truth, a
+    separate folder; the first runs and their score stay as they were."""
+    manifest = str(work / "real-repo.yaml")
+    rr.main([manifest, "--select"])
+    with pytest.raises(SystemExit, match="nothing was run yet"):
+        rr.main([manifest, "--round", "after-fix"])
+    rr.main([manifest])
+    first = (work / "real-repo" / "walk" / "run-1" / "c02" / "prediction.json").read_text()
+    lock = (work / "real-repo" / "truth.lock.json").read_text()
+    assert rr.main([manifest, "--round", "after-fix"]) == 0
+    again = work / "real-repo" / "rounds" / "after-fix" / "walk" / "run-1" / "c02" / "prediction.json"
+    assert json.loads(again.read_text())["predicted"] == ["tests/Api.Tests/LoansTests.cs"]
+    assert (work / "real-repo" / "walk" / "run-1" / "c02" / "prediction.json").read_text() == first
+    assert (work / "real-repo" / "truth.lock.json").read_text() == lock
+    rates = json.loads((work / "after.json").read_text()) if rr.main(
+        [manifest, "--round", "after-fix", "--score", "--rates", str(work / "after.json")]) == 0 else None  # fmt: skip
+    assert rates["round"] == "after-fix" and rates["arms"]["walk"]["runs"] == 1
+    assert rr.score(_m(work))["round"] is None  # the first score is unchanged
+    with pytest.raises(SystemExit):
+        rr.main([manifest, "--round", "../x"])
+    with pytest.raises(SystemExit):
+        rr.main([manifest, "--round", "again", "--select"])
