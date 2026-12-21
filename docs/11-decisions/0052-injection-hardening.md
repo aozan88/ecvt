@@ -1,6 +1,6 @@
 # ADR 0052 — Injection hardening: the spec is data, no model tool acts, the bot's Markdown is escaped (extends ADR 0030)
 
-**Status:** Accepted (2026-12-21, by the owner, #PRNUM; M8-T6 built; injection cases pass)
+**Status:** Accepted (2026-12-21, by the owner, #174; M8-T6 built; injection cases pass)
 **Date:** 2026-12-11
 **Context:** ADR 0030 fenced the change document and the target's responses. Three
 paths stayed open. (1) a02 and a03 read the target's OpenAPI spec, written by its

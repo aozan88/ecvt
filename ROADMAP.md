@@ -113,7 +113,7 @@ Kapı G8 (`gates/M8.yaml`)
 - [ ] Fixture CI ≤ 10 dk, secret yok
 - [x] T12 gerçek repo ölçümü raporlu (n = 10, min / medyan / maks)
 - [ ] pytest + `reproduce.py --check` PASS
-- [x] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır) · 0045, 0046, 0050, 0051, 0052, 0054 Accepted · #PRNUM
+- [x] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır) · 0045, 0046, 0050, 0051, 0052, 0054 Accepted · #174
 - [ ] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
 
 ## M9 · What-if + güven + ilk deneyim · `v2.2.0`

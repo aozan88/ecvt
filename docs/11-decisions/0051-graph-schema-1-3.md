@@ -1,6 +1,6 @@
 # ADR 0051 — Graph schema 1.3: `test`, `procedure` and `view` nodes; knowledge.json pinned to the graph schema
 
-**Status:** Accepted (2026-12-21, by the owner, #PRNUM; M8-T8 / T9 built; graph schema 1.3)
+**Status:** Accepted (2026-12-21, by the owner, #174; M8-T8 / T9 built; graph schema 1.3)
 **Date:** 2026-12-11
 **Context:** Graph schema 1.2 is in use: `owner` / `department` fields (ADR 0042, built
 in #123). M8 adds what a real project's graph needs and 1.2 cannot hold:
