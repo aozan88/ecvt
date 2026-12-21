@@ -5,6 +5,9 @@ Everything private lives in a working folder outside this repository and outside
 checkout, beside a small manifest (`real-repo.yaml`):
 
     config: ecvt.yaml            # written by `ecvt init <checkout> --out ecvt.yaml`
+                                 # (its contract may be a file outside the checkout, e.g. an
+                                 # OpenAPI exported from the running service: then it is
+                                 # fixed for every change, and contract diffs are not seen)
     code: [../checkout/src]      # C# code folders (optional), relative to this file
     rev: <sha>                   # the tip the change rule starts from, pinned
     n: 5                         # how many changes the rule picks (ADR 0054: >= 5)
@@ -56,7 +59,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 ARMS = ("walk", "model")
 SIDES = ("contract", "config", "schema", "code")
-RATE_KEYS = ("unit", "n_changes", "n_method_a", "n_method_b", "n_unscored", "kinds", "rule", "arms")
+RATE_KEYS = ("unit", "contract", "n_changes", "n_method_a", "n_method_b", "n_unscored", "kinds", "rule", "arms")
 ARM_KEYS = ("runs", "precision", "recall", "precision_a", "recall_a", "precision_b", "recall_b",
             "coverage_gap", "unlinked_share", "errors", "cost_usd", "cost_per_run_usd")  # fmt: skip
 RULE = ("the newest n non-merge commits up to rev touching the contract, settings, schema or code "
@@ -136,8 +139,12 @@ def load(manifest: Path) -> dict[str, Any]:
         except ValueError:
             raise SystemExit(f"{path} is outside the checkout {top.name}") from None
 
+    spec = project.path(repo, repo.contract).resolve()
+    if not spec.is_file():
+        raise SystemExit(f"{data['config']}: no contract file at {spec}")
+    inside = spec.is_relative_to(top)  # versioned with the code, or one fixed export
     watched = {
-        "contract": [rel(project.path(repo, repo.contract))],
+        "contract": [rel(spec)] if inside else [],
         "config": [rel(project.path(repo, c)) for c in repo.config],
         "schema": [rel(p) for db in project.of_type("db") for p in project.schema_files(db)],
         "code": [rel(work / c) for c in data.get("code") or []],
@@ -146,7 +153,7 @@ def load(manifest: Path) -> dict[str, Any]:
 
     policy, ids = egress.policy_of(project)
     return {"file": manifest, "work": work, "top": top, "project": project.name, "watched": watched,
-            "tests": [rel(project.path(repo, t)) for t in repo.tests], "rev": data.get("rev") or "HEAD",
+            "tests": [rel(project.path(repo, t)) for t in repo.tests], "contract_file": None if inside else spec, "rev": data.get("rev") or "HEAD",
             "n": int(data.get("n") or 5), "policy": policy, "policy_sources": ids,
             "labels": work / data["labels"] if data.get("labels") else None,
             "changes_file": work / "changes.yaml", "out": work / "real-repo"}  # fmt: skip
@@ -266,9 +273,12 @@ def read_labels(m: dict[str, Any]) -> dict[str, list[str]]:
 def lock(m: dict[str, Any], changes: list[dict[str, Any]]) -> dict[str, Any]:
     """Write the truth lock before the first ECVT call, or check the files against it."""
     path = m["out"] / "truth.lock.json"
-    now = {"changes_sha256": sha256(m["changes_file"]), "labels_sha256": sha256(m["labels"])}
+    now = {"changes_sha256": sha256(m["changes_file"]), "labels_sha256": sha256(m["labels"]),
+           "contract_sha256": sha256(m["contract_file"])}  # a fixed contract may not change between arms
     if path.is_file():
         held = json.loads(path.read_text(encoding="utf-8"))
+        if held.get("contract_sha256") != now["contract_sha256"]:
+            raise SystemExit("the fixed contract changed after the first run; every arm reads the same one")
         if held["changes_sha256"] != now["changes_sha256"]:
             raise SystemExit("changes.yaml changed after the first run; the list is fixed (ADR 0054)")
         if now["labels_sha256"] is not None and held["labels_sha256"] is None:
@@ -338,7 +348,7 @@ def base_graph(m: dict[str, Any], change: dict[str, Any], tree: Path, *, link_te
     def present(paths: list[str]) -> list[Path]:
         return [tree / p for p in paths if (tree / p).exists()]
 
-    contract = tree / w["contract"][0]
+    contract = tree / w["contract"][0] if w["contract"] else m["contract_file"]
     if not contract.is_file():
         raise ValueError("no contract at the change's base")
 
@@ -528,7 +538,7 @@ def score(m: dict[str, Any]) -> dict[str, Any]:
     for c in changes:
         for side in c["sides"]:
             kinds[side] = kinds.get(side, 0) + 1
-    out = {"unit": "test file", "n_changes": len(changes),
+    out = {"unit": "test file", "contract": "fixed" if m["contract_file"] else "versioned", "n_changes": len(changes),
            "n_method_a": sum(1 for v in truth.values() if v[0] == "A"),
            "n_method_b": sum(1 for v in truth.values() if v[0] == "B"),
            "n_unscored": len(changes) - len(truth), "kinds": dict(sorted(kinds.items())), "rule": RULE,

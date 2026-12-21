@@ -11,6 +11,8 @@
 - **Repository.** <one line: stack, number of services, test framework; no names>.
   The checkout is read; nothing is written to it. `ecvt.yaml` lives in the working
   folder and points at the checkout.
+- **Contract.** <versioned with the code / one export, fixed for every change, so contract
+  diffs are not seen>.
 - **Setup, as a new user.**
   - `ecvt init` gives: <sources found>.
   - `ecvt doctor`: <PASS / WARN / FAIL counts>; a database user that can write stops it.

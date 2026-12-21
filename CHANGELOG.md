@@ -14,7 +14,8 @@ All notable changes to ECVT are documented here. Format based on
   blind labels (method B). Then the walk ($0) and the model arm (n runs, behind
   `spend.measurement` and `send_to_model`). `--score` writes aggregate rates only,
   test-file precision / recall (A, B, all; min / median / max), coverage gap and cost.
-  Registered as figure `real-repo`.
+  Registered as figure `real-repo`. A contract outside the checkout (an OpenAPI exported
+  from the running service) is read as one fixed file for every change, its hash locked.
 - **`ecvt init --out FILE`**: the config goes to a working folder, its paths rebased to
   point into the project, which is left untouched. `init` also finds test folders
   (`tests/`, `*.Tests`, `*Tests`) and writes them as the repo source's `tests`.
