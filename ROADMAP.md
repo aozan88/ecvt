@@ -115,7 +115,7 @@ Kapı G8 (`gates/M8.yaml`)
 - [x] pytest + `reproduce.py --check` PASS
 - [ ] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır)
 - [ ] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
-- Sürüm PR'ı: #168 (taslak) · `--pre-tag` 21 Ara: PRETAG_RESULT
+- Sürüm PR'ı: #168 (taslak) · `--pre-tag` 21 Ara: 21 PASS · 1 FAIL (G8-16, Proposed ADR'lar: sahibinde) · 1 SKIP (G8-18, tag)
 
 ## M9 · What-if + güven + ilk deneyim · `v2.2.0`
 
