@@ -1,6 +1,6 @@
 # ADR 0054 — The second real repository's truth is set before ECVT runs: co-changed tests first, blind labels second
 
-**Status:** Proposed (decided in M8, with M8-T12)
+**Status:** Accepted (2026-12-21, by the owner, #PRNUM; measured in #173: three rounds on one locked truth, fixes after the first result disclosed)
 **Date:** 2026-12-12
 **Context:** The IKYS replay (M6-T4, `ikys-replay.md`) drafted its truth from the
 graph's reach. So the walk's recall was 1.0 by construction, and the model was scored

@@ -1,6 +1,6 @@
 # ADR 0050 — Agent standard v1.1: recorded deviations and three new rules
 
-**Status:** Proposed (decided in M8 with M8-T0's review)
+**Status:** Accepted (2026-12-21, by the owner, #PRNUM; with M8-T0's review)
 **Date:** 2026-12-11
 **Context:** `docs/ecvt-agent-standards-v1.md` (l. 9–10) asks for an ADR per deviation.
 The M8-T0 check of a02 and a09 (`docs/11-decisions/README.md` § Deviations) found four

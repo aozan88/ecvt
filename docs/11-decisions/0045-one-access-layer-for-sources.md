@@ -1,6 +1,6 @@
 # ADR 0045 — One access layer: `ecvt.yaml` `sources:` names what ECVT may read, and how
 
-**Status:** Proposed (decided in M8, after M8-T1 / T2 / T3 are built and tested)
+**Status:** Accepted (2026-12-21, by the owner, #PRNUM; M8-T1 / T2 / T3 built and tested)
 **Date:** 2026-12-11
 **Context:** Until v2.0.0 ECVT read one target it owned: the wallet-api example, whose
 contract, config and documents sit in this repository, and IKYS, read in a private
