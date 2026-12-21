@@ -52,7 +52,8 @@ python ecvt/scripts/real_repo.py work/real-repo.yaml --model --runs 10   # spend
 python ecvt/scripts/real_repo.py work/real-repo.yaml --score --rates work/real-repo-rates.json
 ```
 
-The model arm needs the repo source opened (`send_to_model: redacted` or `true`). Only
+The contract may be an OpenAPI exported from the running service, outside the checkout:
+it is then one fixed file for every change. The model arm needs the repo source opened (`send_to_model: redacted` or `true`). Only
 the rates file is copied into `docs/09-evaluation/real-repo.md`.
 
 ## The pull-request check, in any CI or none

@@ -152,6 +152,7 @@ def test_walk_then_score_with_the_lock(work, capsys):
     assert rr.main([manifest, "--score", "--rates", str(rates_path)]) == 0
     rates = json.loads(rates_path.read_text())
     assert set(rates) == set(rr.RATE_KEYS) and set(rates["arms"]["walk"]) == set(rr.ARM_KEYS)
+    assert rates["contract"] == "versioned"
     assert (rates["n_changes"], rates["n_method_a"], rates["n_method_b"], rates["n_unscored"]) == (3, 1, 1, 1)
     walk = rates["arms"]["walk"]
     assert walk["precision_a"]["median"] == 1.0 and walk["recall_a"]["median"] == 1.0
@@ -227,6 +228,26 @@ def test_the_model_arm_runs_n_times_under_the_egress_rules(work, monkeypatch):
     assert model["runs"] == 2 and model["recall_a"]["median"] == 1.0
     assert client.calls, "the link step asks the model about the setting the walk cannot place"
     assert (work / "real-repo" / "egress.jsonl").is_file() and model["cost_usd"] > 0  # sizes and hashes only
+
+
+def test_a_contract_outside_the_checkout_is_fixed_for_every_change(work, capsys):
+    """IKYS-like: the OpenAPI is exported from the running service, not committed."""
+    shutil.copy(LIB / "openapi.json", work / "exported-openapi.json")
+    data = yaml.safe_load((work / "ecvt.yaml").read_text())
+    data["sources"][0]["contract"] = "../../work/exported-openapi.json"  # from the repo source's folder
+    (work / "ecvt.yaml").write_text(yaml.safe_dump(data))
+    m = _m(work)
+    assert m["watched"]["contract"] == [] and m["contract_file"] == (work / "exported-openapi.json").resolve()
+    manifest = str(work / "real-repo.yaml")
+    rr.main([manifest, "--select"])
+    changes = yaml.safe_load((work / "changes.yaml").read_text())["changes"]
+    assert [c["sides"] for c in changes] == [["schema"], ["config"]]  # contract diffs are not seen
+    assert rr.main([manifest]) == 0
+    rates = rr.score(_m(work))
+    assert rates["contract"] == "fixed" and rates["arms"]["walk"]["errors"] == 0
+    (work / "exported-openapi.json").write_text((LIB / "change" / "openapi.json").read_text())
+    with pytest.raises(SystemExit, match="fixed contract changed"):
+        rr.main([manifest, "--score"])
 
 
 def test_outputs_stay_out_of_both_repositories(work, tmp_path):
