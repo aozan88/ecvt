@@ -1,6 +1,6 @@
 # ADR 0046 — Every run writes an append-only `audit.jsonl`
 
-**Status:** Proposed (decided in M8, after M8-T7 is built and `ecvt audit export` is tested)
+**Status:** Accepted (2026-12-21, by the owner, #174; M8-T7 built; `ecvt audit export` tested)
 **Date:** 2026-12-11
 **Context:** On someone else's system the question after a run is: on what basis did
 ECVT decide, and what did it send? Today the answer is spread over `run.json` (cost),

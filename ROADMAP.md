@@ -108,12 +108,12 @@ Eklenen katmanlar (erişim, güvenlik / audit, watcher → change record, Agent 
 Kapı G8 (`gates/M8.yaml`)
 
 - [ ] Test bağlantısında D-10 alanları zorunlu (test) + coverage gap listesi üretilir
-- [ ] T1–T13 kutuları + listelenen testler: doctor yazma yetkili DB'de durur; `--no-model` sıfır egress; prod'da POST reddedilir; injection vakaları geçer; audit export çalışır; adapter eval'i
+- [x] T1–T13 kutuları + listelenen testler: doctor yazma yetkili DB'de durur; `--no-model` sıfır egress; prod'da POST reddedilir; injection vakaları geçer; audit export çalışır; adapter eval'i
 - [ ] `docs/03-agents/` altında STUB yok
 - [ ] Fixture CI ≤ 10 dk, secret yok
 - [x] T12 gerçek repo ölçümü raporlu (n = 10, min / medyan / maks)
 - [ ] pytest + `reproduce.py --check` PASS
-- [ ] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır)
+- [x] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır) · 0045, 0046, 0050, 0051, 0052, 0054 Accepted · #174
 - [ ] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
 
 ## M9 · What-if + güven + ilk deneyim · `v2.2.0`
