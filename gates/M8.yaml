@@ -15,7 +15,7 @@ checks:
   - id: G8-0
     desc: "ROADMAP: M8-T0 … M8-T13 all ticked"
     cmd: |
-      open=$(grep -c '^- \[ \] M8-T' ROADMAP.md)
+      open=$(grep -c '^- \[ \] M8-T' ROADMAP.md || true)  # grep -c exits 1 on 0 matches (bash -e)
       done=$(grep -c '^- \[x\] M8-T' ROADMAP.md)
       [ "$open" -eq 0 ] && [ "$done" -ge 14 ] && echo "M8 TASKS DONE $done"
     expect_stdout: M8 TASKS DONE
