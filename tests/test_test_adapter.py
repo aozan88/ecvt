@@ -201,7 +201,7 @@ def test_the_a02_call_corrects_a_quote_that_is_not_in_the_test_then_drops_it():
     invented = {"test": t, "target": "operation:POST /transfers", "quote": "client.post('/transfers')", "confidence": 0.9}
     client = Client([[invented], [invented]])
     result = test_link.infer_links([tests["test_transfer_naming_only"]], graph, client=client)
-    assert result.links == [] and "not in that test's text" in (result.error or "")
+    assert result.links == [] and result.dropped == {"bad_quote": 1} and result.error is None
     assert len(client.calls) == 2  # one correction, then it stops
 
 
@@ -361,3 +361,34 @@ def test_the_dev_and_qa_reports_list_your_tests_only_when_given(tmp_path, monkey
     assert "Your tests" not in (tmp_path / "without" / "report-impact-dev.md").read_text()
     facts = json.loads((tmp_path / "without" / "impact-report.json").read_text())["facts"]
     assert "tests" not in facts
+
+
+def test_a_link_that_still_breaks_a_rule_is_dropped_and_the_rest_are_kept():
+    """The docstring's rule, on a batch: one bad quote after the correction drops that
+    link, not the whole call (M8-T12: a batch of 40 lost every link to one quote)."""
+    graph, tests = _sdk()
+    good = {"test": tests["test_sdk_transfer"].node, "target": "operation:POST /transfers",
+            "quote": "receipt = wallet.transfers.send(from_account=a.id, to_account=b.id, amount=5)",
+            "confidence": 0.9}  # fmt: skip
+    bad = {"test": tests["test_transfer_naming_only"].node, "target": "operation:POST /transfers",
+           "quote": "client.post('/transfers')", "confidence": 0.9}  # fmt: skip
+    client = Client([[good, bad], [good, bad]])
+    result = test_link.infer_links(list(tests.values()), graph, client=client)
+    assert [x.test for x in result.links] == [good["test"]] and result.error is None
+    assert result.dropped == {"bad_quote": 1} and len(client.calls) == 2
+
+
+def test_a_failed_call_says_why_by_kind_without_names():
+    graph, tests = _sdk()
+
+    class Cut(Client):
+        def create(self, **kwargs: Any) -> Any:
+            self.calls.append(kwargs)
+            usage = SimpleNamespace(input_tokens=500, output_tokens=2000, cache_read_input_tokens=0,
+                                    cache_creation_input_tokens=0)  # fmt: skip
+            return SimpleNamespace(content=[], usage=usage, stop_reason="max_tokens")
+
+    result = test_link.infer_links(list(tests.values()), graph, client=Cut([]))
+    assert result.links == [] and result.error_kinds == ["cut_off", "no_tool_call"]
+    assert test_link.error_kinds("attempt 2: x: target 'y' is not in the list; z: the quote 'q' is not "
+                                 "in that test's text, verbatim") == ["bad_quote", "bad_target"]  # fmt: skip

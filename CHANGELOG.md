@@ -147,6 +147,14 @@ All notable changes to ECVT are documented here. Format based on
   refusal is measured for free.
 
 ### Fixed
+- **a02 test links lost a whole batch to one bad link** (M8-T12): after the correction,
+  a link that still broke a rule failed the call, so every other link of the batch (up to
+  40 tests) was lost; on the second real repository all 50 calls of the model arm ended
+  that way or another, and the arm equalled the walk. Such a link is now dropped and the
+  rest kept, as the module said. A failed call records why by kind only (`error_kinds`:
+  cut_off, refusal, no_tool_call, bad_quote, bad_target, bad_test, budget, other), and
+  `real_repo.py --score` counts those predictions (`link_errors`, `link_error_kinds`);
+  `errors` had shown 0.
 - **C# adapter** (M8-T12): a type with a C# 12 primary constructor
   (`class Svc(IDb db) { … }`) was read as one method whose body was the whole class, so
   every method in it was lost and no walk reached them. Such a type is now read as a

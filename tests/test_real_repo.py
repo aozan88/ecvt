@@ -226,10 +226,11 @@ def test_the_model_arm_runs_n_times_under_the_egress_rules(work, monkeypatch):
     got = json.loads((work / "real-repo" / "model" / "run-2" / "c02" / "prediction.json").read_text())
     assert got["predicted"] == ["tests/Api.Tests/LoansTests.cs"] and got["error"] is None
     step = got["test_link"]  # what a02 did, as counts
-    assert set(step) == {"waiting", "asked", "not_sent", "linked", "below", "error"}
+    assert set(step) == {"waiting", "asked", "not_sent", "linked", "below", "dropped", "error"}
     assert step["asked"] + step["not_sent"] == step["waiting"] and step["linked"] == 0 and step["error"] is None
     model = rr.score(rr.load(work / "real-repo.yaml"))["arms"]["model"]
     assert model["runs"] == 2 and model["recall_a"]["median"] == 1.0
+    assert model["link_errors"] == 0 and model["link_error_kinds"] == {}
     assert client.calls, "the link step asks the model about the setting the walk cannot place"
     assert (work / "real-repo" / "egress.jsonl").is_file() and model["cost_usd"] > 0  # sizes and hashes only
 
@@ -284,3 +285,18 @@ def test_a_round_re_runs_the_locked_changes_and_keeps_the_first(work):
         rr.main([manifest, "--round", "../x"])
     with pytest.raises(SystemExit):
         rr.main([manifest, "--round", "again", "--select"])
+
+
+def test_a_failed_a02_step_is_counted_by_kind(work, monkeypatch):
+    """M8-T12: a02 failed on every call and the score said `errors: 0`."""
+    rr.main([str(work / "real-repo.yaml"), "--select"])
+    _open(work)
+    monkeypatch.setattr("ecvt.settings.load_settings", lambda *a, **k: {"spend": {"measurement": True}})
+    rr.run(rr.load(work / "real-repo.yaml"), "model", 1, client=Client())
+    for f in (work / "real-repo" / "model" / "run-1").glob("*/prediction.json"):
+        answer = json.loads(f.read_text())
+        answer["test_link"] = {**(answer["test_link"] or {}), "error": ["bad_quote", "cut_off"]}
+        f.write_text(json.dumps(answer))
+    model = rr.score(rr.load(work / "real-repo.yaml"))["arms"]["model"]
+    assert model["link_errors"] == 3 and model["link_error_kinds"] == {"bad_quote": 3, "cut_off": 3}
+    assert model["errors"] == 0  # the prediction itself still ran

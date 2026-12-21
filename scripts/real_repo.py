@@ -42,7 +42,8 @@ Prediction: the test files of the impact's `tests.affected`, over the change's t
 records (contract / settings / schema diff, and the C# methods it changes). The unit
 is the test file. The model arm adds the model's link step and a02's test links, under
 the sources' `send_to_model`; hybrid only filters scenarios, so it is not an arm here.
-Each model prediction records what a02's step did, as counts (`test_link`).
+Each model prediction records what a02's step did, as counts and failure kinds
+(`test_link`); the score counts the predictions where it failed (`link_errors`).
 Only `--rates` (aggregate, fixed keys) may leave the working folder.
 """
 
@@ -70,7 +71,8 @@ ARMS = ("walk", "model")
 SIDES = ("contract", "config", "schema", "code")
 RATE_KEYS = ("round", "unit", "contract", "n_changes", "n_method_a", "n_method_b", "n_unscored", "kinds", "rule", "arms")
 ARM_KEYS = ("runs", "precision", "recall", "precision_a", "recall_a", "precision_b", "recall_b",
-            "coverage_gap", "unlinked_share", "errors", "cost_usd", "cost_per_run_usd")  # fmt: skip
+            "coverage_gap", "unlinked_share", "errors", "link_errors", "link_error_kinds", "cost_usd",
+            "cost_per_run_usd")  # fmt: skip
 RULE = ("the newest n non-merge commits up to rev touching the contract, settings, schema or code "
         "of the repo source; pure renames skipped; chosen before any run, none dropped after")  # fmt: skip
 
@@ -378,8 +380,8 @@ def base_graph(m: dict[str, Any], change: dict[str, Any], tree: Path, *, link_te
     result = infer_links(waiting, graph, client=client)
     cost = float(result.usage.cost_usd() or 0.0) if result.usage else 0.0
     step = {"waiting": len(waiting), "asked": len(result.asked), "not_sent": len(result.not_sent),
-            "linked": len(result.links), "below": len(result.below),
-            "error": result.error.split(":", 1)[0][:80] if result.error else None}  # counts only  # fmt: skip
+            "linked": len(result.links), "below": len(result.below), "dropped": sum(result.dropped.values()),
+            "error": result.error_kinds or None}  # counts and kinds only  # fmt: skip
     return (build(result.links) if result.links else graph), cost, step
 
 
@@ -508,7 +510,8 @@ def score_arm(m: dict[str, Any], arm: str, truth: dict[str, tuple[str, set[str]]
     if not runs:
         return None
     per: dict[str, list[float | None]] = {k: [] for k in ("p", "r", "pa", "ra", "pb", "rb", "gap", "unl", "cost")}
-    errors = 0
+    errors = link_errors = 0
+    kinds: dict[str, int] = {}
     for run_dir in runs:
         c = {m_: [0, 0, 0] for m_ in ("all", "A", "B")}
         gap = changed = unlinked = seen = 0
@@ -517,6 +520,11 @@ def score_arm(m: dict[str, Any], arm: str, truth: dict[str, tuple[str, set[str]]
             answer = json.loads((flow / "prediction.json").read_text(encoding="utf-8"))
             cost += answer["cost_usd"]
             errors += bool(answer["error"])
+            failed = (answer.get("test_link") or {}).get("error")  # a02 failed: the arm ran without it
+            if failed:
+                link_errors += 1
+                for k in failed if isinstance(failed, list) else ["other"]:
+                    kinds[k] = kinds.get(k, 0) + 1
             gap, changed = gap + answer["coverage_gap"], changed + answer["changed"]
             t = answer.get("tests") or {}
             unlinked, seen = unlinked + t.get("unlinked", 0), seen + sum(t.values())
@@ -538,6 +546,7 @@ def score_arm(m: dict[str, Any], arm: str, truth: dict[str, tuple[str, set[str]]
            "precision_a": _spread(per["pa"]), "recall_a": _spread(per["ra"]),
            "precision_b": _spread(per["pb"]), "recall_b": _spread(per["rb"]),
            "coverage_gap": _spread(per["gap"]), "unlinked_share": _spread(per["unl"]), "errors": errors,
+           "link_errors": link_errors, "link_error_kinds": dict(sorted(kinds.items())),
            "cost_usd": round(sum(v or 0.0 for v in per["cost"]), 4),
            "cost_per_run_usd": _spread(per["cost"])}  # fmt: skip
     assert set(out) == set(ARM_KEYS)
