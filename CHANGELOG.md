@@ -6,6 +6,11 @@ All notable changes to ECVT are documented here. Format based on
 ## [Unreleased]
 
 ### Added
+- **Real-repo rounds** (M8-T12): `scripts/real_repo.py --round NAME` re-runs and
+  scores the same locked changes in `real-repo/rounds/NAME/`, so a fix found by looking
+  at the first result is measured beside it, not in place of it. Rates carry `round`.
+  A model-arm prediction records what a02's test-link step did, as counts
+  (`test_link`: waiting, asked, not sent over the cap, linked, below the threshold, error).
 - **Real-repo runner** (M8-T12, ADR 0054): `scripts/real_repo.py`, in four steps from a
   working folder outside both repositories. `--select` picks the changes by rule before
   any run (newest non-merge commits touching contract, settings, schema or code; pure
@@ -142,6 +147,12 @@ All notable changes to ECVT are documented here. Format based on
   refusal is measured for free.
 
 ### Fixed
+- **C# adapter** (M8-T12): a type with a C# 12 primary constructor
+  (`class Svc(IDb db) { … }`) was read as one method whose body was the whole class, so
+  every method in it was lost and no walk reached them. Such a type is now read as a
+  declaration and its methods are read. `record struct X` is named `X`, not `struct`.
+  Found on the second real repository: about one in eight service methods was read
+  before the fix, and the first measurement's walk reached no test.
 - **a08 read "1.5" as "15"** (M8-T13): `numbers()` now keeps a decimal point and drops
   only thousands separators (`10.000,5`, `1,234.56`, `1.500`), so a report's numbers check
   no longer passes an invented figure or fails a true one.

@@ -27,7 +27,8 @@ Read by regular expressions, not a compiler: comments and string literals are
 blanked first, so braces in them do not count. What this misses (reflection,
 delegates passed around, dependency injection by convention, partial classes split
 across files under one name are merged) is a known gap; every edge it writes says
-how it was found.
+how it was found. A type with a primary constructor (C# 12, `class S(IDb db)`) is a
+type, not a method: the methods in its body are read.
 """
 
 from __future__ import annotations
@@ -48,11 +49,14 @@ _BLANK = re.compile(
     re.DOTALL,
 )
 _NAMESPACE = re.compile(r"\bnamespace\s+([\w.]+)")
-_TYPE = re.compile(r"\b(?:class|struct|record|interface)\s+(\w+)")
+_TYPE = re.compile(r"\b(?:record\s+(?:class|struct)|class|struct|record|interface)\s+(\w+)")
 _METHOD = re.compile(
     r"\b(?:public|private|protected|internal)\s+(?:(?:static|virtual|override|async|sealed|new|"
     r"abstract|extern|unsafe|partial)\s+)*[\w<>\[\],.?\s]+?\s+(\w+)\s*(?:<[^<>()]*>)?\s*\("
 )
+# C# 12 primary constructor: `class S(IDb db) { … }` matches `_METHOD` but declares a
+# type; its parameters are skipped and its body is read for methods.
+_TYPE_HEAD = re.compile(r"\b(?:class|struct|record|interface)\s+\w+\s*(?:<[^<>()]*>)?\s*\($")
 _CALL = re.compile(r"(\.\s*)?\b([A-Za-z_]\w*)\s*(?:<[^<>()]*>)?\s*\(")
 _WORD = re.compile(r"\b[A-Za-z_]\w*\b")
 _HANDLER = re.compile(r"class\s+(\w+)[^{]*?IRequestHandler\s*<\s*(\w+)")
@@ -117,6 +121,9 @@ def methods(raw: str) -> list[Method]:
         shut = _close(text, paren, "(", ")")
         if shut < 0:
             break
+        if _TYPE_HEAD.search(m.group(0)):
+            pos = shut + 1
+            continue
         rest = re.match(r"\s*(?:where\b[^{;=]*)?", text[shut + 1 :])
         at = shut + 1 + (rest.end() if rest else 0)
         if text.startswith("{", at):
