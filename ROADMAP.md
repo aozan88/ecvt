@@ -130,10 +130,11 @@ Kapı G8 (`gates/M8.yaml`)
 - [ ] Üretilen senaryoları pytest / xUnit / Postman'a dışa aktarma
 - [ ] Artımlı graph + cache; sentetik ≥ 2000 operasyonda performans bütçesi
 - [ ] Agent Console + Settings (watcher ayarları dahil), audit'li
+- [ ] M9 başında, M8-T12 ölçümünden sonra: frontend test adapter'ı. Jest / Vitest testleri (React bileşen / hook) `test` düğümü olur; bağlantı MSW handler'larından, `fetch` / `axios` taklitlerinden ve API istemcisi çağrılarından gelir (statik `explicit`, olmazsa a02 `inferred`; D-10 alanları zorunlu). ADR 0051 genişler; adapter eval'i ≥ 10 vaka. Ölçüm: ikinci gerçek repoda T12'nin aynı değişiklikleri, frontend testleri dahil yeniden (önce / sonra). Gerekçe: T12 yalnız backend testlerini okur, React testleri (o repoda 2000+) cevabın dışında kalır · #170
 - [ ] M9 başında: a01'de "a02 düşerse a03 bloklanıyor" bağı (non-blocking ya da plandan çıkar)
 - [ ] Doğruluk revizyonu (M8 gerçek repo bulgularına göre): a06 hükümden önce gerekçe; judge maliyeti yerine tipli invariant'lar; a06 similarity / BLEU uygula ya da kaldır; a05 wallet kuralları 9 vs 7; a08 boşlukları what-if raporuna
 
-Kapı özü: what-if uçtan uca test (7 panelin hepsi dolu); düzeltme → suppress kalıcı ve audit'te; coverage gap ekranı test edildi; onboarding temiz ortamda örnek projede ilk analizi üretir; dışa aktarılan testler hedef framework'te koşar; performans bütçesi tutar.
+Kapı özü: what-if uçtan uca test (7 panelin hepsi dolu); frontend test adapter'ı eval'i ≥ 10 vaka; düzeltme → suppress kalıcı ve audit'te; coverage gap ekranı test edildi; onboarding temiz ortamda örnek projede ilk analizi üretir; dışa aktarılan testler hedef framework'te koşar; performans bütçesi tutar.
 
 ## Beta 1 · `v3.0.0-beta.1` · 31 Ara
 
