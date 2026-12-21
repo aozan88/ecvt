@@ -1,0 +1,45 @@
+{
+ "arms": {
+  "model": {
+   "cost_per_run_usd": {"max": 0.053, "median": 0.053, "min": 0.053},
+   "cost_usd": 0.527,
+   "coverage_gap": {"max": 0.823, "median": 0.823, "min": 0.823},
+   "errors": 0,
+   "link_error_kinds": {"cut_off": 50},
+   "link_errors": 50,
+   "precision": {"max": 0.022, "median": 0.022, "min": 0.022},
+   "precision_a": {"max": 0.022, "median": 0.022, "min": 0.022},
+   "precision_b": null,
+   "recall": {"max": 0.667, "median": 0.667, "min": 0.667},
+   "recall_a": {"max": 0.667, "median": 0.667, "min": 0.667},
+   "recall_b": null,
+   "runs": 10,
+   "unlinked_share": {"max": 0.651, "median": 0.651, "min": 0.651}
+  },
+  "walk": {
+   "cost_per_run_usd": {"max": 0.0, "median": 0.0, "min": 0.0},
+   "cost_usd": 0.0,
+   "coverage_gap": {"max": 0.823, "median": 0.823, "min": 0.823},
+   "errors": 0,
+   "link_error_kinds": {},
+   "link_errors": 0,
+   "precision": {"max": 0.022, "median": 0.022, "min": 0.022},
+   "precision_a": {"max": 0.022, "median": 0.022, "min": 0.022},
+   "precision_b": null,
+   "recall": {"max": 0.667, "median": 0.667, "min": 0.667},
+   "recall_a": {"max": 0.667, "median": 0.667, "min": 0.667},
+   "recall_b": null,
+   "runs": 1,
+   "unlinked_share": {"max": 0.651, "median": 0.651, "min": 0.651}
+  }
+ },
+ "contract": "fixed",
+ "kinds": {"code": 5},
+ "n_changes": 5,
+ "n_method_a": 3,
+ "n_method_b": 0,
+ "n_unscored": 2,
+ "round": "a02-fix",
+ "rule": "the newest n non-merge commits up to rev touching the contract, settings, schema or code of the repo source; pure renames skipped; chosen before any run, none dropped after",
+ "unit": "test file"
+}

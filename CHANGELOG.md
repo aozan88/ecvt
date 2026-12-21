@@ -169,6 +169,13 @@ All notable changes to ECVT are documented here. Format based on
   as invented. They now fail only a claim the spec does not make.
 
 ### Docs
+- **Second real repository report** (M8-T12, `docs/09-evaluation/real-repo.md`,
+  `real-repo-rates.json`): a modular .NET backend, 5 changes by rule, 3 scored by co-changed
+  tests, walk and model n = 10, three rounds on one locked truth. First: recall 0 (C# 12
+  primary-constructor types unread). After #171: recall 0.667 (the ceiling: the third
+  change's tests send no request), precision 0.022 (calls resolved by name). a02 was cut
+  off in all 50 calls of each round, so the model arm equalled the walk; $1.58 in all.
+  The fixes followed the first result and say so; precision and a02 are M9 items.
 - **ADR 0054** (Proposed, M8-T12): the second real repository's truth is fixed before
   ECVT runs. The unit is the existing tests. Method A is the tests the change (and its
   fixes) modify; method B is the owner's blind labels, hashed before the first run.
