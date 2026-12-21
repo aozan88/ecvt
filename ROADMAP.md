@@ -81,7 +81,7 @@ Eklenen katmanlar (erişim, güvenlik / audit, watcher → change record, Agent 
 | Push edilmemiş dallar: `feature/manager-m3-t5` (3b31680), `feature/m7-t0-router-prompt` (fe06e3b), 1cf0ec7, f53f704 (a05 SKILL'in geniş sürümü). Her biri push ya da "terk"; karar buraya yazılır | [ ] karar bekliyor (commit'ler bu repoda / CI'da yok) |
 | Project 08'in a08-*.md dosyaları (M3-T4 tasarımı + 2 şablon) → `docs/03-agents/reporting/` | [ ] dosyalar bekleniyor |
 | Yatay proje dökümleri (9 döküm + a01 / a02 / a06 / a08 tasarımları) sahibinin makinesinde `docs/03-agents/projects-archive/` altında, untracked ve `.gitignore`'da (#150) → `python scripts/privacy_check.py --path docs/03-agents/projects-archive` geçen dosyalar `docs/03-agents/archive/`'a; `a08-report-design.md` + iki şablon `docs/03-agents/reporting/`'e. Geçmeyen satır çıkar, yalnız Project 00'da kalır | [ ] bulut oturumu klasöre erişemiyor; sahibi taşır ya da klasörü açar |
-| `git tag -a v1.0.1 710ed7a` + push | [ ] M8-T13 |
+| `git tag -a v1.0.1 710ed7a` + push | [x] GitHub Releases arayüzünden atıldı (G8-13f PASS) |
 | Erişim (v8 § 10): ikinci gerçek repo + dokümanları, şema okuyan DB kullanıcısı, test ortamı + rol başına kullanıcı, sahip etiketlemesi; PyPI hesabı + trusted publisher; Azure DevOps org + GitLab hesabı | [ ] M8 başı / ortası |
 
 ## M8 · Gerçek projeye bağlan · `v2.1.0`
@@ -107,14 +107,15 @@ Eklenen katmanlar (erişim, güvenlik / audit, watcher → change record, Agent 
 
 Kapı G8 (`gates/M8.yaml`)
 
-- [ ] Test bağlantısında D-10 alanları zorunlu (test) + coverage gap listesi üretilir
+- [x] Test bağlantısında D-10 alanları zorunlu (test) + coverage gap listesi üretilir
 - [x] T1–T13 kutuları + listelenen testler: doctor yazma yetkili DB'de durur; `--no-model` sıfır egress; prod'da POST reddedilir; injection vakaları geçer; audit export çalışır; adapter eval'i
-- [ ] `docs/03-agents/` altında STUB yok
-- [ ] Fixture CI ≤ 10 dk, secret yok
+- [x] `docs/03-agents/` altında STUB yok
+- [x] Fixture CI ≤ 10 dk, secret yok
 - [x] T12 gerçek repo ölçümü raporlu (n = 10, min / medyan / maks)
-- [ ] pytest + `reproduce.py --check` PASS
+- [x] pytest + `reproduce.py --check` PASS
 - [x] M8'e ait Proposed ADR kalmaz (0045, 0046, 0050, 0051; M9–M11 taslakları kendi milestone'unda karara bağlanır) · 0045, 0046, 0050, 0051, 0052, 0054 Accepted · #174
-- [ ] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
+- [x] `gate_check.py M8 --pre-tag` PASS + tag `v2.1.0`
+- Sürüm PR'ı: #168 · `--pre-tag` 21 Ara: 22 PASS · 0 FAIL · 1 SKIP (G8-18, tag `v2.1.0` merge'den sonra) · M8 tag ile kapanır
 
 ## M9 · What-if + güven + ilk deneyim · `v2.2.0`
 

@@ -6,7 +6,7 @@ two agents both need lives here.
 
 from __future__ import annotations
 
-__version__ = "2.0.0"
+__version__ = "2.1.0"
 
 from ecvt.schema import (
     ALL_CATEGORIES,
