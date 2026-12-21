@@ -5,6 +5,9 @@ Everything private lives in a working folder outside this repository and outside
 checkout, beside a small manifest (`real-repo.yaml`):
 
     config: ecvt.yaml            # written by `ecvt init <checkout> --out ecvt.yaml`
+                                 # (its contract may be a file outside the checkout, e.g. an
+                                 # OpenAPI exported from the running service: then it is
+                                 # fixed for every change, and contract diffs are not seen)
     code: [../checkout/src]      # C# code folders (optional), relative to this file
     rev: <sha>                   # the tip the change rule starts from, pinned
     n: 5                         # how many changes the rule picks (ADR 0054: >= 5)
@@ -16,6 +19,13 @@ The steps, in order (each writes beside the manifest):
     python scripts/real_repo.py MANIFEST --runs 1              # walk arm ($0)
     python scripts/real_repo.py MANIFEST --model --runs 10     # model arm (spend.measurement)
     python scripts/real_repo.py MANIFEST --score --rates real-repo-rates.json
+
+A later round re-runs the same locked changes, e.g. after a fix found by looking at the
+first result, without touching the first runs (`real-repo/rounds/NAME/`):
+
+    python scripts/real_repo.py MANIFEST --round after-fix --runs 1
+    python scripts/real_repo.py MANIFEST --round after-fix --model --runs 10
+    python scripts/real_repo.py MANIFEST --round after-fix --score --rates real-repo-rates-after-fix.json
 
 `--select` applies the rule before any run: the newest `n` non-merge commits up to
 `rev` that touch the contract, a settings file, a schema file or a code folder of the
@@ -32,6 +42,8 @@ Prediction: the test files of the impact's `tests.affected`, over the change's t
 records (contract / settings / schema diff, and the C# methods it changes). The unit
 is the test file. The model arm adds the model's link step and a02's test links, under
 the sources' `send_to_model`; hybrid only filters scenarios, so it is not an arm here.
+Each model prediction records what a02's step did, as counts and failure kinds
+(`test_link`); the score counts the predictions where it failed (`link_errors`).
 Only `--rates` (aggregate, fixed keys) may leave the working folder.
 """
 
@@ -42,6 +54,7 @@ import hashlib
 import io
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -56,9 +69,10 @@ sys.path.insert(0, str(REPO_ROOT))
 
 ARMS = ("walk", "model")
 SIDES = ("contract", "config", "schema", "code")
-RATE_KEYS = ("unit", "n_changes", "n_method_a", "n_method_b", "n_unscored", "kinds", "rule", "arms")
+RATE_KEYS = ("round", "unit", "contract", "n_changes", "n_method_a", "n_method_b", "n_unscored", "kinds", "rule", "arms")
 ARM_KEYS = ("runs", "precision", "recall", "precision_a", "recall_a", "precision_b", "recall_b",
-            "coverage_gap", "unlinked_share", "errors", "cost_usd", "cost_per_run_usd")  # fmt: skip
+            "coverage_gap", "unlinked_share", "errors", "link_errors", "link_error_kinds", "cost_usd",
+            "cost_per_run_usd")  # fmt: skip
 RULE = ("the newest n non-merge commits up to rev touching the contract, settings, schema or code "
         "of the repo source; pure renames skipped; chosen before any run, none dropped after")  # fmt: skip
 
@@ -136,8 +150,12 @@ def load(manifest: Path) -> dict[str, Any]:
         except ValueError:
             raise SystemExit(f"{path} is outside the checkout {top.name}") from None
 
+    spec = project.path(repo, repo.contract).resolve()
+    if not spec.is_file():
+        raise SystemExit(f"{data['config']}: no contract file at {spec}")
+    inside = spec.is_relative_to(top)  # versioned with the code, or one fixed export
     watched = {
-        "contract": [rel(project.path(repo, repo.contract))],
+        "contract": [rel(spec)] if inside else [],
         "config": [rel(project.path(repo, c)) for c in repo.config],
         "schema": [rel(p) for db in project.of_type("db") for p in project.schema_files(db)],
         "code": [rel(work / c) for c in data.get("code") or []],
@@ -146,10 +164,11 @@ def load(manifest: Path) -> dict[str, Any]:
 
     policy, ids = egress.policy_of(project)
     return {"file": manifest, "work": work, "top": top, "project": project.name, "watched": watched,
-            "tests": [rel(project.path(repo, t)) for t in repo.tests], "rev": data.get("rev") or "HEAD",
+            "tests": [rel(project.path(repo, t)) for t in repo.tests], "contract_file": None if inside else spec, "rev": data.get("rev") or "HEAD",
             "n": int(data.get("n") or 5), "policy": policy, "policy_sources": ids,
             "labels": work / data["labels"] if data.get("labels") else None,
-            "changes_file": work / "changes.yaml", "out": work / "real-repo"}  # fmt: skip
+            "changes_file": work / "changes.yaml", "out": work / "real-repo", "round": None,
+            "runs_dir": work / "real-repo"}  # fmt: skip
 
 
 # ------------------------------------------------------------------ select (before any run)
@@ -266,9 +285,12 @@ def read_labels(m: dict[str, Any]) -> dict[str, list[str]]:
 def lock(m: dict[str, Any], changes: list[dict[str, Any]]) -> dict[str, Any]:
     """Write the truth lock before the first ECVT call, or check the files against it."""
     path = m["out"] / "truth.lock.json"
-    now = {"changes_sha256": sha256(m["changes_file"]), "labels_sha256": sha256(m["labels"])}
+    now = {"changes_sha256": sha256(m["changes_file"]), "labels_sha256": sha256(m["labels"]),
+           "contract_sha256": sha256(m["contract_file"])}  # a fixed contract may not change between arms
     if path.is_file():
         held = json.loads(path.read_text(encoding="utf-8"))
+        if held.get("contract_sha256") != now["contract_sha256"]:
+            raise SystemExit("the fixed contract changed after the first run; every arm reads the same one")
         if held["changes_sha256"] != now["changes_sha256"]:
             raise SystemExit("changes.yaml changed after the first run; the list is fixed (ADR 0054)")
         if now["labels_sha256"] is not None and held["labels_sha256"] is None:
@@ -328,8 +350,9 @@ def change_folder(m: dict[str, Any], change: dict[str, Any], dest: Path) -> Path
 
 
 def base_graph(m: dict[str, Any], change: dict[str, Any], tree: Path, *, link_tests: bool,
-               client: Any = None) -> tuple[Any, float]:  # fmt: skip
-    """The system before the change, its tests in it; with `link_tests`, a02's links too."""
+               client: Any = None) -> tuple[Any, float, dict[str, Any] | None]:  # fmt: skip
+    """The system before the change, its tests in it; with `link_tests`, a02's links too,
+    and what that step did (counts; None when it did not run)."""
     from ecvt.adapters import build_graph
 
     w = m["watched"]
@@ -338,7 +361,7 @@ def base_graph(m: dict[str, Any], change: dict[str, Any], tree: Path, *, link_te
     def present(paths: list[str]) -> list[Path]:
         return [tree / p for p in paths if (tree / p).exists()]
 
-    contract = tree / w["contract"][0]
+    contract = tree / w["contract"][0] if w["contract"] else m["contract_file"]
     if not contract.is_file():
         raise ValueError("no contract at the change's base")
 
@@ -349,14 +372,17 @@ def base_graph(m: dict[str, Any], change: dict[str, Any], tree: Path, *, link_te
 
     graph = build(None)
     if not link_tests or not present(m["tests"]):
-        return graph, 0.0
+        return graph, 0.0, None
     from agents.a02_domain_intelligence.test_link import infer_links
     from ecvt.adapters.tests import discover
 
     waiting = [t for t in discover(present(m["tests"]), tree)[0] if graph.nodes[t.node].attrs.get("unlinked")]
     result = infer_links(waiting, graph, client=client)
     cost = float(result.usage.cost_usd() or 0.0) if result.usage else 0.0
-    return (build(result.links) if result.links else graph), cost
+    step = {"waiting": len(waiting), "asked": len(result.asked), "not_sent": len(result.not_sent),
+            "linked": len(result.links), "below": len(result.below), "dropped": sum(result.dropped.values()),
+            "error": result.error_kinds or None}  # counts and kinds only  # fmt: skip
+    return (build(result.links) if result.links else graph), cost, step
 
 
 def predict(m: dict[str, Any], change: dict[str, Any], arm: str, tmp: Path, dest: Path,
@@ -367,7 +393,7 @@ def predict(m: dict[str, Any], change: dict[str, Any], arm: str, tmp: Path, dest
     from ecvt.impact import map_impact
 
     use_model = arm == "model"
-    graph, cost = base_graph(m, change, tmp / "tree", link_tests=use_model, client=client)
+    graph, cost, step = base_graph(m, change, tmp / "tree", link_tests=use_model, client=client)
     records = []
     change = {**change, "message": git(m["top"], "log", "-1", "--format=%B", change["commit"]).strip()}
     folder = change_folder(m, change, tmp / "change")
@@ -396,7 +422,7 @@ def predict(m: dict[str, Any], change: dict[str, Any], arm: str, tmp: Path, dest
         else:
             gap += len(elements)
     return {"predicted": sorted(predicted), "records": len(records), "changed": changed, "coverage_gap": gap,
-            "tests": counts, "cost_usd": round(cost, 6), "error": None}  # fmt: skip
+            "tests": counts, "test_link": step, "cost_usd": round(cost, 6), "error": None}  # fmt: skip
 
 
 # ------------------------------------------------------------------ run
@@ -407,6 +433,8 @@ def run(m: dict[str, Any], arm: str, runs: int, client: Any = None) -> int:
 
     changes = read_changes(m)
     _outside(m["out"], m["top"])
+    if m["round"] and not (m["out"] / "truth.lock.json").is_file():
+        raise SystemExit(f"round {m['round']!r} re-runs locked changes, and nothing was run yet: run without --round first")
     if arm == "model":
         from ecvt.settings import gate
 
@@ -423,10 +451,10 @@ def run(m: dict[str, Any], arm: str, runs: int, client: Any = None) -> int:
     lock(m, changes)  # before the first ECVT call
     total = 0.0
     with egress.session(allow_model=arm == "model", policy=m["policy"], sources=m["policy_sources"],
-                        log_path=m["out"] / "egress.jsonl"):  # fmt: skip
+                        log_path=m["runs_dir"] / "egress.jsonl"):  # fmt: skip
         for k in range(1, runs + 1):
             for change in changes:
-                dest = m["out"] / arm / f"run-{k}" / change["id"]
+                dest = m["runs_dir"] / arm / f"run-{k}" / change["id"]
                 if (dest / "prediction.json").is_file():
                     continue  # resumed: kept
                 dest.mkdir(parents=True, exist_ok=True)
@@ -435,12 +463,13 @@ def run(m: dict[str, Any], arm: str, runs: int, client: Any = None) -> int:
                         answer = predict(m, change, arm, Path(tmp), dest, client=client)
                     except (ValueError, OSError, subprocess.CalledProcessError) as exc:
                         answer = {"predicted": [], "records": 0, "changed": 0, "coverage_gap": 0,
-                                  "tests": {}, "cost_usd": 0.0, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}  # fmt: skip
+                                  "tests": {}, "test_link": None, "cost_usd": 0.0, "error": f"{type(exc).__name__}: {str(exc)[:200]}"}  # fmt: skip
                 (dest / "prediction.json").write_text(json.dumps(answer, indent=1) + "\n", encoding="utf-8")
                 total += answer["cost_usd"]
                 print(f"{arm} run {k} {change['id']}: {len(answer['predicted'])} test file(s)"
                       + (f"; error {answer['error']}" if answer["error"] else ""))  # fmt: skip
-    print(f"{arm}: {runs} run(s), ${total:.4f}")
+    label = f"{arm} (round {m['round']})" if m["round"] else arm
+    print(f"{label}: {runs} run(s), ${total:.4f}")
     return 0
 
 
@@ -477,11 +506,12 @@ def truths(m: dict[str, Any], held: dict[str, Any]) -> dict[str, tuple[str, set[
 
 
 def score_arm(m: dict[str, Any], arm: str, truth: dict[str, tuple[str, set[str]]]) -> dict[str, Any] | None:
-    runs = sorted((p for p in (m["out"] / arm).glob("run-*") if p.is_dir()), key=lambda p: int(p.name[4:]))
+    runs = sorted((p for p in (m["runs_dir"] / arm).glob("run-*") if p.is_dir()), key=lambda p: int(p.name[4:]))
     if not runs:
         return None
     per: dict[str, list[float | None]] = {k: [] for k in ("p", "r", "pa", "ra", "pb", "rb", "gap", "unl", "cost")}
-    errors = 0
+    errors = link_errors = 0
+    kinds: dict[str, int] = {}
     for run_dir in runs:
         c = {m_: [0, 0, 0] for m_ in ("all", "A", "B")}
         gap = changed = unlinked = seen = 0
@@ -490,6 +520,11 @@ def score_arm(m: dict[str, Any], arm: str, truth: dict[str, tuple[str, set[str]]
             answer = json.loads((flow / "prediction.json").read_text(encoding="utf-8"))
             cost += answer["cost_usd"]
             errors += bool(answer["error"])
+            failed = (answer.get("test_link") or {}).get("error")  # a02 failed: the arm ran without it
+            if failed:
+                link_errors += 1
+                for k in failed if isinstance(failed, list) else ["other"]:
+                    kinds[k] = kinds.get(k, 0) + 1
             gap, changed = gap + answer["coverage_gap"], changed + answer["changed"]
             t = answer.get("tests") or {}
             unlinked, seen = unlinked + t.get("unlinked", 0), seen + sum(t.values())
@@ -511,6 +546,7 @@ def score_arm(m: dict[str, Any], arm: str, truth: dict[str, tuple[str, set[str]]
            "precision_a": _spread(per["pa"]), "recall_a": _spread(per["ra"]),
            "precision_b": _spread(per["pb"]), "recall_b": _spread(per["rb"]),
            "coverage_gap": _spread(per["gap"]), "unlinked_share": _spread(per["unl"]), "errors": errors,
+           "link_errors": link_errors, "link_error_kinds": dict(sorted(kinds.items())),
            "cost_usd": round(sum(v or 0.0 for v in per["cost"]), 4),
            "cost_per_run_usd": _spread(per["cost"])}  # fmt: skip
     assert set(out) == set(ARM_KEYS)
@@ -528,7 +564,7 @@ def score(m: dict[str, Any]) -> dict[str, Any]:
     for c in changes:
         for side in c["sides"]:
             kinds[side] = kinds.get(side, 0) + 1
-    out = {"unit": "test file", "n_changes": len(changes),
+    out = {"round": m["round"], "unit": "test file", "contract": "fixed" if m["contract_file"] else "versioned", "n_changes": len(changes),
            "n_method_a": sum(1 for v in truth.values() if v[0] == "A"),
            "n_method_b": sum(1 for v in truth.values() if v[0] == "B"),
            "n_unscored": len(changes) - len(truth), "kinds": dict(sorted(kinds.items())), "rule": RULE,
@@ -550,9 +586,17 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--model", action="store_true", help="The model arm (spend.measurement); default: the walk.")
     parser.add_argument("--runs", type=int, default=1, help="Runs of the arm (ADR 0054: walk 1, model 10).")
     parser.add_argument("--rates", type=Path, help="With --score: where the aggregate rates go.")
+    parser.add_argument("--round", help="Re-run (and score) the same locked changes in real-repo/rounds/NAME, "
+                                        "e.g. after a fix; the first runs are kept.")  # fmt: skip
     args = parser.parse_args(argv)
 
     m = load(args.manifest)
+    if args.round is not None:
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,39}", args.round):
+            parser.error("--round: letters, digits, '.', '_' or '-', at most 40")
+        if args.select:
+            parser.error("--round re-runs the locked changes; --select picks them once")
+        m["round"], m["runs_dir"] = args.round, m["out"] / "rounds" / args.round
     if args.select:
         return run_select(m)
     if args.score:

@@ -5,12 +5,17 @@ All notable changes to ECVT are documented here. Format based on
 
 ## [Unreleased]
 
-## [2.1.0] — 2026-12-14
+## [2.1.0] — 2026-12-21
 M8 closes: ECVT connects to a real project safely and installs anywhere. One
 `ecvt.yaml` names every source; `ecvt init` writes it and `ecvt doctor` checks it. The
 project's own tests join the graph, each link with its evidence. Measured on a second
 real repository against its own tests, with the truth fixed before any run (ADR 0054;
-aggregate rates in `docs/09-evaluation/real-repo.md`).
+aggregate rates in `docs/09-evaluation/real-repo.md`): a .NET backend, 5 changes,
+3 scored, walk and model n = 10. The first round found nothing, because C# 12
+primary-constructor types were unread; after that fix recall was 0.667 (the ceiling
+for these changes) and precision 0.022 (calls resolved by name). a02's test links were
+cut off in every call, so the model arm equalled the walk. Both fixes are disclosed as
+made after the first result; precision and a02's budget are M9 work.
 
 - **Connect** (8A):
   - One access layer: repo, docs, db, integrations and the target's identity, with
@@ -33,6 +38,11 @@ aggregate rates in `docs/09-evaluation/real-repo.md`).
 The M8 ADRs (0045, 0046, 0050–0054) are decided; 0047–0049 belong to M9–M11.
 
 ### Added
+- **Real-repo rounds** (M8-T12): `scripts/real_repo.py --round NAME` re-runs and
+  scores the same locked changes in `real-repo/rounds/NAME/`, so a fix found by looking
+  at the first result is measured beside it, not in place of it. Rates carry `round`.
+  A model-arm prediction records what a02's test-link step did, as counts
+  (`test_link`: waiting, asked, not sent over the cap, linked, below the threshold, error).
 - **Real-repo runner** (M8-T12, ADR 0054): `scripts/real_repo.py`, in four steps from a
   working folder outside both repositories. `--select` picks the changes by rule before
   any run (newest non-merge commits touching contract, settings, schema or code; pure
@@ -41,7 +51,8 @@ The M8 ADRs (0045, 0046, 0050–0054) are decided; 0047–0049 belong to M9–M1
   blind labels (method B). Then the walk ($0) and the model arm (n runs, behind
   `spend.measurement` and `send_to_model`). `--score` writes aggregate rates only,
   test-file precision / recall (A, B, all; min / median / max), coverage gap and cost.
-  Registered as figure `real-repo`.
+  Registered as figure `real-repo`. A contract outside the checkout (an OpenAPI exported
+  from the running service) is read as one fixed file for every change, its hash locked.
 - **`ecvt init --out FILE`**: the config goes to a working folder, its paths rebased to
   point into the project, which is left untouched. `init` also finds test folders
   (`tests/`, `*.Tests`, `*Tests`) and writes them as the repo source's `tests`.
@@ -168,6 +179,20 @@ The M8 ADRs (0045, 0046, 0050–0054) are decided; 0047–0049 belong to M9–M1
   refusal is measured for free.
 
 ### Fixed
+- **a02 test links lost a whole batch to one bad link** (M8-T12): after the correction,
+  a link that still broke a rule failed the call, so every other link of the batch (up to
+  40 tests) was lost; on the second real repository all 50 calls of the model arm ended
+  that way or another, and the arm equalled the walk. Such a link is now dropped and the
+  rest kept, as the module said. A failed call records why by kind only (`error_kinds`:
+  cut_off, refusal, no_tool_call, bad_quote, bad_target, bad_test, budget, other), and
+  `real_repo.py --score` counts those predictions (`link_errors`, `link_error_kinds`);
+  `errors` had shown 0.
+- **C# adapter** (M8-T12): a type with a C# 12 primary constructor
+  (`class Svc(IDb db) { … }`) was read as one method whose body was the whole class, so
+  every method in it was lost and no walk reached them. Such a type is now read as a
+  declaration and its methods are read. `record struct X` is named `X`, not `struct`.
+  Found on the second real repository: about one in eight service methods was read
+  before the fix, and the first measurement's walk reached no test.
 - **a08 read "1.5" as "15"** (M8-T13): `numbers()` now keeps a decimal point and drops
   only thousands separators (`10.000,5`, `1,234.56`, `1.500`), so a report's numbers check
   no longer passes an invented figure or fails a true one.
@@ -176,6 +201,13 @@ The M8 ADRs (0045, 0046, 0050–0054) are decided; 0047–0049 belong to M9–M1
   as invented. They now fail only a claim the spec does not make.
 
 ### Docs
+- **Second real repository report** (M8-T12, `docs/09-evaluation/real-repo.md`,
+  `real-repo-rates.json`): a modular .NET backend, 5 changes by rule, 3 scored by co-changed
+  tests, walk and model n = 10, three rounds on one locked truth. First: recall 0 (C# 12
+  primary-constructor types unread). After #171: recall 0.667 (the ceiling: the third
+  change's tests send no request), precision 0.022 (calls resolved by name). a02 was cut
+  off in all 50 calls of each round, so the model arm equalled the walk; $1.58 in all.
+  The fixes followed the first result and say so; precision and a02 are M9 items.
 - **ADR 0054** (Proposed, M8-T12): the second real repository's truth is fixed before
   ECVT runs. The unit is the existing tests. Method A is the tests the change (and its
   fixes) modify; method B is the owner's blind labels, hashed before the first run.
