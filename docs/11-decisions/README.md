@@ -50,16 +50,16 @@ Long titles are shortened; the file holds the full one.
 | 0042 | [Owner and department are optional, sourced node fields (amends ADR 0028)](0042-owner-and-department-on-graph-nodes.md) | Accepted |
 | 0043 | [The change router is code with one capped open-case check; a01's model router is removed](0043-change-router-rules-with-open-case-check.md) | Accepted |
 | 0044 | [On IKYS, Knowledge learns from what older changes' fix commits reach](0044-ikys-knowledge-learns-from-fix-reach.md) | Rejected |
-| 0045 | [One access layer: `ecvt.yaml` `sources:` names what ECVT may read, and how](0045-one-access-layer-for-sources.md) | Proposed (M8) |
-| 0046 | [Every run writes an append-only `audit.jsonl`](0046-append-only-run-audit.md) | Proposed (M8) |
+| 0045 | [One access layer: `ecvt.yaml` `sources:` names what ECVT may read, and how](0045-one-access-layer-for-sources.md) | Accepted |
+| 0046 | [Every run writes an append-only `audit.jsonl`](0046-append-only-run-audit.md) | Accepted |
 | 0047 | [Federation v0: one ECVT per domain, surfaces in a git registry (hub-spoke)](0047-federation-v0-git-registry.md) | Proposed (M10) |
 | 0048 | [Flaky separation re-runs a scenario on the base; it does not retry a received response](0048-flaky-rerun-on-base.md) | Proposed (M9) |
 | 0049 | [a04's role: validate criteria against run results (supersedes ADR 0017's "a03 mode" row)](0049-a04-validates-acceptance-criteria.md) | Proposed (M11) |
-| 0050 | [Agent standard v1.1: recorded deviations and three new rules](0050-agent-standard-deviations.md) | Proposed (M8) |
-| 0051 | [Graph schema 1.3: `test`, `procedure` and `view` nodes; knowledge.json pinned to the graph schema](0051-graph-schema-1-3.md) | Proposed (M8) |
-| 0052 | [Injection hardening: the spec is data, no model tool acts, the bot's Markdown is escaped (extends 0030)](0052-injection-hardening.md) | Proposed (M8) |
+| 0050 | [Agent standard v1.1: recorded deviations and three new rules](0050-agent-standard-deviations.md) | Accepted |
+| 0051 | [Graph schema 1.3: `test`, `procedure` and `view` nodes; knowledge.json pinned to the graph schema](0051-graph-schema-1-3.md) | Accepted |
+| 0052 | [Injection hardening: the spec is data, no model tool acts, the bot's Markdown is escaped (extends 0030)](0052-injection-hardening.md) | Accepted |
 | 0053 | [The change router's open-case check (`rules+check`) is removed (amends 0043)](0053-remove-rules-check.md) | Accepted |
-| 0054 | [The second real repository's truth is set before ECVT runs: co-changed tests first, blind labels second](0054-real-repo-truth.md) | Proposed (M8) |
+| 0054 | [The second real repository's truth is set before ECVT runs: co-changed tests first, blind labels second](0054-real-repo-truth.md) | Accepted |
 
 **0004 gap.** No 0004 file exists in any commit; 0005 and 0006 were first added in
 `e0d59f6` (2026-10-23) next to 0001–0003. The gap was noted as a roadmap TODO in
